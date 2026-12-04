@@ -35,11 +35,11 @@ bld/
 
 # Visual Studio 2015/2017 cache/options directory
 .vs/*
-!.vs/WhereHouse.slnx/
-.vs/WhereHouse.slnx/*
-!.vs/WhereHouse.slnx/v17/
-.vs/WhereHouse.slnx/v17/*
-!.vs/WhereHouse.slnx/v17/csharpier.json
+!.vs/App.slnx/
+.vs/App.slnx/*
+!.vs/App.slnx/v17/
+.vs/App.slnx/v17/*
+!.vs/App.slnx/v17/csharpier.json
 # Uncomment if you have tasks that create the project's static files in wwwroot
 #wwwroot/
 
@@ -191,7 +191,7 @@ publish/
 *.azurePubxml
 # Keep shared folder-publish profiles (no passwords). *.pubxml.user stays ignored.
 *.pubxml
-!WhereHouse.API/Properties/PublishProfiles/*.pubxml
+!API/Properties/PublishProfiles/*.pubxml
 *.pubxml.user
 *.publishproj
 
@@ -371,8 +371,21 @@ FodyWeavers.xsd
 
 # Serilog file sink output
 logs/
-!WhereHouse.Client/src/app/features/admin/logs/
-!WhereHouse.Client/src/app/features/admin/logs/**
+!Client/src/app/features/admin/logs/
+!Client/src/app/features/admin/logs/**
+
+API/App_Data/
+.angular/
+
+# Playwright & E2E failure debug artifacts
+[Dd]ebug[Aa]rtifacts/
+e2e-artifacts/
+playwright-report/
+test-results/
+.agents/mcp.json
+*.mcp.local.json
+mcp-config*.json
+
 
 # Local file uploads (development)
 App_Data/

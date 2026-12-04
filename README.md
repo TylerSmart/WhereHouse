@@ -91,10 +91,10 @@ services:
    ```
 2. **Run Backend API (`http://localhost:5041`):**
    ```powershell
-   dotnet run --project WhereHouse.API
+   dotnet run --project API
    ```
 3. **Run Angular Dev Server (`http://localhost:4200`):**
    ```powershell
-   cd WhereHouse.Client
+   cd Client
    npm start
    ```
