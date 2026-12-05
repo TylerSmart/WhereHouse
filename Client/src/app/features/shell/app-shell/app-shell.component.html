@@ -83,19 +83,18 @@
         }
       </button>
 
-      <button
-        type="button"
-        mat-stroked-button
-        class="action-center-btn"
-        (click)="shellCoordinator.openActionCenter()"
+      <a
+        class="nav-link action-center-btn"
+        routerLink="/action-center"
+        routerLinkActive="active-link"
         matTooltip="Household Action Center: Out of Place, Overdue Loans, Maintenance, Warranties & Low Stock"
       >
         <mat-icon>notifications_active</mat-icon>
-        <span class="desktop-only">Action Center</span>
+        <span>Action Center</span>
         @if (actionCenterAlertCount() > 0) {
           <span class="alert-pill-badge">{{ actionCenterAlertCount() }}</span>
         }
-      </button>
+      </a>
     </nav>
 
     <div class="top-actions">
@@ -180,7 +179,7 @@
           <mat-icon>cleaning_services</mat-icon>
           <span>Declutter &amp; Graveyard</span>
         </button>
-        <button mat-menu-item (click)="shellCoordinator.openMaintenance()">
+        <button mat-menu-item (click)="openActionCenterRoute('maintenance')">
           <mat-icon>build_circle</mat-icon>
           <span>Maintenance &amp; Upkeep</span>
         </button>
@@ -355,7 +354,7 @@
     <button
       type="button"
       class="bottom-nav-item"
-      (click)="shellCoordinator.openActionCenter()"
+      (click)="openActionCenterRoute('alerts')"
       aria-label="Action Center Alerts"
     >
       <div class="icon-with-badge">

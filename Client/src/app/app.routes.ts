@@ -37,6 +37,13 @@ export const routes: Routes = [
             (m) => m.LoadoutsWorkspaceComponent,
           ),
       },
+      {
+        path: 'action-center',
+        loadComponent: () =>
+          import('./features/action-center/action-center-workspace/action-center-workspace.component').then(
+            (m) => m.ActionCenterWorkspaceComponent,
+          ),
+      },
     ],
   },
   {

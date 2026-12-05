@@ -121,6 +121,10 @@ export class AppShellComponent implements OnInit {
     this.router.navigate(['/loadouts'], { queryParams: { tab } });
   }
 
+  openActionCenterRoute(tab: 'alerts' | 'maintenance' | 'channels' | 'history' = 'alerts'): void {
+    this.router.navigate(['/action-center'], { queryParams: { tab } });
+  }
+
   onLogout(): void {
     this.authService.logout();
   }

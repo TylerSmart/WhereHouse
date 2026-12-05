@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Text.RegularExpressions;
 using App.Core.Checkouts;
 using App.Core.Items;
 using App.Core.Locations;
@@ -83,6 +84,7 @@ public class ActionCenterAndAlertsE2ETests : WhereHouseE2ETestBase
     }
 
     [TestMethod]
+    [Timeout(DefaultTestTimeoutMs, CooperativeCancellation = true)]
     public async Task ActionCenter_OpenDialog_DisplaysCategorizedMetrics()
     {
         var suffix = Guid.NewGuid().ToString("N")[..6];
@@ -151,24 +153,25 @@ public class ActionCenterAndAlertsE2ETests : WhereHouseE2ETestBase
         await Page.GotoAsync($"{Fixture.RootUri}/");
         await Page.WaitForSelectorAsync(".top-bar");
 
-        // Open Action Center
+        // Open Action Center workspace
         await Page.Locator(".action-center-btn").ClickAsync();
-        var dialog = await WaitForActiveDialogAsync(Page);
+        await Expect(Page).ToHaveURLAsync(new Regex("/action-center"));
+        var workspace = Page.Locator(".workspace-page");
+        await Expect(workspace).ToBeVisibleAsync();
 
         // Assert categorized metric chips are visible and non-zero
-        var loansVal = dialog.Locator(".kpi-chip.loans .kpi-val");
+        var loansVal = workspace.Locator(".kpi-chip.loans .kpi-val");
         await Expect(loansVal).Not.ToHaveTextAsync("0");
 
-        var maintVal = dialog.Locator(".kpi-chip.maintenance .kpi-val");
+        var maintVal = workspace.Locator(".kpi-chip.maintenance .kpi-val");
         await Expect(maintVal).Not.ToHaveTextAsync("0");
 
-        var stockVal = dialog.Locator(".kpi-chip.low-stock .kpi-val");
+        var stockVal = workspace.Locator(".kpi-chip.low-stock .kpi-val");
         await Expect(stockVal).Not.ToHaveTextAsync("0");
-
-        await CloseActiveDialogAsync(Page);
     }
 
     [TestMethod]
+    [Timeout(DefaultTestTimeoutMs, CooperativeCancellation = true)]
     public async Task ActionCenter_QuickResolveAction_UpdatesCountsInPlace()
     {
         var suffix = Guid.NewGuid().ToString("N")[..6];
@@ -205,12 +208,14 @@ public class ActionCenterAndAlertsE2ETests : WhereHouseE2ETestBase
         await Page.GotoAsync($"{Fixture.RootUri}/");
         await Page.WaitForSelectorAsync(".top-bar");
 
-        // Open Action Center
+        // Open Action Center workspace
         await Page.Locator(".action-center-btn").ClickAsync();
-        var dialog = await WaitForActiveDialogAsync(Page);
+        await Expect(Page).ToHaveURLAsync(new Regex("/action-center"));
+        var workspace = Page.Locator(".workspace-page");
+        await Expect(workspace).ToBeVisibleAsync();
 
         // Find loan card
-        var loanCard = dialog.Locator(".loan-card", new() { HasText = item.Name });
+        var loanCard = workspace.Locator(".loan-card", new() { HasText = item.Name });
         await Expect(loanCard).ToBeVisibleAsync();
 
         // Click Mark Returned
@@ -219,11 +224,10 @@ public class ActionCenterAndAlertsE2ETests : WhereHouseE2ETestBase
 
         // Loan card disappears
         await Expect(loanCard).ToBeHiddenAsync();
-
-        await CloseActiveDialogAsync(Page);
     }
 
     [TestMethod]
+    [Timeout(DefaultTestTimeoutMs, CooperativeCancellation = true)]
     public async Task ActionCenter_SendDigestNow_DispatchesImmediateNotification()
     {
         var suffix = Guid.NewGuid().ToString("N")[..6];
@@ -232,18 +236,18 @@ public class ActionCenterAndAlertsE2ETests : WhereHouseE2ETestBase
         await Page.GotoAsync($"{Fixture.RootUri}/");
         await Page.WaitForSelectorAsync(".top-bar");
 
-        // Open Action Center
+        // Open Action Center workspace
         await Page.Locator(".action-center-btn").ClickAsync();
-        var dialog = await WaitForActiveDialogAsync(Page);
+        await Expect(Page).ToHaveURLAsync(new Regex("/action-center"));
+        var workspace = Page.Locator(".workspace-page");
+        await Expect(workspace).ToBeVisibleAsync();
 
         // Click Send Digest Now
-        var sendDigestBtn = dialog.Locator("button.send-digest-btn");
+        var sendDigestBtn = workspace.Locator("button.send-digest-btn");
         await sendDigestBtn.ClickAsync();
 
         // Assert snackbar appears
         var snackbar = Page.Locator("mat-snack-bar-container, .mdc-snackbar");
         await Expect(snackbar).ToContainTextAsync("Digest sent!");
-
-        await CloseActiveDialogAsync(Page);
     }
 }

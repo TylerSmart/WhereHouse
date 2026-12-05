@@ -85,10 +85,6 @@ import {
   InsuranceExportDialogComponent,
   InsuranceExportDialogData,
 } from './insurance-export-dialog/insurance-export-dialog.component';
-import {
-  ActionCenterDialogComponent,
-  ActionCenterDialogData,
-} from './action-center-dialog/action-center-dialog.component';
 import { ActionCenterOverviewDto } from '../../core/models/action-center.models';
 import { ActionCenterService } from '../../core/services/action-center/action-center.service';
 
@@ -1106,6 +1102,11 @@ export class DashboardComponent implements OnInit {
   }
 
   openMaintenanceDialog(item?: ItemDto | null): void {
+    if (!item) {
+      this.router.navigate(['/action-center'], { queryParams: { tab: 'maintenance' } });
+      return;
+    }
+
     const ref = this.dialog.open<MaintenanceDialogComponent, MaintenanceDialogData>(
       MaintenanceDialogComponent,
       {
@@ -1140,22 +1141,10 @@ export class DashboardComponent implements OnInit {
   openActionCenterDialog(
     initialFilter:
       'all' | 'out-of-place' | 'loans' | 'maintenance' | 'warranties' | 'low-stock' = 'all',
-    initialTab: 'alerts' | 'channels' | 'history' = 'alerts',
+    initialTab: 'alerts' | 'maintenance' | 'channels' | 'history' = 'alerts',
   ): void {
-    const ref = this.dialog.open<ActionCenterDialogComponent, ActionCenterDialogData>(
-      ActionCenterDialogComponent,
-      {
-        data: {
-          initialFilter,
-          initialTab,
-        },
-        width: '960px',
-        maxWidth: '96vw',
-      },
-    );
-
-    ref.afterClosed().subscribe(() => {
-      this.refreshAll();
+    this.router.navigate(['/action-center'], {
+      queryParams: { filter: initialFilter, tab: initialTab },
     });
   }
 

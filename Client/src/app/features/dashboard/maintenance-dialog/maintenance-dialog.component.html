@@ -1,22 +1,30 @@
 <div class="maintenance-dialog-container">
   <div class="dialog-header">
-    <div class="title-row">
-      <mat-icon class="header-icon">build_circle</mat-icon>
-      <div class="header-titles">
-        <h2 mat-dialog-title>
+    <div class="dialog-header-main">
+      <div class="dialog-icon-badge" aria-hidden="true">
+        <mat-icon>build_circle</mat-icon>
+      </div>
+      <div class="dialog-title-group">
+        <h2 mat-dialog-title class="dialog-title">
           @if (data.item) {
             Maintenance: {{ data.item.name }} ({{ data.item.shortCode }})
           } @else {
-            Household Maintenance & Recurring Tasks
+            Household Maintenance &amp; Recurring Tasks
           }
         </h2>
-        <span class="subtitle">
-          Track periodic maintenance, battery maintenance, filter changes, and service history
-        </span>
+        <p class="dialog-subtitle">
+          Track periodic maintenance, battery care, filter changes, and service history
+        </p>
       </div>
     </div>
 
-    <button mat-icon-button (click)="close()" aria-label="Close dialog">
+    <button
+      mat-icon-button
+      type="button"
+      class="close-btn"
+      (click)="close()"
+      aria-label="Close dialog"
+    >
       <mat-icon>close</mat-icon>
     </button>
   </div>
@@ -228,8 +236,10 @@
                       <button
                         mat-icon-button
                         color="warn"
+                        type="button"
                         (click)="deleteSchedule(s)"
                         matTooltip="Delete schedule"
+                        aria-label="Delete maintenance schedule"
                       >
                         <mat-icon>delete</mat-icon>
                       </button>
@@ -383,6 +393,6 @@
   </mat-dialog-content>
 
   <mat-dialog-actions align="end" class="dialog-actions">
-    <button mat-button (click)="close()">Close</button>
+    <button mat-flat-button color="primary" type="button" (click)="close()">Close</button>
   </mat-dialog-actions>
 </div>

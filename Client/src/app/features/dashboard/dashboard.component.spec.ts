@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { CategoryDto } from '../../core/models/category.models';
 import { ItemConditions, ItemDto, ItemStatuses, ItemTypes } from '../../core/models/item.models';
@@ -29,7 +29,6 @@ import { DeclutterGraveyardDialogComponent } from './declutter-graveyard-dialog/
 import { StageArchiveDialogComponent } from './stage-archive-dialog/stage-archive-dialog.component';
 import { MaintenanceDialogComponent } from './maintenance-dialog/maintenance-dialog.component';
 import { InsuranceExportDialogComponent } from './insurance-export-dialog/insurance-export-dialog.component';
-import { ActionCenterDialogComponent } from './action-center-dialog/action-center-dialog.component';
 import { ActionCenterService } from '../../core/services/action-center/action-center.service';
 
 describe('DashboardComponent', () => {
@@ -767,23 +766,15 @@ describe('DashboardComponent', () => {
     );
   });
 
-  it('should open action center dialog and refresh if closed', () => {
-    mockDialog.open.mockReturnValue({
-      afterClosed: () => of(true),
-    });
+  it('should navigate to action-center workspace with query params', () => {
+    const router = TestBed.inject(Router);
+    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
     component.openActionCenterDialog('loans', 'alerts');
 
-    expect(mockDialog.open).toHaveBeenCalledWith(
-      ActionCenterDialogComponent,
-      expect.objectContaining({
-        data: expect.objectContaining({
-          initialFilter: 'loans',
-          initialTab: 'alerts',
-        }),
-      }),
-    );
-    expect(mockActionCenterService.getOverview).toHaveBeenCalled();
+    expect(navSpy).toHaveBeenCalledWith(['/action-center'], {
+      queryParams: { filter: 'loans', tab: 'alerts' },
+    });
   });
 
   describe('Phase 10: Responsive UX, Bulk Actions & Tree Drag-and-Drop', () => {
