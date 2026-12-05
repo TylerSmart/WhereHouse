@@ -1,0 +1,351 @@
+<div class="app-shell">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="top-bar">
+    <div class="brand-section">
+      @if (isInventoryRoute()) {
+        <button
+          type="button"
+          mat-icon-button
+          class="sidebar-toggle-btn"
+          (click)="shellCoordinator.toggleSidebar()"
+          aria-label="Toggle location tree sidebar"
+          matTooltip="Toggle location tree sidebar"
+        >
+          <mat-icon>{{ shellCoordinator.sidebarOpen() ? 'menu_open' : 'menu' }}</mat-icon>
+        </button>
+      }
+
+      <a class="brand" routerLink="/dashboard">
+        <span class="brand-badge has-svg-mark" aria-hidden="true">
+          <img [src]="brandMarkSrc" alt="" width="20" height="20" />
+        </span>
+        <span class="brand-title">{{ appName }}</span>
+      </a>
+    </div>
+
+    <nav class="desktop-nav" aria-label="Primary workspace navigation">
+      <button
+        type="button"
+        mat-stroked-button
+        class="smart-search-shortcut-btn"
+        (click)="shellCoordinator.openSmartSearch('')"
+        matTooltip="Open Command Palette & Deep Filter (Ctrl+K)"
+        aria-label="Smart Search (Ctrl+K)"
+      >
+        <mat-icon>search</mat-icon>
+        <span class="desktop-only">Smart Search</span>
+        <kbd class="kbd-pill">Ctrl+K</kbd>
+      </button>
+
+      <button
+        type="button"
+        mat-stroked-button
+        class="scan-qr-btn"
+        (click)="shellCoordinator.openScanner()"
+        matTooltip="Scan QR Code or Barcode"
+        aria-label="Scan QR or Barcode"
+      >
+        <mat-icon>qr_code_scanner</mat-icon>
+        <span class="desktop-only">Scan QR</span>
+      </button>
+
+      <button
+        type="button"
+        mat-stroked-button
+        class="project-cart-btn"
+        (click)="shellCoordinator.openLoadouts('cart')"
+        matTooltip="Ad-Hoc Project Cart & Loadouts"
+      >
+        <mat-icon>shopping_cart</mat-icon>
+        <span class="desktop-only">Cart</span>
+        @if (cartCount() > 0) {
+          <span class="cart-pill-badge">{{ cartCount() }}</span>
+        }
+      </button>
+
+      <button
+        type="button"
+        mat-stroked-button
+        class="action-center-btn"
+        (click)="shellCoordinator.openActionCenter()"
+        matTooltip="Household Action Center: Out of Place, Overdue Loans, Maintenance, Warranties & Low Stock"
+      >
+        <mat-icon>notifications_active</mat-icon>
+        <span class="desktop-only">Action Center</span>
+        @if (actionCenterAlertCount() > 0) {
+          <span class="alert-pill-badge">{{ actionCenterAlertCount() }}</span>
+        }
+      </button>
+    </nav>
+
+    <div class="top-actions">
+      <button
+        type="button"
+        mat-icon-button
+        class="mobile-search-btn"
+        (click)="shellCoordinator.openSmartSearch('')"
+        aria-label="Smart Search (Ctrl+K)"
+        matTooltip="Search inventory (Ctrl+K)"
+      >
+        <mat-icon>search</mat-icon>
+      </button>
+
+      <button
+        type="button"
+        mat-flat-button
+        color="primary"
+        class="quick-add-btn"
+        [matMenuTriggerFor]="addMenu"
+        aria-label="Quick Add"
+      >
+        <mat-icon>add</mat-icon>
+        <span class="desktop-only">Add</span>
+      </button>
+      <mat-menu #addMenu="matMenu">
+        <button mat-menu-item (click)="shellCoordinator.openCreateItem()">
+          <mat-icon>category</mat-icon>
+          <span>Inventory Item</span>
+        </button>
+        <button
+          mat-menu-item
+          (click)="
+            shellCoordinator.openRapidIntake(shellCoordinator.activeLocationId() ?? undefined)
+          "
+        >
+          <mat-icon>bolt</mat-icon>
+          <span>Rapid Intake Mode</span>
+        </button>
+        <mat-divider></mat-divider>
+        <button
+          mat-menu-item
+          (click)="shellCoordinator.openCreateLocation(LocationNodeTypes.FixedLocation)"
+        >
+          <mat-icon>location_on</mat-icon>
+          <span>Fixed Location (Room, Rack, Shelf)</span>
+        </button>
+        <button
+          mat-menu-item
+          (click)="shellCoordinator.openCreateLocation(LocationNodeTypes.MovableContainer)"
+        >
+          <mat-icon>inventory_2</mat-icon>
+          <span>Movable Container (Bin, Tote, Box)</span>
+        </button>
+      </mat-menu>
+
+      <button
+        type="button"
+        mat-stroked-button
+        class="tools-vault-btn"
+        [matMenuTriggerFor]="toolsMenu"
+        matTooltip="Management Tools, Labels, Categories & Disaster Vault"
+        aria-label="Tools & Vault"
+      >
+        <mat-icon>handyman</mat-icon>
+        <span class="desktop-only">Tools &amp; Vault</span>
+      </button>
+      <mat-menu #toolsMenu="matMenu">
+        <button mat-menu-item (click)="shellCoordinator.openLoadouts('loadouts')">
+          <mat-icon>backpack</mat-icon>
+          <span>Loadouts &amp; Loans</span>
+        </button>
+        <button mat-menu-item (click)="shellCoordinator.openLabelGenerator()">
+          <mat-icon>qr_code_2</mat-icon>
+          <span>Print Barcode &amp; QR Labels</span>
+        </button>
+        <button mat-menu-item (click)="shellCoordinator.openCategoryManager()">
+          <mat-icon>category</mat-icon>
+          <span>Manage Categories &amp; Templates</span>
+        </button>
+        <button mat-menu-item (click)="shellCoordinator.openDeclutterGraveyard()">
+          <mat-icon>cleaning_services</mat-icon>
+          <span>Declutter &amp; Graveyard</span>
+        </button>
+        <button mat-menu-item (click)="shellCoordinator.openMaintenance()">
+          <mat-icon>build_circle</mat-icon>
+          <span>Maintenance &amp; Upkeep</span>
+        </button>
+        <button mat-menu-item (click)="shellCoordinator.openInsuranceExport()">
+          <mat-icon>shield</mat-icon>
+          <span>Insurance &amp; Disaster Vault</span>
+        </button>
+        <button mat-menu-item (click)="shellCoordinator.openImportExport()">
+          <mat-icon>import_export</mat-icon>
+          <span>Import / Export CSV &amp; ZIP</span>
+        </button>
+      </mat-menu>
+
+      <button
+        type="button"
+        mat-icon-button
+        [matMenuTriggerFor]="themeMenu"
+        [attr.aria-label]="'Theme: ' + themeLabel()"
+        [matTooltip]="'Theme: ' + themeLabel()"
+      >
+        <mat-icon>{{ themeIcon() }}</mat-icon>
+      </button>
+      <mat-menu #themeMenu="matMenu">
+        <button mat-menu-item (click)="themeService.setMode('light')">
+          <mat-icon>{{ themeService.mode() === 'light' ? 'check' : 'light_mode' }}</mat-icon>
+          <span>Light</span>
+        </button>
+        <button mat-menu-item (click)="themeService.setMode('dark')">
+          <mat-icon>{{ themeService.mode() === 'dark' ? 'check' : 'dark_mode' }}</mat-icon>
+          <span>Dark</span>
+        </button>
+        <button mat-menu-item (click)="themeService.setMode('system')">
+          <mat-icon>{{ themeService.mode() === 'system' ? 'check' : 'brightness_auto' }}</mat-icon>
+          <span>System</span>
+        </button>
+        <mat-divider></mat-divider>
+        <button mat-menu-item (click)="themeService.openThemeSettingsDialog()">
+          <mat-icon>palette</mat-icon>
+          <span>Customize Theme...</span>
+        </button>
+      </mat-menu>
+
+      <button
+        type="button"
+        mat-button
+        class="user-profile-btn"
+        [matMenuTriggerFor]="userMenu"
+        aria-label="User profile and account options"
+      >
+        <span class="user-menu-avatar" aria-hidden="true">{{ userInitials() }}</span>
+        <span class="user-btn-name">{{ authService.currentUser()?.username || 'User' }}</span>
+      </button>
+      <mat-menu #userMenu="matMenu">
+        <div class="user-menu-header">
+          <span class="user-menu-avatar" aria-hidden="true">{{ userInitials() }}</span>
+          <div class="user-menu-meta">
+            <span class="user-menu-name">{{ authService.currentUser()?.username }}</span>
+            <span class="user-menu-email">{{ authService.currentUser()?.email }}</span>
+          </div>
+        </div>
+        <mat-divider></mat-divider>
+        <button mat-menu-item (click)="accountService.openAccountSettingsDialog('tokens')">
+          <mat-icon>hub</mat-icon>
+          <span>MCP &amp; API Tokens</span>
+        </button>
+        <button mat-menu-item (click)="accountService.openAccountSettingsDialog()">
+          <mat-icon>manage_accounts</mat-icon>
+          <span>Account Settings</span>
+        </button>
+        <button mat-menu-item (click)="shellCoordinator.openCategoryManager()">
+          <mat-icon>folder_special</mat-icon>
+          <span>Manage Categories</span>
+        </button>
+        @if (pwaService.canShowInstallOption()) {
+          <button
+            mat-menu-item
+            data-testid="pwa-install-menu-item"
+            (click)="pwaService.promptInstall()"
+          >
+            <mat-icon>install_mobile</mat-icon>
+            <span>Install {{ appName }}</span>
+          </button>
+        }
+        @if (pwaService.updateAvailable()) {
+          <button
+            mat-menu-item
+            data-testid="pwa-update-menu-item"
+            [disabled]="pwaService.isApplyingUpdate()"
+            (click)="pwaService.applyUpdate()"
+          >
+            <mat-icon>system_update_alt</mat-icon>
+            <span>{{ pwaService.isApplyingUpdate() ? 'Updating...' : 'Update App' }}</span>
+          </button>
+        }
+        <mat-divider></mat-divider>
+        <button mat-menu-item class="logout-menu-item" (click)="onLogout()">
+          <mat-icon>logout</mat-icon>
+          <span>Log Out</span>
+        </button>
+      </mat-menu>
+    </div>
+  </header>
+
+  @if (authService.isBackendUnreachable()) {
+    <div class="connection-banner" role="status" aria-live="polite" data-testid="connection-banner">
+      <div class="connection-banner-content">
+        <mat-icon class="connection-banner-icon" aria-hidden="true">cloud_off</mat-icon>
+        <span class="connection-banner-text">
+          Waiting for server connection — you're still signed in and will reconnect automatically.
+        </span>
+      </div>
+      <button
+        type="button"
+        mat-stroked-button
+        class="connection-retry-btn"
+        [disabled]="authService.isRetryingConnection()"
+        (click)="authService.retryConnectionNow()"
+      >
+        {{ authService.isRetryingConnection() ? 'Retrying...' : 'Retry now' }}
+      </button>
+    </div>
+  }
+
+  <main class="main-content" id="main-content" [class.full-width]="isFullWidth()">
+    <router-outlet />
+  </main>
+
+  <nav class="mobile-bottom-nav" aria-label="Mobile Primary Navigation">
+    <button
+      type="button"
+      class="bottom-nav-item"
+      (click)="shellCoordinator.toggleSidebar()"
+      aria-label="Locations"
+    >
+      <mat-icon>account_tree</mat-icon>
+      <span>Locations</span>
+    </button>
+    <button
+      type="button"
+      class="bottom-nav-item"
+      (click)="shellCoordinator.openRapidIntake(shellCoordinator.activeLocationId() ?? undefined)"
+      aria-label="Rapid Intake"
+    >
+      <mat-icon>bolt</mat-icon>
+      <span>Intake</span>
+    </button>
+    <button
+      type="button"
+      class="bottom-nav-item scan-fab-item"
+      (click)="shellCoordinator.openScanner()"
+      aria-label="Scan QR or Barcode"
+    >
+      <div class="scan-fab-circle">
+        <mat-icon>qr_code_scanner</mat-icon>
+      </div>
+      <span>Scan</span>
+    </button>
+    <button
+      type="button"
+      class="bottom-nav-item"
+      (click)="shellCoordinator.openLoadouts('cart')"
+      aria-label="Project Cart"
+    >
+      <div class="icon-with-badge">
+        <mat-icon>shopping_cart</mat-icon>
+        @if (cartCount() > 0) {
+          <span class="nav-badge">{{ cartCount() }}</span>
+        }
+      </div>
+      <span>Cart</span>
+    </button>
+    <button
+      type="button"
+      class="bottom-nav-item"
+      (click)="shellCoordinator.openActionCenter()"
+      aria-label="Action Center Alerts"
+    >
+      <div class="icon-with-badge">
+        <mat-icon>notifications_active</mat-icon>
+        @if (actionCenterAlertCount() > 0) {
+          <span class="nav-badge alert-badge">{{ actionCenterAlertCount() }}</span>
+        }
+      </div>
+      <span>Alerts</span>
+    </button>
+  </nav>
+</div>

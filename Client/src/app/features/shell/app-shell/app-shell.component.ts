@@ -1,0 +1,131 @@
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDividerModule } from '@angular/material/divider';
+import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import {
+  ActivatedRoute,
+  ActivatedRouteSnapshot,
+  NavigationEnd,
+  Router,
+  RouterLink,
+  RouterOutlet,
+} from '@angular/router';
+import { filter } from 'rxjs';
+import { APP_BRAND_MARK_SRC, APP_NAME } from '../../../app.branding';
+import { LocationNodeTypes } from '../../../core/models/location.models';
+import { AccountService } from '../../../core/services/account/account.service';
+import { AuthService } from '../../../core/services/auth/auth.service';
+import { CheckoutLoadoutService } from '../../../core/services/checkout-loadout/checkout-loadout.service';
+import { PwaService } from '../../../core/services/pwa/pwa.service';
+import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
+import { ThemeMode, ThemeService } from '../../../core/services/theme/theme.service';
+
+const THEME_ICONS: Record<ThemeMode, string> = {
+  light: 'light_mode',
+  dark: 'dark_mode',
+  system: 'brightness_auto',
+};
+
+const THEME_LABELS: Record<ThemeMode, string> = {
+  light: 'Light',
+  dark: 'Dark',
+  system: 'System',
+};
+
+/** Persistent Material 3 navigation shell wrapping authenticated WhereHouse views. */
+@Component({
+  selector: 'app-shell',
+  templateUrl: './app-shell.component.html',
+  styleUrl: './app-shell.component.scss',
+  host: {
+    '(window:keydown)': 'onGlobalKeydown($event)',
+  },
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    MatButtonModule,
+    MatDividerModule,
+    MatIconModule,
+    MatMenuModule,
+    MatTooltipModule,
+  ],
+})
+export class AppShellComponent implements OnInit {
+  protected readonly appName = APP_NAME;
+  protected readonly brandMarkSrc = APP_BRAND_MARK_SRC;
+  protected readonly LocationNodeTypes = LocationNodeTypes;
+
+  protected readonly authService = inject(AuthService);
+  protected readonly accountService = inject(AccountService);
+  protected readonly pwaService = inject(PwaService);
+  protected readonly themeService = inject(ThemeService);
+  protected readonly shellCoordinator = inject(ShellCoordinatorService);
+  private readonly checkoutLoadoutService = inject(CheckoutLoadoutService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly isFullWidth = signal<boolean>(false);
+  readonly isInventoryRoute = signal<boolean>(true);
+
+  readonly cartCount = computed(() => this.checkoutLoadoutService.cartItems().length);
+  readonly actionCenterAlertCount = this.shellCoordinator.actionCenterAlertCount;
+  readonly themeIcon = computed(() => THEME_ICONS[this.themeService.mode()]);
+  readonly themeLabel = computed(() => THEME_LABELS[this.themeService.mode()]);
+  readonly userInitials = computed(() => {
+    const username = this.authService.currentUser()?.username?.trim() || 'U';
+    return username.slice(0, 2).toUpperCase();
+  });
+
+  constructor() {
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => {
+        this.syncRouteState();
+      });
+  }
+
+  ngOnInit(): void {
+    this.syncRouteState();
+  }
+
+  onGlobalKeydown(event: KeyboardEvent): void {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      this.shellCoordinator.openSmartSearch('');
+    }
+  }
+
+  onLogout(): void {
+    this.authService.logout();
+  }
+
+  private syncRouteState(): void {
+    this.isFullWidth.set(this.resolveFullWidthFlag());
+    this.isInventoryRoute.set(this.resolveIsInventoryRoute());
+  }
+
+  private resolveFullWidthFlag(): boolean {
+    let active: ActivatedRouteSnapshot | null =
+      this.router.routerState?.snapshot?.root ?? this.route.snapshot ?? null;
+    let fullWidth = false;
+    while (active) {
+      if (active.data?.['fullWidth'] !== undefined) {
+        fullWidth = Boolean(active.data['fullWidth']);
+      }
+      active = active.firstChild;
+    }
+    return fullWidth;
+  }
+
+  private resolveIsInventoryRoute(): boolean {
+    const url = this.router.url || '';
+    return url === '' || url === '/' || url.startsWith('/dashboard') || url.startsWith('/scan');
+  }
+}

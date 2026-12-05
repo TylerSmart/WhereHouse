@@ -1,5 +1,6 @@
 import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -30,15 +31,11 @@ import {
   LocationNodeTypes,
   LocationTreeNodeDto,
 } from '../../core/models/location.models';
-import { AuthService } from '../../core/services/auth/auth.service';
-import { AccountService } from '../../core/services/account/account.service';
 import { CategoryService } from '../../core/services/category/category.service';
 import { ItemService } from '../../core/services/item/item.service';
 import { LocationService } from '../../core/services/location/location.service';
 import { LifecycleService } from '../../core/services/lifecycle/lifecycle.service';
-import { PwaService } from '../../core/services/pwa/pwa.service';
-import { ThemeMode, ThemeService } from '../../core/services/theme/theme.service';
-import { APP_NAME } from '../../app.branding';
+import { ShellCoordinatorService } from '../../core/services/shell/shell-coordinator.service';
 import { CategoryManagerDialogComponent } from './category-manager-dialog/category-manager-dialog.component';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { ItemAttachmentsDialogComponent } from './item-attachments-dialog/item-attachments-dialog.component';
@@ -96,22 +93,7 @@ import {
 import { ActionCenterOverviewDto } from '../../core/models/action-center.models';
 import { ActionCenterService } from '../../core/services/action-center/action-center.service';
 
-const THEME_ICONS: Record<ThemeMode, string> = {
-  light: 'light_mode',
-  dark: 'dark_mode',
-  system: 'brightness_auto',
-};
-
-const THEME_LABELS: Record<ThemeMode, string> = {
-  light: 'Light',
-  dark: 'Dark',
-  system: 'System',
-};
-
 @Component({
-  host: {
-    '(window:keydown)': 'onGlobalKeydown($event)',
-  },
   imports: [
     DatePipe,
     CurrencyPipe,
@@ -135,11 +117,6 @@ const THEME_LABELS: Record<ThemeMode, string> = {
   templateUrl: './dashboard.component.html',
 })
 export class DashboardComponent implements OnInit {
-  protected readonly appName = APP_NAME;
-  protected readonly authService = inject(AuthService);
-  protected readonly accountService = inject(AccountService);
-  protected readonly pwaService = inject(PwaService);
-  protected readonly themeService = inject(ThemeService);
   private readonly locationService = inject(LocationService);
   private readonly categoryService = inject(CategoryService);
   private readonly itemService = inject(ItemService);
@@ -149,6 +126,8 @@ export class DashboardComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   protected readonly checkoutLoadoutService = inject(CheckoutLoadoutService);
   private readonly actionCenterService = inject(ActionCenterService);
+  private readonly shellCoordinator = inject(ShellCoordinatorService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly cartCount = computed(() => this.checkoutLoadoutService.cartItems().length);
   readonly actionCenterOverview = signal<ActionCenterOverviewDto | null>(null);
@@ -169,7 +148,7 @@ export class DashboardComponent implements OnInit {
   protected readonly expandedIds = signal<Set<string>>(new Set());
   protected readonly searchQuery = signal<string>('');
   protected readonly filterType = signal<'all' | 'fixed' | 'container' | 'items'>('all');
-  protected readonly sidebarOpen = signal<boolean>(true);
+  protected readonly sidebarOpen = this.shellCoordinator.sidebarOpen;
   protected readonly isLoading = signal<boolean>(false);
   protected readonly errorMessage = signal<string | null>(null);
 
@@ -286,10 +265,8 @@ export class DashboardComponent implements OnInit {
     return { fixedCount, containerCount, privateCount, itemCount, total: all.length };
   });
 
-  protected readonly themeIcon = computed(() => THEME_ICONS[this.themeService.mode()]);
-  protected readonly themeLabel = computed(() => THEME_LABELS[this.themeService.mode()]);
-
   ngOnInit(): void {
+    this.registerShellSubscriptions();
     this.refreshAll();
     this.route.queryParamMap?.subscribe((params) => {
       const nodeId = params.get('nodeId');
@@ -301,6 +278,63 @@ export class DashboardComponent implements OnInit {
     if (codeParam && codeParam.trim()) {
       this.openScannerDialog(codeParam.trim());
     }
+  }
+
+  private registerShellSubscriptions(): void {
+    this.shellCoordinator.refreshRequested$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.refreshAll());
+    this.shellCoordinator.selectLocationRequested$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((id) => this.selectLocationAndExpand(id));
+    this.shellCoordinator.editItemRequested$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((item) => this.openEditItemDialog(item));
+    this.shellCoordinator.openItemAttachmentsRequested$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((item) => this.openItemAttachmentsDialog(item));
+    this.shellCoordinator.printLabelsRequested$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((labels) => this.openLabelGeneratorDialog(labels));
+    this.shellCoordinator.openSmartSearchRequested$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((q) => this.openSmartSearchDialog(q || this.searchQuery()));
+    this.shellCoordinator.openScannerRequested$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((code) => this.openScannerDialog(code));
+    this.shellCoordinator.openRapidIntakeRequested$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((locId) => this.openRapidIntakeDialog(locId));
+    this.shellCoordinator.openLoadoutsRequested$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((tab) => this.openLoadoutsDialog(tab));
+    this.shellCoordinator.openActionCenterRequested$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.openActionCenterDialog());
+    this.shellCoordinator.openLabelGeneratorRequested$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.openLabelGeneratorDialog());
+    this.shellCoordinator.openCategoryManagerRequested$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.openCategoryManagerDialog());
+    this.shellCoordinator.openDeclutterGraveyardRequested$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.openDeclutterGraveyardDialog());
+    this.shellCoordinator.openMaintenanceRequested$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.openMaintenanceDialog());
+    this.shellCoordinator.openInsuranceExportRequested$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.openInsuranceExportDialog());
+    this.shellCoordinator.openImportExportRequested$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.openImportExportDialog());
+    this.shellCoordinator.openCreateLocationRequested$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((nodeType) => this.openCreateDialog(nodeType));
+    this.shellCoordinator.openCreateItemRequested$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.openCreateItemDialog());
   }
 
   refreshAll(): void {
@@ -321,6 +355,7 @@ export class DashboardComponent implements OnInit {
     this.locationService.getLocations({ includeAllDepths: true }).subscribe({
       next: (nodes) => {
         this.allNodes.set(nodes);
+        this.shellCoordinator.allLocations.set(nodes);
         this.isLoading.set(false);
       },
       error: (err) => {
@@ -334,6 +369,7 @@ export class DashboardComponent implements OnInit {
     this.categoryService.getCategories().subscribe({
       next: (cats) => {
         this.categories.set(cats);
+        this.shellCoordinator.allCategories.set(cats);
       },
       error: (err) => {
         this.errorMessage.set(
@@ -345,6 +381,7 @@ export class DashboardComponent implements OnInit {
     this.itemService.getItems().subscribe({
       next: (itms) => {
         this.items.set(itms);
+        this.shellCoordinator.allItems.set(itms);
       },
       error: (err) => {
         this.errorMessage.set(err?.error?.detail || err?.error?.title || 'Failed to load items.');
@@ -358,6 +395,7 @@ export class DashboardComponent implements OnInit {
     this.actionCenterService.getOverview().subscribe({
       next: (overview) => {
         this.actionCenterOverview.set(overview);
+        this.shellCoordinator.actionCenterOverview.set(overview);
       },
       error: () => {
         // Silently handle overview load error
@@ -367,6 +405,7 @@ export class DashboardComponent implements OnInit {
 
   selectNode(id: string | null): void {
     this.selectedNodeId.set(id);
+    this.shellCoordinator.activeLocationId.set(id);
     if (id) {
       this.expandedIds.update((set) => {
         const next = new Set(set);
@@ -394,7 +433,7 @@ export class DashboardComponent implements OnInit {
   }
 
   toggleSidebar(): void {
-    this.sidebarOpen.update((v) => !v);
+    this.shellCoordinator.toggleSidebar();
   }
 
   onSearchChange(event: Event): void {
@@ -1350,9 +1389,5 @@ export class DashboardComponent implements OnInit {
         });
       },
     });
-  }
-
-  onLogout(): void {
-    this.authService.logout();
   }
 }

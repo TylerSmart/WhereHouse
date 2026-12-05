@@ -1,0 +1,117 @@
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { Subject } from 'rxjs';
+import { APP_NAME } from '../../../app.branding';
+import { AccountService } from '../../../core/services/account/account.service';
+import { AuthService } from '../../../core/services/auth/auth.service';
+import { CheckoutLoadoutService } from '../../../core/services/checkout-loadout/checkout-loadout.service';
+import { PwaService } from '../../../core/services/pwa/pwa.service';
+import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
+import { ThemeService } from '../../../core/services/theme/theme.service';
+import { AppShellComponent } from './app-shell.component';
+
+describe('AppShellComponent', () => {
+  let component: AppShellComponent;
+  let fixture: ComponentFixture<AppShellComponent>;
+  let shellCoordinator: ShellCoordinatorService;
+
+  const mockIsBackendUnreachable = signal<boolean>(false);
+  const mockIsRetryingConnection = signal<boolean>(false);
+  const mockCartItems = signal<unknown[]>([]);
+  const mockCanShowInstallOption = signal<boolean>(false);
+  const mockUpdateAvailable = signal<boolean>(false);
+  const mockIsApplyingUpdate = signal<boolean>(false);
+
+  const mockAuthService = {
+    currentUser: () => ({ id: 'u1', username: 'warehouse_pro', email: 'pro@wherehouse.local' }),
+    isBackendUnreachable: mockIsBackendUnreachable.asReadonly(),
+    isRetryingConnection: mockIsRetryingConnection.asReadonly(),
+    backendRecovered$: new Subject<boolean>(),
+    retryConnectionNow: vi.fn(),
+    logout: vi.fn(),
+  };
+
+  const mockAccountService = {
+    openAccountSettingsDialog: vi.fn(),
+  };
+
+  const mockThemeService = {
+    mode: () => 'light' as const,
+    setMode: vi.fn(),
+    openThemeSettingsDialog: vi.fn(),
+  };
+
+  const mockCheckoutLoadoutService = {
+    cartItems: mockCartItems.asReadonly(),
+  };
+
+  const mockPwaService = {
+    canShowInstallOption: mockCanShowInstallOption.asReadonly(),
+    updateAvailable: mockUpdateAvailable.asReadonly(),
+    isApplyingUpdate: mockIsApplyingUpdate.asReadonly(),
+    promptInstall: vi.fn(),
+    applyUpdate: vi.fn(),
+  };
+
+  beforeEach(async () => {
+    mockIsBackendUnreachable.set(false);
+    mockIsRetryingConnection.set(false);
+    mockCartItems.set([]);
+    mockAuthService.logout.mockClear();
+    mockAuthService.retryConnectionNow.mockClear();
+
+    await TestBed.configureTestingModule({
+      imports: [AppShellComponent],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: mockAuthService },
+        { provide: AccountService, useValue: mockAccountService },
+        { provide: ThemeService, useValue: mockThemeService },
+        { provide: CheckoutLoadoutService, useValue: mockCheckoutLoadoutService },
+        { provide: PwaService, useValue: mockPwaService },
+      ],
+    }).compileComponents();
+
+    shellCoordinator = TestBed.inject(ShellCoordinatorService);
+    fixture = TestBed.createComponent(AppShellComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should render branding, top bar actions, and user initials', () => {
+    expect(component).toBeTruthy();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.textContent).toContain(APP_NAME);
+    expect(el.textContent).toContain('WA');
+    expect(el.textContent).toContain('warehouse_pro');
+  });
+
+  it('should open Smart Search via Ctrl+K global shortcut', () => {
+    const queries: string[] = [];
+    shellCoordinator.openSmartSearchRequested$.subscribe((q) => queries.push(q));
+
+    const event = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, cancelable: true });
+    component.onGlobalKeydown(event);
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(queries).toEqual(['']);
+  });
+
+  it('should display connection banner when backend is unreachable and allow retry', () => {
+    expect(fixture.nativeElement.querySelector('[data-testid="connection-banner"]')).toBeNull();
+
+    mockIsBackendUnreachable.set(true);
+    fixture.detectChanges();
+
+    const banner: HTMLElement | null = fixture.nativeElement.querySelector(
+      '[data-testid="connection-banner"]',
+    );
+    expect(banner).toBeTruthy();
+
+    const retryBtn: HTMLButtonElement | null =
+      fixture.nativeElement.querySelector('.connection-retry-btn');
+    retryBtn?.click();
+    expect(mockAuthService.retryConnectionNow).toHaveBeenCalled();
+  });
+});

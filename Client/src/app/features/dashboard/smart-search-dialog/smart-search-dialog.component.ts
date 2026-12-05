@@ -1,5 +1,14 @@
-import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { CurrencyPipe, DatePipe } from '@angular/common';
+import {
+  AfterViewInit,
+  Component,
+  ElementRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
@@ -34,7 +43,8 @@ export type SmartSearchResultAction =
 
 @Component({
   imports: [
-    CommonModule,
+    CurrencyPipe,
+    DatePipe,
     FormsModule,
     MatDialogContent,
     MatFormFieldModule,
@@ -51,7 +61,8 @@ export type SmartSearchResultAction =
   templateUrl: './smart-search-dialog.component.html',
   styleUrl: './smart-search-dialog.component.scss',
 })
-export class SmartSearchDialogComponent implements OnInit {
+export class SmartSearchDialogComponent implements OnInit, AfterViewInit {
+  private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   protected readonly data = inject<SmartSearchDialogData>(MAT_DIALOG_DATA);
   protected readonly dialogRef = inject(MatDialogRef<SmartSearchDialogComponent>);
   private readonly searchService = inject(SearchService);
@@ -78,6 +89,16 @@ export class SmartSearchDialogComponent implements OnInit {
 
   protected readonly loading = signal<boolean>(false);
   protected readonly results = signal<SmartSearchResponseDto | null>(null);
+  protected readonly activeResultIndex = signal<number>(-1);
+
+  protected readonly flatNavigableResults = computed(() => {
+    const res = this.results();
+    if (!res) return [] as { kind: 'loc' | 'item'; id: string }[];
+    return [
+      ...res.locations.map((loc) => ({ kind: 'loc' as const, id: loc.id })),
+      ...res.activeItems.map((itm) => ({ kind: 'item' as const, id: itm.id })),
+    ];
+  });
 
   protected readonly availableAttributeTemplates = computed<CategoryAttributeTemplateDto[]>(() => {
     const catId = this.categoryId();
@@ -112,6 +133,53 @@ export class SmartSearchDialogComponent implements OnInit {
       error: (err) => console.error('Failed to load household users', err),
     });
     this.executeSearch();
+  }
+
+  ngAfterViewInit(): void {
+    setTimeout(() => this.searchInput()?.nativeElement.focus(), 50);
+  }
+
+  onQueryChanged(value: string): void {
+    this.query.set(value);
+    this.activeResultIndex.set(-1);
+  }
+
+  onSearchInputKeydown(event: KeyboardEvent): void {
+    const total = this.flatNavigableResults().length;
+    if (event.key === 'ArrowDown' && total > 0) {
+      event.preventDefault();
+      this.activeResultIndex.update((idx) => (idx + 1) % total);
+      return;
+    }
+    if (event.key === 'ArrowUp' && total > 0) {
+      event.preventDefault();
+      this.activeResultIndex.update((idx) => (idx <= 0 ? total - 1 : idx - 1));
+      return;
+    }
+    if (event.key === 'Enter') {
+      const idx = this.activeResultIndex();
+      const target = idx >= 0 ? this.flatNavigableResults()[idx] : null;
+      const res = this.results();
+      if (target && res) {
+        event.preventDefault();
+        if (target.kind === 'loc') {
+          this.chooseLocation(target.id);
+        } else {
+          const matchedItem = res.activeItems.find((i) => i.id === target.id);
+          if (matchedItem) {
+            this.editItem(matchedItem);
+          }
+        }
+      } else {
+        this.executeSearch();
+      }
+    }
+  }
+
+  isResultSelected(kind: 'loc' | 'item', id: string): boolean {
+    const idx = this.activeResultIndex();
+    const target = idx >= 0 ? this.flatNavigableResults()[idx] : null;
+    return target?.kind === kind && target?.id === id;
   }
 
   toggleFilters(): void {
@@ -188,6 +256,7 @@ export class SmartSearchDialogComponent implements OnInit {
     this.searchService.search(params).subscribe({
       next: (resp) => {
         this.results.set(resp);
+        this.activeResultIndex.set(-1);
         this.loading.set(false);
       },
       error: () => {

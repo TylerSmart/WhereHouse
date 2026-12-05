@@ -6,6 +6,11 @@
   display: flex;
   flex-direction: column;
   max-height: 85vh;
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 16px;
+  overflow: hidden;
 }
 .search-input-bar {
   display: flex;
@@ -37,7 +42,15 @@
   position: relative;
 }
 .filter-toggle-btn.active {
-  background: var(--mat-sys-secondary-container);
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.location-hit-card.keyboard-active,
+.item-result-row.keyboard-active {
+  outline: 2px solid var(--mat-sys-primary);
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
 }
 .filter-count-badge {
   display: inline-flex;
@@ -241,9 +254,10 @@
 }
 .cat-chip {
   font-size: 0.75rem;
-  background: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
-  padding: 0.1rem 0.4rem;
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+  padding: 0.1rem 0.45rem;
   border-radius: 12px;
   font-weight: 500;
 }
@@ -253,8 +267,8 @@
   gap: 0.15rem;
   font-size: 0.75rem;
   color: var(--mat-sys-primary);
-  background: rgba(var(--mat-sys-primary), 0.1);
-  padding: 0.1rem 0.35rem;
+  background: color-mix(in srgb, var(--mat-sys-primary) 12%, transparent);
+  padding: 0.1rem 0.4rem;
   border-radius: 4px;
   font-weight: 500;
 }
@@ -359,4 +373,46 @@
   border-radius: 3px;
   font-family: monospace;
   font-size: 0.75rem;
+}
+
+@media (max-width: 600px) {
+  .search-input-bar {
+    padding: 0.75rem;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+
+  .command-input {
+    min-width: 140px;
+    font-size: 0.98rem;
+  }
+
+  .faceted-filter-panel,
+  .results-content,
+  .dialog-footer {
+    padding: 0.75rem;
+  }
+
+  .filter-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .item-result-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .item-actions-col {
+    align-self: flex-end;
+  }
+
+  .dialog-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+
+  .keyboard-tip {
+    display: none;
+  }
 }

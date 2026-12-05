@@ -1,15 +1,30 @@
-<h2 mat-dialog-title class="dialog-title">
-  <mat-icon class="title-icon">bolt</mat-icon>
-  <div class="title-text">
-    <span>Rapid-Fire Intake Mode</span>
-    <span class="subtitle">Streamlined intake with locked context and barcode lookup</span>
+<div class="dialog-header">
+  <div class="dialog-header-main">
+    <div class="dialog-icon-badge" aria-hidden="true">
+      <mat-icon>bolt</mat-icon>
+    </div>
+    <div class="dialog-title-group">
+      <h2 mat-dialog-title class="dialog-title">Rapid-Fire Intake Mode</h2>
+      <p class="dialog-subtitle">Streamlined intake with locked context and barcode lookup</p>
+    </div>
   </div>
-  <span class="session-badge" [class.has-items]="sessionItems().length > 0">
-    {{ sessionItems().length }} Added
-  </span>
-</h2>
+  <div class="header-trailing-actions">
+    <span class="session-badge" [class.has-items]="sessionItems().length > 0">
+      {{ sessionItems().length }} Added
+    </span>
+    <button
+      mat-icon-button
+      type="button"
+      class="close-btn"
+      (click)="onClose()"
+      aria-label="Close dialog"
+    >
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+</div>
 
-<mat-dialog-content class="rapid-content">
+<mat-dialog-content class="dialog-content rapid-content">
   <!-- Locked Context Bar -->
   <section class="context-bar" aria-label="Locked Context Configuration">
     <div class="context-header">
@@ -85,6 +100,7 @@
           [disabled]="isLookingUp() || !form.get('barcodeNumber')?.value"
           (click)="onBarcodeLookup()"
           matTooltip="Lookup product info by UPC/EAN"
+          aria-label="Lookup product info by barcode"
         >
           <mat-icon>manage_search</mat-icon>
         </button>
@@ -206,6 +222,7 @@
                     type="button"
                     (click)="onAdjustQuantity(item, -1)"
                     matTooltip="Decrease quantity"
+                    aria-label="Decrease quantity"
                   >
                     <mat-icon>remove</mat-icon>
                   </button>
@@ -215,6 +232,7 @@
                     type="button"
                     (click)="onAdjustQuantity(item, 1)"
                     matTooltip="Increase quantity"
+                    aria-label="Increase quantity"
                   >
                     <mat-icon>add</mat-icon>
                   </button>
@@ -226,6 +244,7 @@
                 type="button"
                 (click)="onCloneToForm(item)"
                 matTooltip="Copy details back to form"
+                aria-label="Copy details back to form"
               >
                 <mat-icon>copy_all</mat-icon>
               </button>
@@ -236,6 +255,7 @@
                 type="button"
                 (click)="onUndoItem(item)"
                 matTooltip="Undo / Delete item"
+                aria-label="Undo or delete item"
               >
                 <mat-icon>delete</mat-icon>
               </button>
@@ -247,6 +267,8 @@
   </section>
 </mat-dialog-content>
 
-<mat-dialog-actions align="end">
-  <button mat-button (click)="onClose()">Done ({{ sessionItems().length }} Created)</button>
+<mat-dialog-actions align="end" class="dialog-actions">
+  <button mat-flat-button color="primary" type="button" (click)="onClose()">
+    Done ({{ sessionItems().length }} Created)
+  </button>
 </mat-dialog-actions>

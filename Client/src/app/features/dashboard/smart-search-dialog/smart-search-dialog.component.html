@@ -8,8 +8,8 @@
       class="command-input"
       placeholder="Smart search items, locations, barcodes, tags, notes... (Press Enter)"
       [ngModel]="query()"
-      (ngModelChange)="query.set($event)"
-      (keydown.enter)="executeSearch()"
+      (ngModelChange)="onQueryChanged($event)"
+      (keydown)="onSearchInputKeydown($event)"
     />
     @if (query()) {
       <button mat-icon-button (click)="clearQuery()" aria-label="Clear query">
@@ -27,6 +27,14 @@
       @if (activeFilterCount() > 0) {
         <span class="filter-count-badge">{{ activeFilterCount() }}</span>
       }
+    </button>
+    <button
+      mat-icon-button
+      class="close-btn"
+      (click)="dialogRef.close()"
+      aria-label="Close smart search"
+    >
+      <mat-icon>close</mat-icon>
     </button>
   </div>
 
@@ -170,7 +178,12 @@
           </h4>
           <div class="locations-grid">
             @for (loc of res.locations; track loc.id) {
-              <button type="button" class="location-hit-card" (click)="chooseLocation(loc.id)">
+              <button
+                type="button"
+                class="location-hit-card"
+                [class.keyboard-active]="isResultSelected('loc', loc.id)"
+                (click)="chooseLocation(loc.id)"
+              >
                 <mat-icon class="loc-icon">
                   {{ loc.nodeType === 1 ? 'inventory_2' : 'location_on' }}
                 </mat-icon>
@@ -196,7 +209,10 @@
           </h4>
           <div class="items-list">
             @for (itm of res.activeItems; track itm.id) {
-              <div class="item-result-row">
+              <div
+                class="item-result-row"
+                [class.keyboard-active]="isResultSelected('item', itm.id)"
+              >
                 <div class="item-main-col">
                   <div class="item-title-line">
                     <span class="item-code">{{ itm.shortCode }}</span>
@@ -350,7 +366,8 @@
 
   <div class="dialog-footer">
     <span class="keyboard-tip">
-      <kbd>Ctrl+K</kbd> to open &bull; <kbd>Enter</kbd> to search &bull; <kbd>Esc</kbd> to close
+      <kbd>Ctrl+K</kbd> to open &bull; <kbd>&uarr;&darr;</kbd> select &bull; <kbd>Enter</kbd> open
+      &bull; <kbd>Esc</kbd> close
     </span>
     <button mat-button (click)="dialogRef.close()">Close</button>
   </div>
