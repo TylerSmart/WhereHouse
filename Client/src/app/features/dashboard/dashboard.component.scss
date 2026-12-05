@@ -1,8 +1,15 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  width: 100%;
+  min-width: 0;
+}
+
 .dashboard-layout {
   display: flex;
   flex-direction: column;
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
   max-width: 100%;
   overflow-x: clip;
   background-color: var(--mat-sys-surface);
@@ -42,8 +49,7 @@
 
 .dashboard-body {
   display: flex;
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
 }
 
 /* Sidebar Tree */

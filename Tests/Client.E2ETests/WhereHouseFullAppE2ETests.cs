@@ -272,4 +272,111 @@ public class WhereHouseFullAppE2ETests : WhereHouseE2ETestBase
             $"Expected at most 1 network call to /api/lifecycle/staged upon opening Declutter workspace, but got {stagedCallCount} calls!"
         );
     }
+
+    [TestMethod]
+    [Timeout(DefaultTestTimeoutMs, CooperativeCancellation = true)]
+    public async Task Dashboard_MainContentAndLayout_FillsFullViewportAndContentHeight()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..6];
+        await Page.SetViewportSizeAsync(1920, 1400);
+        var token = await AuthenticateAsync(
+            Page,
+            $"height_user_{suffix}",
+            $"height_user_{suffix}@example.com"
+        );
+
+        await Expect(Page.Locator("#main-content")).ToBeVisibleAsync();
+
+        var shortViewportGeometry = await Page.EvaluateAsync<double[]>(
+            """
+            () => {
+              const main = document.querySelector('#main-content')?.getBoundingClientRect();
+              const dash = document.querySelector('app-dashboard')?.getBoundingClientRect();
+              const layout = document.querySelector('.dashboard-layout')?.getBoundingClientRect();
+              const body = document.querySelector('.dashboard-body')?.getBoundingClientRect();
+              const sidebar = document.querySelector('.location-tree-sidebar')?.getBoundingClientRect();
+              return [
+                window.innerHeight,
+                main ? main.bottom : 0,
+                dash ? dash.bottom : 0,
+                layout ? layout.bottom : 0,
+                body ? body.bottom : 0,
+                sidebar ? sidebar.bottom : 0
+              ];
+            }
+            """
+        );
+
+        Assert.IsTrue(
+            shortViewportGeometry[1] >= shortViewportGeometry[0] - 1,
+            $"Expected #main-content bottom ({shortViewportGeometry[1]}) to reach viewport height ({shortViewportGeometry[0]})."
+        );
+        Assert.IsTrue(
+            shortViewportGeometry[2] >= shortViewportGeometry[0] - 1,
+            $"Expected app-dashboard bottom ({shortViewportGeometry[2]}) to reach viewport height ({shortViewportGeometry[0]})."
+        );
+        Assert.IsTrue(
+            shortViewportGeometry[3] >= shortViewportGeometry[0] - 1,
+            $"Expected .dashboard-layout bottom ({shortViewportGeometry[3]}) to reach viewport height ({shortViewportGeometry[0]})."
+        );
+        Assert.IsTrue(
+            shortViewportGeometry[4] >= shortViewportGeometry[0] - 1,
+            $"Expected .dashboard-body bottom ({shortViewportGeometry[4]}) to reach viewport height ({shortViewportGeometry[0]})."
+        );
+        Assert.IsTrue(
+            shortViewportGeometry[5] >= shortViewportGeometry[0] - 1,
+            $"Expected .location-tree-sidebar bottom ({shortViewportGeometry[5]}) to reach viewport height ({shortViewportGeometry[0]})."
+        );
+
+        // Seed enough items to overflow a standard desktop viewport (> 1200px tall)
+        for (var i = 1; i <= 18; i++)
+        {
+            await CreateItemViaApiAsync(token, $"Tall Height Item {i:D2}");
+        }
+
+        await Page.SetViewportSizeAsync(1440, 1010);
+        await Page.ReloadAsync();
+        await Expect(Page.Locator(".item-card").First).ToBeVisibleAsync();
+
+        var overflowGeometry = await Page.EvaluateAsync<double[]>(
+            """
+            () => {
+              const main = document.querySelector('#main-content')?.getBoundingClientRect();
+              const dash = document.querySelector('app-dashboard')?.getBoundingClientRect();
+              const layout = document.querySelector('.dashboard-layout')?.getBoundingClientRect();
+              const body = document.querySelector('.dashboard-body')?.getBoundingClientRect();
+              const explorer = document.querySelector('.explorer-content')?.getBoundingClientRect();
+              return [
+                window.innerHeight,
+                main ? main.height : 0,
+                dash ? dash.height : 0,
+                layout ? layout.height : 0,
+                body ? body.height : 0,
+                explorer ? explorer.height : 0
+              ];
+            }
+            """
+        );
+
+        Assert.IsTrue(
+            overflowGeometry[5] > 1200,
+            $"Expected seeded .explorer-content height > 1200px, but got {overflowGeometry[5]}px."
+        );
+        Assert.IsTrue(
+            overflowGeometry[1] >= overflowGeometry[5] - 1,
+            $"Expected #main-content height ({overflowGeometry[1]}) >= .explorer-content height ({overflowGeometry[5]})."
+        );
+        Assert.IsTrue(
+            overflowGeometry[2] >= overflowGeometry[5] - 1,
+            $"Expected app-dashboard height ({overflowGeometry[2]}) >= .explorer-content height ({overflowGeometry[5]})."
+        );
+        Assert.IsTrue(
+            overflowGeometry[3] >= overflowGeometry[5] - 1,
+            $"Expected .dashboard-layout height ({overflowGeometry[3]}) >= .explorer-content height ({overflowGeometry[5]})."
+        );
+        Assert.IsTrue(
+            overflowGeometry[4] >= overflowGeometry[5] - 1,
+            $"Expected .dashboard-body height ({overflowGeometry[4]}) >= .explorer-content height ({overflowGeometry[5]})."
+        );
+    }
 }

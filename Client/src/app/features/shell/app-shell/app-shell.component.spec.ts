@@ -1,7 +1,7 @@
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { Subject, of } from 'rxjs';
 import { APP_NAME } from '../../../app.branding';
 import { AccountService } from '../../../core/services/account/account.service';
@@ -11,6 +11,9 @@ import { PwaService } from '../../../core/services/pwa/pwa.service';
 import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
 import { ThemeService } from '../../../core/services/theme/theme.service';
 import { AppShellComponent } from './app-shell.component';
+
+@Component({ template: '<p>Dummy</p>' })
+class DummyRouteComponent {}
 
 describe('AppShellComponent', () => {
   let component: AppShellComponent;
@@ -119,5 +122,26 @@ describe('AppShellComponent', () => {
       fixture.nativeElement.querySelector('.connection-retry-btn');
     retryBtn?.click();
     expect(mockAuthService.retryConnectionNow).toHaveBeenCalled();
+  });
+
+  it('should toggle full-width class on #main-content from route data', async () => {
+    const router = TestBed.inject(Router);
+    router.resetConfig([
+      { path: 'dashboard', component: DummyRouteComponent, data: { fullWidth: true } },
+      { path: 'loadouts', component: DummyRouteComponent },
+    ]);
+
+    await router.navigateByUrl('/dashboard');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const mainEl: HTMLElement | null = fixture.nativeElement.querySelector('#main-content');
+    expect(mainEl?.classList.contains('full-width')).toBe(true);
+
+    await router.navigateByUrl('/loadouts');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(mainEl?.classList.contains('full-width')).toBe(false);
   });
 });

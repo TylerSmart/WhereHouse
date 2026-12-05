@@ -1,4 +1,13 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-height: 100dvh;
+  min-width: 0;
+}
+
 .app-shell {
+  flex: 1 0 auto;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
@@ -306,14 +315,14 @@
 }
 
 .main-content {
-  flex: 1;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: var(--app-page-max-width);
+  min-width: 0;
+  max-width: var(--app-content-width);
   margin: 0 auto;
   padding: 20px var(--app-page-gutter) 32px;
-  min-height: 0;
 
   &.full-width {
     max-width: none;
