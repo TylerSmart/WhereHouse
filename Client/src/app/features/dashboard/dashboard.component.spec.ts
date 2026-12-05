@@ -832,5 +832,27 @@ describe('DashboardComponent', () => {
       );
       expect(mockLocationService.getTree).toHaveBeenCalled();
     });
+
+    it('should apply selected-node and aria-current to active spatial tree row', () => {
+      const hostEl: HTMLElement = fixture.nativeElement;
+      const rootRow = hostEl.querySelector('.tree-node-row.root-row');
+      const rootButton = rootRow?.querySelector('.tree-node-item');
+
+      expect(rootRow?.classList.contains('selected-node')).toBe(true);
+      expect(rootButton?.getAttribute('aria-current')).toBe('true');
+      expect(hostEl.querySelector('.active-root-btn')).toBeNull();
+
+      component.selectNodeFromTree('loc-1');
+      fixture.detectChanges();
+
+      const allRows = Array.from(hostEl.querySelectorAll('.tree-node-row'));
+      const garageRow = allRows.find((r) => r.textContent?.includes('Garage'));
+      const garageButton = garageRow?.querySelector('.tree-node-item');
+
+      expect(rootRow?.classList.contains('selected-node')).toBe(false);
+      expect(rootButton?.hasAttribute('aria-current')).toBe(false);
+      expect(garageRow?.classList.contains('selected-node')).toBe(true);
+      expect(garageButton?.getAttribute('aria-current')).toBe('true');
+    });
   });
 });

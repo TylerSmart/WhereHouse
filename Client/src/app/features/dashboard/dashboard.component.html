@@ -28,26 +28,31 @@
             (click)="selectNodeFromTree(null)"
             matTooltip="View Top-Level / Root"
             aria-label="View Top-Level / Root"
-            [class.active-root-btn]="selectedNodeId() === null"
           >
             <mat-icon>home</mat-icon>
           </button>
         </div>
 
         <div class="tree-container">
-          <button
-            type="button"
-            class="tree-node-item root-item"
+          <div
+            class="tree-node-row root-row"
             [class.selected-node]="selectedNodeId() === null"
             [class.drag-over-target]="dragOverNodeId() === 'root'"
-            (click)="selectNodeFromTree(null)"
             (dragover)="onTreeNodeDragOver($event, null)"
             (dragleave)="onTreeNodeDragLeave($event, null)"
             (drop)="onTreeNodeDrop($event, null)"
           >
-            <mat-icon class="node-icon">home</mat-icon>
-            <span class="node-name">All Locations (Root)</span>
-          </button>
+            <button
+              type="button"
+              class="tree-node-item root-item"
+              [class.selected-node]="selectedNodeId() === null"
+              [attr.aria-current]="selectedNodeId() === null ? 'true' : null"
+              (click)="selectNodeFromTree(null)"
+            >
+              <mat-icon class="node-icon">home</mat-icon>
+              <span class="node-name">All Locations (Root)</span>
+            </button>
+          </div>
 
           @for (rootNode of treeNodes(); track rootNode.id) {
             <ng-container
@@ -1392,7 +1397,9 @@
 <ng-template #treeNodeTemplate let-node="node" let-depth="depth">
   <div
     class="tree-node-row"
-    [style.padding-left.rem]="0.75 + depth * 1"
+    [class.selected-node]="selectedNodeId() === node.id"
+    [class.drag-over-target]="dragOverNodeId() === node.id"
+    [style.padding-left.rem]="0.375 + depth * 0.85"
     draggable="true"
     (dragstart)="onTreeNodeDragStart($event, node)"
     (dragover)="onTreeNodeDragOver($event, node)"
@@ -1417,7 +1424,7 @@
       type="button"
       class="tree-node-item"
       [class.selected-node]="selectedNodeId() === node.id"
-      [class.drag-over-target]="dragOverNodeId() === node.id"
+      [attr.aria-current]="selectedNodeId() === node.id ? 'true' : null"
       (click)="selectNodeFromTree(node.id)"
     >
       <mat-icon class="node-icon">

@@ -68,75 +68,154 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.75rem 1rem;
-  border-bottom: 1px solid var(--mat-sys-outline-variant, rgba(0, 0, 0, 0.06));
+  padding: 0.625rem 0.75rem 0.625rem 1rem;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .sidebar-title {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-weight: 600;
-  font-size: 0.9rem;
+  font-weight: 700;
+  font-size: 0.75rem;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  opacity: 0.8;
-}
+  letter-spacing: 0.06em;
+  color: var(--mat-sys-on-surface-variant);
 
-.active-root-btn {
-  background-color: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    color: var(--mat-sys-primary);
+  }
 }
 
 .tree-container {
-  padding: 0.5rem 0;
+  padding: 0.625rem 0.75rem;
   display: flex;
   flex-direction: column;
+  gap: 2px;
 }
 
 .tree-node-row {
   display: flex;
   align-items: center;
-}
+  min-height: 40px;
+  padding-right: 0.625rem;
+  border-radius: 9999px;
+  color: var(--mat-sys-on-surface-variant);
+  transition:
+    background-color 0.15s cubic-bezier(0.2, 0, 0, 1),
+    color 0.15s cubic-bezier(0.2, 0, 0, 1);
 
-.tree-node-item {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.4rem 0.75rem;
-  cursor: pointer;
-  user-select: none;
-  font-size: 0.875rem;
-  transition: background-color 0.15s ease;
-  background: none;
-  border: none;
-  width: 100%;
-  text-align: left;
-  font-family: inherit;
-  color: inherit;
+  &.root-row {
+    padding-left: 0.875rem;
+    margin-bottom: 2px;
+  }
 
-  &:hover {
-    background-color: var(--mat-sys-surface-container-high, rgba(0, 0, 0, 0.04));
+  &:hover:not(.selected-node) {
+    background-color: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
+  }
+
+  &:active:not(.selected-node) {
+    background-color: color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
+  }
+
+  &:has(> .tree-node-item:focus-visible) {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
   }
 
   &.selected-node {
     background-color: var(--mat-sys-primary-container);
     color: var(--mat-sys-on-primary-container);
-    font-weight: 600;
+
+    &:hover {
+      background-color: color-mix(
+        in srgb,
+        var(--mat-sys-on-primary-container) 8%,
+        var(--mat-sys-primary-container)
+      );
+    }
+
+    .node-name {
+      color: var(--mat-sys-on-primary-container);
+      font-weight: 600;
+    }
+
+    .node-icon {
+      color: var(--mat-sys-on-primary-container);
+      font-variation-settings:
+        'FILL' 1,
+        'wght' 500,
+        'GRAD' 0,
+        'opsz' 20;
+    }
+
+    .tree-chevron-btn {
+      color: var(--mat-sys-on-primary-container);
+    }
+
+    .tree-shortcode-tag {
+      background-color: color-mix(in srgb, var(--mat-sys-on-primary-container) 14%, transparent);
+      color: var(--mat-sys-on-primary-container);
+    }
+
+    .tree-lock-icon {
+      color: var(--mat-sys-on-primary-container);
+      opacity: 0.85;
+    }
+  }
+}
+
+.tree-node-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0.35rem 0.25rem;
+  cursor: pointer;
+  user-select: none;
+  font-size: 0.875rem;
+  background: transparent;
+  border: none;
+  border-radius: 9999px;
+  text-align: left;
+  font-family: inherit;
+  color: inherit;
+
+  &.root-item {
+    padding-left: 0;
+  }
+
+  &:focus-visible {
+    outline: none;
   }
 }
 
 .tree-chevron-btn {
-  background: none;
+  background: transparent;
   border: none;
+  border-radius: 50%;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 0;
-  width: 20px;
-  height: 20px;
-  opacity: 0.7;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  color: var(--mat-sys-on-surface-variant);
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+
+  &:hover {
+    background-color: color-mix(in srgb, currentColor 12%, transparent);
+  }
 
   mat-icon {
     font-size: 18px;
@@ -146,37 +225,48 @@
 }
 
 .tree-chevron-placeholder {
-  width: 20px;
+  width: 24px;
+  flex-shrink: 0;
 }
 
 .node-icon {
-  font-size: 18px;
-  width: 18px;
-  height: 18px;
-  opacity: 0.85;
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--mat-sys-on-surface-variant);
+  transition: color 0.15s ease;
 }
 
 .node-name {
   flex: 1;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  font-weight: 500;
+  color: var(--mat-sys-on-surface);
 }
 
 .tree-shortcode-tag {
-  font-family: monospace;
-  font-size: 0.7rem;
-  padding: 0.1rem 0.35rem;
-  border-radius: 4px;
-  background-color: var(--mat-sys-surface-container-highest, rgba(0, 0, 0, 0.08));
-  opacity: 0.75;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 0.125rem 0.45rem;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  background-color: var(--mat-sys-surface-container-highest);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .tree-lock-icon {
   font-size: 14px;
   width: 14px;
   height: 14px;
-  opacity: 0.6;
+  flex-shrink: 0;
+  color: var(--mat-sys-on-surface-variant);
+  opacity: 0.75;
 }
 
 /* Main Content Area */
@@ -1440,7 +1530,12 @@
 /* Drag-and-Drop Tree Target */
 .drag-over-target {
   outline: 2px dashed var(--mat-sys-primary) !important;
-  background-color: var(--mat-sys-primary-container) !important;
+  outline-offset: 1px;
+  background-color: color-mix(
+    in srgb,
+    var(--mat-sys-primary-container) 65%,
+    transparent
+  ) !important;
 }
 
 /* Section Header & Bulk Selection */
