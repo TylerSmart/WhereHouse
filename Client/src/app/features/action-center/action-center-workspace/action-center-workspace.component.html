@@ -1,17 +1,20 @@
 <section class="workspace-page">
   <header class="page-header">
-    <div class="page-header-text">
-      <h1 class="page-title">
-        <span>Action Center &amp; Upkeep</span>
+    <div class="header-titles">
+      <div class="title-row">
+        <span class="page-icon-badge" aria-hidden="true">
+          <mat-icon>notifications_active</mat-icon>
+        </span>
+        <h1 class="page-title">Action Center &amp; Upkeep</h1>
         <span class="count-pill">{{ overview()?.totalAlertsCount ?? 0 }} alerts</span>
-      </h1>
+      </div>
       <p class="page-subtitle">
         Live household status on out-of-place gear, overdue loans, maintenance schedules, expiring
         coverages, and low stock
       </p>
     </div>
 
-    <div class="page-actions">
+    <div class="header-actions">
       <a mat-stroked-button routerLink="/dashboard">
         <mat-icon>arrow_back</mat-icon>
         <span>Inventory</span>

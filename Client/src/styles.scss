@@ -162,6 +162,10 @@ app-searchable-select,
   overflow-wrap: anywhere;
 }
 
+.mat-mdc-slide-toggle .mdc-switch + .mdc-label {
+  padding-left: 0.625rem;
+}
+
 .mat-mdc-option .mdc-list-item__primary-text {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -514,7 +518,8 @@ textarea,
   gap: 1rem;
   flex-wrap: wrap;
 
-  .header-titles {
+  .header-titles,
+  .page-header-text {
     min-width: 0;
     flex: 1 1 260px;
   }
@@ -524,6 +529,24 @@ textarea,
     align-items: center;
     gap: 0.6rem;
     flex-wrap: wrap;
+  }
+
+  .page-icon-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background-color: var(--mat-sys-primary-container);
+    color: var(--mat-sys-on-primary-container);
+    flex-shrink: 0;
+
+    mat-icon {
+      font-size: 22px;
+      width: 22px;
+      height: 22px;
+    }
   }
 
   .page-title {
@@ -536,12 +559,14 @@ textarea,
   }
 
   .page-subtitle {
-    margin: 0.25rem 0 0;
+    margin: 0.35rem 0 0;
     font-size: 0.92rem;
+    line-height: 1.45;
     color: var(--mat-sys-on-surface-variant);
   }
 
-  .header-actions {
+  .header-actions,
+  .page-actions {
     display: flex;
     align-items: center;
     gap: 0.65rem;
@@ -625,7 +650,7 @@ textarea,
     display: grid;
     place-items: center;
     background-color: var(--mat-sys-surface-container);
-    margin-bottom: 0.25rem;
+    margin-bottom: 0.35rem;
 
     mat-icon {
       font-size: 28px;
@@ -647,6 +672,13 @@ textarea,
     margin: 0;
     max-width: 44ch;
     font-size: 0.9rem;
+    line-height: 1.5;
+  }
+
+  > button,
+  > a,
+  > .empty-actions {
+    margin-top: 0.75rem;
   }
 }
 

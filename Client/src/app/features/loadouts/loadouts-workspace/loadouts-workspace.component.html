@@ -1,16 +1,21 @@
 <section class="workspace-page">
   <header class="page-header">
-    <div class="page-header-text">
-      <h1 class="page-title">
-        <span>Loadouts &amp; Project Cart</span>
-        <span class="count-pill">{{ loadouts().length }} templates</span>
-      </h1>
+    <div class="header-titles">
+      <div class="title-row">
+        <span class="page-icon-badge" aria-hidden="true">
+          <mat-icon>backpack</mat-icon>
+        </span>
+        <h1 class="page-title">Loadouts &amp; Project Cart</h1>
+        <span class="count-pill">
+          {{ loadouts().length }} {{ loadouts().length === 1 ? 'template' : 'templates' }}
+        </span>
+      </div>
       <p class="page-subtitle">
         Room-by-room pick lists, ad-hoc project checkouts, and active external loans
       </p>
     </div>
 
-    <div class="page-actions">
+    <div class="header-actions">
       <a mat-stroked-button routerLink="/dashboard">
         <mat-icon>arrow_back</mat-icon>
         <span>Inventory</span>
@@ -62,7 +67,7 @@
       @if (creatingNew()) {
         <div class="m3-surface-card new-loadout-panel">
           <h3>Create Reusable Loadout</h3>
-          <mat-form-field appearance="outline" class="full-width">
+          <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
             <mat-label>Loadout Name</mat-label>
             <input
               matInput
@@ -72,12 +77,12 @@
             />
           </mat-form-field>
 
-          <mat-form-field appearance="outline" class="full-width">
+          <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
             <mat-label>Description (Optional)</mat-label>
             <input matInput [(ngModel)]="newLoadoutDesc" placeholder="Purpose or context" />
           </mat-form-field>
 
-          <mat-form-field appearance="outline" class="full-width">
+          <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
             <mat-label>Add Items</mat-label>
             <mat-select
               [(ngModel)]="selectedItemIds"
@@ -95,6 +100,7 @@
           </mat-form-field>
 
           <div class="form-actions">
+            <button mat-stroked-button type="button" (click)="toggleCreatingNew()">Cancel</button>
             <button
               mat-flat-button
               color="primary"
@@ -151,8 +157,8 @@
                       <span class="item-count">{{ loadout.totalItemCount }} items</span>
                       @if (loadout.preFlightWarningCount > 0) {
                         <span class="warning-tag">
-                          <mat-icon inline>warning</mat-icon>
-                          {{ loadout.preFlightWarningCount }} Pre-Flight Alerts
+                          <mat-icon>warning</mat-icon>
+                          <span>{{ loadout.preFlightWarningCount }} Pre-Flight Alerts</span>
                         </span>
                       }
                     </div>
@@ -207,11 +213,12 @@
 
               <mat-expansion-panel class="pick-list-panel">
                 <mat-expansion-panel-header>
-                  <mat-panel-title>
-                    <mat-icon inline>route</mat-icon> Room-by-Room Pick List ({{
-                      loadout.pickListStops.length
-                    }}
-                    stops)
+                  <mat-panel-title class="pick-list-title">
+                    <mat-icon>route</mat-icon>
+                    <span>
+                      Room-by-Room Pick List ({{ loadout.pickListStops.length }}
+                      {{ loadout.pickListStops.length === 1 ? 'stop' : 'stops' }})
+                    </span>
                   </mat-panel-title>
                 </mat-expansion-panel-header>
 
@@ -219,7 +226,7 @@
                   @for (stop of loadout.pickListStops; track stop.locationId) {
                     <div class="stop-box">
                       <div class="stop-header">
-                        <mat-icon inline>meeting_room</mat-icon>
+                        <mat-icon>meeting_room</mat-icon>
                         <strong>{{ stop.locationFullPath }}</strong>
                       </div>
                       <ul class="stop-items">
@@ -353,7 +360,7 @@
             @for (group of groupedCartItems(); track group.locationFullPath) {
               <div class="cart-room-group">
                 <div class="group-header">
-                  <mat-icon inline>meeting_room</mat-icon>
+                  <mat-icon>meeting_room</mat-icon>
                   <strong>{{ group.locationFullPath }}</strong>
                 </div>
                 <div class="group-items">
@@ -444,14 +451,14 @@
 
                 <div class="loan-meta">
                   <span class="borrower">
-                    <mat-icon inline>{{
+                    <mat-icon>{{
                       itm.status === itemStatuses.LoanedOut ? 'person_search' : 'construction'
                     }}</mat-icon>
-                    {{
+                    <span>{{
                       itm.status === itemStatuses.LoanedOut
                         ? 'Loaned to ' + (itm.checkedOutToBorrower || 'N/A')
                         : 'In Use by ' + (itm.checkedOutByUsername || 'User')
-                    }}
+                    }}</span>
                   </span>
                   @if (itm.checkoutNote || itm.activeLoadoutName) {
                     <span class="note">

@@ -99,4 +99,27 @@ describe('LoadoutsWorkspaceComponent', () => {
     const shell = TestBed.inject(ShellCoordinatorService);
     expect(shell.allItems().length).toBe(0);
   });
+
+  it('should render standardized M3 page header with singular count pill and Cancel button in create panel', () => {
+    const el: HTMLElement = fixture.nativeElement;
+    const titleRow = el.querySelector('.header-titles .title-row');
+    const actions = el.querySelector('.header-actions');
+
+    expect(titleRow?.querySelector('.page-title')?.textContent).toContain(
+      'Loadouts & Project Cart',
+    );
+    expect(titleRow?.querySelector('.count-pill')?.textContent?.trim()).toBe('1 template');
+    expect(actions?.querySelectorAll('a, button').length).toBe(2);
+
+    component.toggleCreatingNew();
+    fixture.detectChanges();
+
+    const panel = el.querySelector('.new-loadout-panel');
+    expect(panel).toBeTruthy();
+    const formButtons = Array.from(panel?.querySelectorAll('.form-actions button') ?? []).map((b) =>
+      b.textContent?.trim(),
+    );
+    expect(formButtons.some((t) => t?.includes('Cancel'))).toBe(true);
+    expect(formButtons.some((t) => t?.includes('Save Template'))).toBe(true);
+  });
 });

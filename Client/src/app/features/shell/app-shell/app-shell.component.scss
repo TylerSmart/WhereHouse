@@ -322,7 +322,7 @@
   min-width: 0;
   max-width: var(--app-content-width);
   margin: 0 auto;
-  padding: 20px var(--app-page-gutter) 32px;
+  padding: clamp(1.5rem, 2.5vw, 2.25rem) var(--app-page-gutter) 3rem;
 
   &.full-width {
     max-width: none;
