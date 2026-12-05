@@ -1,57 +1,66 @@
-<h2 mat-dialog-title class="dialog-header">
-  <div class="header-content">
-    <mat-icon class="header-icon">backpack</mat-icon>
-    <span class="dialog-title-text">Loadouts, Project Cart & Active Loans</span>
-  </div>
-</h2>
+<section class="workspace-page">
+  <header class="page-header">
+    <div class="page-header-text">
+      <h1 class="page-title">
+        <span>Loadouts &amp; Project Cart</span>
+        <span class="count-pill">{{ loadouts().length }} templates</span>
+      </h1>
+      <p class="page-subtitle">
+        Room-by-room pick lists, ad-hoc project checkouts, and active external loans
+      </p>
+    </div>
 
-<mat-dialog-content class="dialog-content">
-  <div class="tab-bar">
+    <div class="page-actions">
+      <a mat-stroked-button routerLink="/dashboard">
+        <mat-icon>arrow_back</mat-icon>
+        <span>Inventory</span>
+      </a>
+      <button
+        mat-flat-button
+        color="primary"
+        type="button"
+        (click)="setActiveTab('loadouts'); toggleCreatingNew()"
+      >
+        <mat-icon>{{ creatingNew() ? 'close' : 'add_circle' }}</mat-icon>
+        <span>{{ creatingNew() ? 'Cancel' : 'New Loadout Template' }}</span>
+      </button>
+    </div>
+  </header>
+
+  <nav class="tab-pills-bar" aria-label="Loadouts workspace sections">
     <button
       type="button"
-      class="tab-btn"
+      class="tab-pill"
       [class.active]="activeTab() === 'loadouts'"
-      (click)="activeTab.set('loadouts')"
+      (click)="setActiveTab('loadouts')"
     >
       <mat-icon>backpack</mat-icon>
       <span>Reusable Loadouts ({{ loadouts().length }})</span>
     </button>
     <button
       type="button"
-      class="tab-btn"
+      class="tab-pill"
       [class.active]="activeTab() === 'cart'"
-      (click)="activeTab.set('cart')"
+      (click)="setActiveTab('cart')"
     >
       <mat-icon>shopping_cart</mat-icon>
       <span>Project Cart ({{ cartItems().length }})</span>
     </button>
     <button
       type="button"
-      class="tab-btn"
+      class="tab-pill"
       [class.active]="activeTab() === 'loans'"
-      (click)="switchTabToLoans()"
+      (click)="setActiveTab('loans')"
     >
       <mat-icon>assignment</mat-icon>
       <span>Active Loans ({{ activeLoans().length }})</span>
     </button>
-  </div>
+  </nav>
 
-  <!-- TAB 1: REUSABLE LOADOUTS -->
   @if (activeTab() === 'loadouts') {
-    <div class="loadouts-tab">
-      <div class="section-actions">
-        <span class="section-hint"
-          >Pre-planned packing lists with room-by-room pick lists and consumable tracking.</span
-        >
-        <button mat-stroked-button type="button" (click)="toggleCreatingNew()">
-          <mat-icon>{{ creatingNew() ? 'close' : 'add_circle' }}</mat-icon>
-          {{ creatingNew() ? 'Cancel' : 'New Loadout Template' }}
-        </button>
-      </div>
-
+    <div class="workspace-section">
       @if (creatingNew()) {
-        <!-- NEW LOADOUT TEMPLATE FORM -->
-        <div class="new-loadout-panel">
+        <div class="m3-surface-card new-loadout-panel">
           <h3>Create Reusable Loadout</h3>
           <mat-form-field appearance="outline" class="full-width">
             <mat-label>Loadout Name</mat-label>
@@ -75,7 +84,7 @@
               multiple
               placeholder="Select items to include"
             >
-              @for (itm of data.availableItems; track itm.id) {
+              @for (itm of availableItems(); track itm.id) {
                 <mat-option [value]="itm.id">
                   [{{ itm.shortCode }}] {{ itm.name }} ({{
                     itm.homeLocationFullPath || 'Unassigned'
@@ -93,29 +102,36 @@
               [disabled]="!newLoadoutName.trim() || submitting()"
               (click)="saveNewLoadout()"
             >
-              <mat-icon>save</mat-icon> Save Template
+              <mat-icon>save</mat-icon>
+              <span>Save Template</span>
             </button>
           </div>
         </div>
       }
 
       @if (loadingLoadouts()) {
-        <p class="empty-state">Loading loadouts...</p>
+        <p class="loading-copy">Loading loadouts...</p>
       } @else if (loadouts().length === 0 && !creatingNew()) {
-        <div class="empty-state-box">
-          <mat-icon class="empty-icon">backpack</mat-icon>
-          <p>No reusable loadout templates yet.</p>
-          <span class="sub"
-            >Create a loadout for camping, sports, emergency prep, or specific tasks!</span
-          >
+        <div class="empty-state-card">
+          <div class="empty-icon-wrap" aria-hidden="true">
+            <mat-icon>backpack</mat-icon>
+          </div>
+          <h3>No reusable loadout templates yet</h3>
+          <p>Create a loadout for camping, sports, emergency prep, or recurring household jobs.</p>
+          <button mat-flat-button color="primary" type="button" (click)="toggleCreatingNew()">
+            <mat-icon>add_circle</mat-icon>
+            <span>Create First Loadout</span>
+          </button>
         </div>
       } @else {
         <div class="loadout-list">
           @for (loadout of loadouts(); track loadout.id) {
-            <div class="loadout-card">
+            <article class="loadout-card">
               <div class="card-summary">
                 <div class="summary-left">
-                  <mat-icon class="loadout-icon">{{ loadout.icon || 'backpack' }}</mat-icon>
+                  <div class="card-icon-badge" aria-hidden="true">
+                    <mat-icon>{{ loadout.icon || 'backpack' }}</mat-icon>
+                  </div>
                   <div class="loadout-titles">
                     <span class="loadout-name">{{ loadout.name }}</span>
                     @if (loadout.description) {
@@ -152,34 +168,35 @@
                       [disabled]="submitting()"
                       (click)="checkoutLoadout(loadout)"
                     >
-                      <mat-icon>outbox</mat-icon> Check Out Loadout
+                      <mat-icon>outbox</mat-icon>
+                      <span>Check Out Loadout</span>
                     </button>
                   } @else {
                     <button
                       mat-flat-button
-                      color="accent"
+                      color="primary"
                       type="button"
                       [disabled]="submitting()"
                       (click)="openPackBack(loadout)"
                     >
-                      <mat-icon>move_to_inbox</mat-icon> Pack-Back & Reconcile
+                      <mat-icon>move_to_inbox</mat-icon>
+                      <span>Pack-Back &amp; Reconcile</span>
                     </button>
                   }
                   <button
                     mat-icon-button
                     type="button"
                     (click)="deleteLoadout(loadout.id)"
-                    title="Delete Loadout"
+                    aria-label="Delete Loadout"
                   >
                     <mat-icon>delete_outline</mat-icon>
                   </button>
                 </div>
               </div>
 
-              <!-- PRE-FLIGHT WARNINGS BANNER -->
               @if (loadout.preFlightWarnings.length > 0) {
                 <div class="warnings-box">
-                  <strong>⚠️ Pre-Flight Check:</strong>
+                  <strong>Pre-Flight Check:</strong>
                   <ul>
                     @for (warn of loadout.preFlightWarnings; track warn) {
                       <li>{{ warn }}</li>
@@ -188,7 +205,6 @@
                 </div>
               }
 
-              <!-- ROOM-BY-ROOM PICK LIST EXPANSION -->
               <mat-expansion-panel class="pick-list-panel">
                 <mat-expansion-panel-header>
                   <mat-panel-title>
@@ -218,7 +234,7 @@
                               <span class="consumable-pill">Consumable</span>
                             }
                             @if (li.hasPreFlightWarning) {
-                              <span class="item-warn">⚠️ {{ li.preFlightWarningMessage }}</span>
+                              <span class="item-warn">{{ li.preFlightWarningMessage }}</span>
                             }
                           </li>
                         }
@@ -228,17 +244,16 @@
                 </div>
               </mat-expansion-panel>
 
-              <!-- PACK-BACK PANEL -->
               @if (activePackBackLoadoutId() === loadout.id) {
                 <div class="pack-back-drawer">
                   <div class="pb-header">
-                    <h4>Pack-Back Checklist & Consumable Reconciliation</h4>
+                    <h4>Pack-Back Checklist &amp; Consumable Reconciliation</h4>
                     <button mat-button type="button" (click)="activePackBackLoadoutId.set(null)">
                       Close
                     </button>
                   </div>
                   <p class="pb-hint">
-                    Unreturned items stay marked In Use. Consumed quantities will be automatically
+                    Unreturned items stay marked In Use. Consumed quantities are automatically
                     deducted from inventory.
                   </p>
 
@@ -258,6 +273,7 @@
                               min="0"
                               [max]="entry.quantityCheckedOut"
                               [(ngModel)]="entry.quantityUsed"
+                              aria-label="Quantity used for {{ entry.itemName }}"
                             />
                             <button type="button" class="chip-btn" (click)="entry.quantityUsed = 0">
                               None
@@ -283,41 +299,48 @@
                       [disabled]="submitting()"
                       (click)="submitPackBack(loadout.id)"
                     >
-                      <mat-icon>check_circle</mat-icon> Complete Pack-Back
+                      <mat-icon>check_circle</mat-icon>
+                      <span>Complete Pack-Back</span>
                     </button>
                   </div>
                 </div>
               }
-            </div>
+            </article>
           }
         </div>
       }
     </div>
   }
 
-  <!-- TAB 2: PROJECT CART -->
   @if (activeTab() === 'cart') {
-    <div class="cart-tab">
-      <div class="cart-header-row">
-        <span class="section-hint"
-          >Ad-hoc cart for gathering items across multiple rooms for a household task.</span
-        >
-        @if (cartItems().length > 0) {
+    <div class="workspace-section">
+      @if (cartItems().length > 0) {
+        <div class="cart-header-row">
+          <span class="section-hint">
+            Ad-hoc cart grouped by room for gathering supplies before checking them out together.
+          </span>
           <button mat-button color="warn" type="button" (click)="clearCart()">
-            <mat-icon>delete_sweep</mat-icon> Clear Cart
+            <mat-icon>delete_sweep</mat-icon>
+            <span>Clear Cart</span>
           </button>
-        }
-      </div>
+        </div>
+      }
 
       @if (cartItems().length === 0) {
-        <div class="empty-state-box">
-          <mat-icon class="empty-icon">shopping_cart</mat-icon>
-          <p>Your Project Cart is empty.</p>
-          <span class="sub">Click "Add to Cart" on any item card in the dashboard or scanner.</span>
+        <div class="empty-state-card">
+          <div class="empty-icon-wrap" aria-hidden="true">
+            <mat-icon>shopping_cart</mat-icon>
+          </div>
+          <h3>Your Project Cart is empty</h3>
+          <p>Use "Add to Project Cart" from any item card in Inventory to gather items here.</p>
+          <a mat-flat-button color="primary" routerLink="/dashboard">
+            <mat-icon>warehouse</mat-icon>
+            <span>Browse Inventory</span>
+          </a>
         </div>
       } @else {
-        <div class="cart-controls">
-          <mat-form-field appearance="outline" class="full-width">
+        <div class="m3-surface-card cart-checkout-card">
+          <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
             <mat-label>Project or Note for Cart Checkout</mat-label>
             <input
               matInput
@@ -325,67 +348,67 @@
               placeholder="e.g. Garage cleanup, Deck sanding"
             />
           </mat-form-field>
-        </div>
 
-        <!-- CART ROOM-BY-ROOM PICK LIST -->
-        <div class="cart-items-grouped">
-          @for (group of groupedCartItems(); track group.locationFullPath) {
-            <div class="cart-room-group">
-              <div class="group-header">
-                <mat-icon inline>meeting_room</mat-icon>
-                <strong>{{ group.locationFullPath }}</strong>
+          <div class="cart-items-grouped">
+            @for (group of groupedCartItems(); track group.locationFullPath) {
+              <div class="cart-room-group">
+                <div class="group-header">
+                  <mat-icon inline>meeting_room</mat-icon>
+                  <strong>{{ group.locationFullPath }}</strong>
+                </div>
+                <div class="group-items">
+                  @for (item of group.items; track item.id) {
+                    <div class="cart-item-row">
+                      <span class="code">[{{ item.shortCode }}]</span>
+                      <span class="name">{{ item.name }}</span>
+                      <button
+                        mat-icon-button
+                        type="button"
+                        (click)="removeFromCart(item.id)"
+                        aria-label="Remove {{ item.name }} from Cart"
+                      >
+                        <mat-icon>remove_shopping_cart</mat-icon>
+                      </button>
+                    </div>
+                  }
+                </div>
               </div>
-              <div class="group-items">
-                @for (item of group.items; track item.id) {
-                  <div class="cart-item-row">
-                    <span class="code">[{{ item.shortCode }}]</span>
-                    <span class="name">{{ item.name }}</span>
-                    <button
-                      mat-icon-button
-                      type="button"
-                      (click)="removeFromCart(item.id)"
-                      title="Remove from Cart"
-                    >
-                      <mat-icon>remove_shopping_cart</mat-icon>
-                    </button>
-                  </div>
-                }
-              </div>
-            </div>
-          }
-        </div>
+            }
+          </div>
 
-        <div class="cart-actions-bar">
-          <button
-            mat-flat-button
-            color="primary"
-            type="button"
-            [disabled]="submitting()"
-            (click)="checkoutCart()"
-          >
-            <mat-icon>outbox</mat-icon> Check Out All Cart Items ({{ cartItems().length }})
-          </button>
+          <div class="cart-actions-bar">
+            <button
+              mat-flat-button
+              color="primary"
+              type="button"
+              [disabled]="submitting()"
+              (click)="checkoutCart()"
+            >
+              <mat-icon>outbox</mat-icon>
+              <span>Check Out All Cart Items ({{ cartItems().length }})</span>
+            </button>
 
-          <button
-            mat-stroked-button
-            type="button"
-            [disabled]="submitting()"
-            (click)="saveCartAsLoadout()"
-          >
-            <mat-icon>save</mat-icon> Save Cart as Reusable Loadout
-          </button>
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="submitting()"
+              (click)="saveCartAsLoadout()"
+            >
+              <mat-icon>save</mat-icon>
+              <span>Save Cart as Reusable Loadout</span>
+            </button>
+          </div>
         </div>
       }
     </div>
   }
 
-  <!-- TAB 3: ACTIVE LOANS & CHECKOUTS -->
   @if (activeTab() === 'loans') {
-    <div class="loans-tab">
-      <div class="filter-row">
-        <span class="section-hint"
-          >Real-time view of all items currently out of place or loaned out.</span
-        >
+    <div class="workspace-section">
+      <div class="filter-row m3-surface-card">
+        <span class="section-hint">
+          Live tracker for every item currently checked out around the house or loaned externally.
+        </span>
         <div class="filter-toggles">
           <mat-slide-toggle [(ngModel)]="loansOnlyFilter" (change)="loadActiveLoans()">
             External Loans Only
@@ -397,17 +420,19 @@
       </div>
 
       @if (loadingLoans()) {
-        <p class="empty-state">Loading active loans...</p>
+        <p class="loading-copy">Loading active loans...</p>
       } @else if (activeLoans().length === 0) {
-        <div class="empty-state-box">
-          <mat-icon class="empty-icon">check_circle</mat-icon>
-          <p>Everything is currently in its home bin!</p>
-          <span class="sub">No items are currently checked out or loaned out.</span>
+        <div class="empty-state-card">
+          <div class="empty-icon-wrap" aria-hidden="true">
+            <mat-icon>check_circle</mat-icon>
+          </div>
+          <h3>Everything is in its home bin</h3>
+          <p>No items are currently checked out or loaned out matching your filters.</p>
         </div>
       } @else {
         <div class="loans-list">
           @for (itm of activeLoans(); track itm.id) {
-            <div class="loan-card" [class.overdue]="itm.isOverdueLoan">
+            <article class="loan-card" [class.overdue]="itm.isOverdueLoan">
               <div class="loan-details">
                 <div class="loan-title-row">
                   <span class="code">[{{ itm.shortCode }}]</span>
@@ -429,13 +454,13 @@
                     }}
                   </span>
                   @if (itm.checkoutNote || itm.activeLoadoutName) {
-                    <span class="note"
-                      >"{{
+                    <span class="note">
+                      "{{
                         itm.activeLoadoutName
                           ? 'Loadout: ' + itm.activeLoadoutName
                           : itm.checkoutNote
-                      }}"</span
-                    >
+                      }}"
+                    </span>
                   }
                   @if (itm.checkoutDueAt) {
                     <span class="due">Due: {{ itm.checkoutDueAt | date: 'shortDate' }}</span>
@@ -453,17 +478,14 @@
                   [disabled]="submitting()"
                   (click)="returnLoanItem(itm)"
                 >
-                  <mat-icon>move_to_inbox</mat-icon> Return to Home
+                  <mat-icon>move_to_inbox</mat-icon>
+                  <span>Return to Home</span>
                 </button>
               </div>
-            </div>
+            </article>
           }
         </div>
       }
     </div>
   }
-</mat-dialog-content>
-
-<mat-dialog-actions align="end">
-  <button mat-button type="button" (click)="close()">Close</button>
-</mat-dialog-actions>
+</section>

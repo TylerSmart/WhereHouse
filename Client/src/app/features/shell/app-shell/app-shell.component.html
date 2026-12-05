@@ -25,6 +25,25 @@
     </div>
 
     <nav class="desktop-nav" aria-label="Primary workspace navigation">
+      <a
+        class="nav-link"
+        routerLink="/dashboard"
+        [queryParams]="
+          shellCoordinator.activeLocationId()
+            ? { nodeId: shellCoordinator.activeLocationId() }
+            : null
+        "
+        routerLinkActive="active-link"
+      >
+        <mat-icon>warehouse</mat-icon>
+        <span>Inventory</span>
+      </a>
+
+      <a class="nav-link" routerLink="/loadouts" routerLinkActive="active-link">
+        <mat-icon>backpack</mat-icon>
+        <span>Loadouts</span>
+      </a>
+
       <button
         type="button"
         mat-stroked-button
@@ -54,7 +73,7 @@
         type="button"
         mat-stroked-button
         class="project-cart-btn"
-        (click)="shellCoordinator.openLoadouts('cart')"
+        (click)="openLoadoutsRoute('cart')"
         matTooltip="Ad-Hoc Project Cart & Loadouts"
       >
         <mat-icon>shopping_cart</mat-icon>
@@ -145,7 +164,7 @@
         <span class="desktop-only">Tools &amp; Vault</span>
       </button>
       <mat-menu #toolsMenu="matMenu">
-        <button mat-menu-item (click)="shellCoordinator.openLoadouts('loadouts')">
+        <button mat-menu-item (click)="openLoadoutsRoute('loadouts')">
           <mat-icon>backpack</mat-icon>
           <span>Loadouts &amp; Loans</span>
         </button>
@@ -322,7 +341,7 @@
     <button
       type="button"
       class="bottom-nav-item"
-      (click)="shellCoordinator.openLoadouts('cart')"
+      (click)="openLoadoutsRoute('cart')"
       aria-label="Project Cart"
     >
       <div class="icon-with-badge">

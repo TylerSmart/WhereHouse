@@ -1,20 +1,30 @@
-<h2 mat-dialog-title class="dialog-header">
-  <div class="title-with-icon">
-    <mat-icon class="header-icon">{{
-      isCurrentlyCheckedOut ? 'move_to_inbox' : 'outbox'
-    }}</mat-icon>
-    <div class="header-text">
-      <span class="action-label">{{
-        isCurrentlyCheckedOut ? 'Return to Home Bin' : 'Check Out / Loan'
-      }}</span>
-      <span class="item-name"
-        >{{ data.item.name }} <span class="code">[{{ data.item.shortCode }}]</span></span
-      >
+<div class="dialog-header">
+  <div class="dialog-header-main">
+    <div class="dialog-icon-badge" aria-hidden="true">
+      <mat-icon>{{ isCurrentlyCheckedOut ? 'move_to_inbox' : 'outbox' }}</mat-icon>
+    </div>
+    <div class="dialog-title-group">
+      <h2 mat-dialog-title class="dialog-title">
+        {{ isCurrentlyCheckedOut ? 'Return to Home Bin' : 'Check Out / Loan' }}
+      </h2>
+      <p class="dialog-subtitle">
+        {{ data.item.name }}
+        <span class="code">[{{ data.item.shortCode }}]</span>
+      </p>
     </div>
   </div>
-</h2>
+  <button
+    mat-icon-button
+    type="button"
+    class="close-btn"
+    (click)="cancel()"
+    aria-label="Close dialog"
+  >
+    <mat-icon>close</mat-icon>
+  </button>
+</div>
 
-<mat-dialog-content class="dialog-content">
+<mat-dialog-content class="dialog-content checkout-dialog-content">
   <div class="tab-bar">
     <button
       type="button"
@@ -237,7 +247,8 @@
                   <mat-icon inline>person</mat-icon>
                   {{ log.performedByUsername }}
                   @if (log.borrowerName) {
-                    <span> $ ightarrow$ {{ log.borrowerName }}</span>
+                    <mat-icon class="inline-arrow" aria-hidden="true">arrow_forward</mat-icon>
+                    <span>{{ log.borrowerName }}</span>
                   }
                 </p>
                 @if (log.projectOrNote) {
@@ -255,7 +266,7 @@
   }
 </mat-dialog-content>
 
-<mat-dialog-actions align="end">
+<mat-dialog-actions align="end" class="dialog-actions">
   <button mat-button type="button" (click)="cancel()">Cancel</button>
   @if (activeTab() === 'action') {
     @if (!isCurrentlyCheckedOut) {

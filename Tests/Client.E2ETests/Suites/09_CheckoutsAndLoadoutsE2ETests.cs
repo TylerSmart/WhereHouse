@@ -141,6 +141,7 @@ public class CheckoutsAndLoadoutsE2ETests : WhereHouseE2ETestBase
     }
 
     [TestMethod]
+    [Timeout(DefaultTestTimeoutMs)]
     public async Task Checkouts_ProjectCart_BatchCheckout()
     {
         var suffix = Guid.NewGuid().ToString("N")[..6];
@@ -197,26 +198,26 @@ public class CheckoutsAndLoadoutsE2ETests : WhereHouseE2ETestBase
         var cartBadge = Page.Locator(".project-cart-btn .cart-pill-badge");
         await Expect(cartBadge).ToHaveTextAsync("2");
 
-        // Open cart
+        // Open cart workspace
         await Page.Locator(".project-cart-btn").ClickAsync();
-        var dialog = await WaitForActiveDialogAsync(Page);
+        await Expect(Page).ToHaveURLAsync(new Regex("/loadouts"));
+        var workspace = Page.Locator(".workspace-page");
+        await Expect(workspace).ToBeVisibleAsync();
 
         // Fill project note
-        var noteInput = dialog.Locator("input[placeholder*='Garage cleanup']");
+        var noteInput = workspace.Locator("input[placeholder*='Garage cleanup']");
         await noteInput.FillAsync("Deck Framing Project");
 
         // Click Check Out All Cart Items
-        var checkoutAllBtn = dialog.Locator(
+        var checkoutAllBtn = workspace.Locator(
             "button",
             new() { HasText = "Check Out All Cart Items" }
         );
         await checkoutAllBtn.ClickAsync();
 
-        // Wait for dialog to close
-        await Page.WaitForSelectorAsync(
-            "mat-dialog-container",
-            new() { State = WaitForSelectorState.Detached }
-        );
+        // Wait for navigation back to Inventory
+        await Expect(Page).ToHaveURLAsync(new Regex("/dashboard"));
+        await Expect(Page.Locator(".item-card", new() { HasText = item1.Name })).ToBeVisibleAsync();
 
         // Both items should show checkout banner with note
         var banner1 = item1Card.Locator(".checkout-status-banner");
@@ -229,6 +230,7 @@ public class CheckoutsAndLoadoutsE2ETests : WhereHouseE2ETestBase
     }
 
     [TestMethod]
+    [Timeout(DefaultTestTimeoutMs)]
     public async Task Checkouts_LoadoutTemplates_CreateDeployAndReturn()
     {
         var suffix = Guid.NewGuid().ToString("N")[..6];
@@ -259,20 +261,22 @@ public class CheckoutsAndLoadoutsE2ETests : WhereHouseE2ETestBase
         await Page.GotoAsync($"{Fixture.RootUri}/?nodeId={loc.Id}");
         await Page.WaitForSelectorAsync(".top-bar");
 
-        // Open Loadouts via Tools menu
+        // Navigate to Loadouts workspace via Tools menu
         await OpenToolsMenuAndSelectAsync(Page, "Loadouts & Loans");
-        var dialog = await WaitForActiveDialogAsync(Page);
+        await Expect(Page).ToHaveURLAsync(new Regex("/loadouts"));
+        var workspace = Page.Locator(".workspace-page");
+        await Expect(workspace).ToBeVisibleAsync();
 
         // Click New Loadout Template
-        var newTemplateBtn = dialog.Locator("button", new() { HasText = "New Loadout Template" });
+        var newTemplateBtn = workspace.Locator("button", new() { HasText = "New Loadout Template" });
         await newTemplateBtn.ClickAsync();
 
         // Fill loadout name
-        var nameInput = dialog.Locator("input[placeholder*='Weekend Camping']");
+        var nameInput = workspace.Locator("input[placeholder*='Weekend Camping']");
         await nameInput.FillAsync($"Camping Essentials_{suffix}");
 
         // Select items in dropdown
-        var itemSelect = dialog.Locator("mat-select[placeholder='Select items to include']");
+        var itemSelect = workspace.Locator("mat-select[placeholder='Select items to include']");
         await itemSelect.ClickAsync();
 
         var opt1 = Page.Locator("mat-option", new() { HasText = item1.Name });
@@ -284,11 +288,11 @@ public class CheckoutsAndLoadoutsE2ETests : WhereHouseE2ETestBase
         await Page.Keyboard.PressAsync("Escape");
 
         // Save Template
-        var saveBtn = dialog.Locator("button", new() { HasText = "Save Template" });
+        var saveBtn = workspace.Locator("button", new() { HasText = "Save Template" });
         await saveBtn.ClickAsync();
 
         // Verify template card appears
-        var loadoutCard = dialog.Locator(
+        var loadoutCard = workspace.Locator(
             ".loadout-card",
             new() { HasText = $"Camping Essentials_{suffix}" }
         );
@@ -305,36 +309,38 @@ public class CheckoutsAndLoadoutsE2ETests : WhereHouseE2ETestBase
         );
         await Expect(packBackBtn).ToBeVisibleAsync();
 
-        // Close dialog
-        await CloseActiveDialogAsync(Page);
+        // Navigate back to Inventory location and confirm active loadout banner
+        await Page.GotoAsync($"{Fixture.RootUri}/?nodeId={loc.Id}");
+        await Page.WaitForSelectorAsync(".top-bar");
 
-        // Item cards on dashboard show active loadout
         var item1Card = Page.Locator(".item-card", new() { HasText = item1.Name });
         var banner1 = item1Card.Locator(".checkout-status-banner");
         await Expect(banner1).ToBeVisibleAsync();
         await Expect(banner1).ToContainTextAsync($"Camping Essentials_{suffix}");
 
-        // Return loadout: Re-open Loadouts dialog
+        // Return to Loadouts workspace
         await OpenToolsMenuAndSelectAsync(Page, "Loadouts & Loans");
-        dialog = await WaitForActiveDialogAsync(Page);
+        await Expect(Page).ToHaveURLAsync(new Regex("/loadouts"));
+        workspace = Page.Locator(".workspace-page");
 
-        loadoutCard = dialog.Locator(
+        loadoutCard = workspace.Locator(
             ".loadout-card",
             new() { HasText = $"Camping Essentials_{suffix}" }
         );
         packBackBtn = loadoutCard.Locator("button", new() { HasText = "Pack-Back & Reconcile" });
         await packBackBtn.ClickAsync();
 
-        var completePackBackBtn = dialog.Locator(
+        var completePackBackBtn = workspace.Locator(
             "button",
             new() { HasText = "Complete Pack-Back" }
         );
         await completePackBackBtn.ClickAsync();
+        await Expect(loadoutCard.Locator(".status-tag")).ToContainTextAsync("Ready to Pack");
 
-        // Close dialog
-        await CloseActiveDialogAsync(Page);
-
-        // Items on dashboard should now be returned
-        await Expect(banner1).ToBeHiddenAsync();
+        // Navigate back to Inventory location and confirm returned
+        await Page.GotoAsync($"{Fixture.RootUri}/?nodeId={loc.Id}");
+        await Page.WaitForSelectorAsync(".top-bar");
+        await Expect(Page.Locator(".item-card", new() { HasText = item1.Name }).Locator(".checkout-status-banner"))
+            .ToBeHiddenAsync();
     }
 }

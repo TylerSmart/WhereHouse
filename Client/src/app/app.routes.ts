@@ -30,6 +30,13 @@ export const routes: Routes = [
           import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
         data: { fullWidth: true },
       },
+      {
+        path: 'loadouts',
+        loadComponent: () =>
+          import('./features/loadouts/loadouts-workspace/loadouts-workspace.component').then(
+            (m) => m.LoadoutsWorkspaceComponent,
+          ),
+      },
     ],
   },
   {

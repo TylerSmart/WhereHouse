@@ -1,14 +1,8 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import {
-  MAT_DIALOG_DATA,
-  MatDialogActions,
-  MatDialogContent,
-  MatDialogRef,
-  MatDialogTitle,
-} from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -17,6 +11,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   CheckoutLoadoutRequest,
   CreateLoadoutRequest,
@@ -28,19 +23,20 @@ import {
 } from '../../../core/models/checkout-loadout.models';
 import { ItemDto, ItemStatuses, ItemTypes } from '../../../core/models/item.models';
 import { CheckoutLoadoutService } from '../../../core/services/checkout-loadout/checkout-loadout.service';
+import { ItemService } from '../../../core/services/item/item.service';
+import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
 
-export interface LoadoutsDialogData {
-  initialTab?: 'loadouts' | 'cart' | 'loans';
-  availableItems: ItemDto[];
-}
+export type LoadoutsWorkspaceTab = 'loadouts' | 'cart' | 'loans';
 
+/** Routed workspace for reusable loadout templates, ad-hoc project cart, and active loans. */
 @Component({
+  selector: 'app-loadouts-workspace',
+  templateUrl: './loadouts-workspace.component.html',
+  styleUrl: './loadouts-workspace.component.scss',
   imports: [
     FormsModule,
     DatePipe,
-    MatDialogTitle,
-    MatDialogContent,
-    MatDialogActions,
+    RouterLink,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
@@ -50,35 +46,36 @@ export interface LoadoutsDialogData {
     MatExpansionModule,
     MatSlideToggleModule,
   ],
-  selector: 'app-loadouts-dialog',
-  templateUrl: './loadouts-dialog.component.html',
-  styleUrl: './loadouts-dialog.component.scss',
 })
-export class LoadoutsDialogComponent implements OnInit {
-  readonly data = inject<LoadoutsDialogData>(MAT_DIALOG_DATA);
-  private readonly dialogRef = inject(MatDialogRef<LoadoutsDialogComponent>);
+export class LoadoutsWorkspaceComponent implements OnInit {
   private readonly checkoutLoadoutService = inject(CheckoutLoadoutService);
+  private readonly itemService = inject(ItemService);
+  private readonly shellCoordinator = inject(ShellCoordinatorService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly loadoutStatuses = LoadoutStatuses;
   readonly itemStatuses = ItemStatuses;
   readonly itemTypes = ItemTypes;
 
-  readonly activeTab = signal<'loadouts' | 'cart' | 'loans'>('loadouts');
+  readonly activeTab = signal<LoadoutsWorkspaceTab>('loadouts');
   readonly submitting = signal(false);
   readonly loadingLoadouts = signal(false);
   readonly loadingLoans = signal(false);
   readonly loadouts = signal<LoadoutDto[]>([]);
   readonly activeLoans = signal<ItemDto[]>([]);
   readonly cartItems = this.checkoutLoadoutService.cartItems;
+  readonly availableItems = computed(() => this.shellCoordinator.allItems());
 
-  creatingNew = signal(false);
+  readonly creatingNew = signal(false);
   newLoadoutName = '';
   newLoadoutDesc = '';
   selectedItemIds: string[] = [];
 
-  activePackBackLoadoutId = signal<string | null>(null);
-  packBackEntries = signal<
+  readonly activePackBackLoadoutId = signal<string | null>(null);
+  readonly packBackEntries = signal<
     {
       itemId: string;
       itemName: string;
@@ -95,18 +92,42 @@ export class LoadoutsDialogComponent implements OnInit {
   overdueOnlyFilter = false;
 
   ngOnInit(): void {
-    if (this.data.initialTab) {
-      this.activeTab.set(this.data.initialTab);
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const tabParam = params.get('tab');
+      if (tabParam === 'cart' || tabParam === 'loans' || tabParam === 'loadouts') {
+        this.activeTab.set(tabParam);
+        if (tabParam === 'loans') {
+          this.loadActiveLoans();
+        }
+      }
+    });
+
+    if (this.availableItems().length === 0) {
+      this.itemService.getItems().subscribe({
+        next: (items) => this.shellCoordinator.allItems.set(items),
+        error: () => {
+          // Non-fatal if item list loads empty
+        },
+      });
     }
+
     this.loadLoadouts();
     if (this.activeTab() === 'loans') {
       this.loadActiveLoans();
     }
   }
 
-  switchTabToLoans(): void {
-    this.activeTab.set('loans');
-    this.loadActiveLoans();
+  setActiveTab(tab: LoadoutsWorkspaceTab): void {
+    this.activeTab.set(tab);
+    if (tab === 'loans') {
+      this.loadActiveLoans();
+    }
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   loadLoadouts(): void {
@@ -141,7 +162,7 @@ export class LoadoutsDialogComponent implements OnInit {
   }
 
   toggleCreatingNew(): void {
-    this.creatingNew.set(!this.creatingNew());
+    this.creatingNew.update((open) => !open);
     this.newLoadoutName = '';
     this.newLoadoutDesc = '';
     this.selectedItemIds = [];
@@ -152,7 +173,7 @@ export class LoadoutsDialogComponent implements OnInit {
     this.submitting.set(true);
 
     const items: UpsertLoadoutItemRequest[] = this.selectedItemIds.map((itemId) => {
-      const found = this.data.availableItems.find((i) => i.id === itemId);
+      const found = this.availableItems().find((i) => i.id === itemId);
       return {
         itemId,
         requiredQuantity: 1,
@@ -170,9 +191,7 @@ export class LoadoutsDialogComponent implements OnInit {
       next: (created) => {
         this.submitting.set(false);
         this.creatingNew.set(false);
-        this.snackBar.open(`Created loadout "${created.name}"`, 'OK', {
-          duration: 3000,
-        });
+        this.snackBar.open(`Created loadout "${created.name}"`, 'OK', { duration: 3000 });
         this.loadLoadouts();
       },
       error: (err) => {
@@ -216,6 +235,7 @@ export class LoadoutsDialogComponent implements OnInit {
           { duration: 3500 },
         );
         this.loadLoadouts();
+        this.shellCoordinator.requestRefresh();
       },
       error: (err) => {
         this.submitting.set(false);
@@ -265,6 +285,7 @@ export class LoadoutsDialogComponent implements OnInit {
           { duration: 4000 },
         );
         this.loadLoadouts();
+        this.shellCoordinator.requestRefresh();
       },
       error: (err) => {
         this.submitting.set(false);
@@ -275,12 +296,7 @@ export class LoadoutsDialogComponent implements OnInit {
     });
   }
 
-  // --- Cart Helpers ---
-
-  groupedCartItems(): {
-    locationFullPath: string;
-    items: ItemDto[];
-  }[] {
+  groupedCartItems(): { locationFullPath: string; items: ItemDto[] }[] {
     const items = this.cartItems();
     const map = new Map<string, ItemDto[]>();
 
@@ -327,7 +343,11 @@ export class LoadoutsDialogComponent implements OnInit {
             'OK',
             { duration: 3500 },
           );
-          this.dialogRef.close();
+          this.router.navigate(['/dashboard'], {
+            queryParams: this.shellCoordinator.activeLocationId()
+              ? { nodeId: this.shellCoordinator.activeLocationId() }
+              : {},
+          });
         },
         error: (err) => {
           this.submitting.set(false);
@@ -345,7 +365,7 @@ export class LoadoutsDialogComponent implements OnInit {
     this.creatingNew.set(true);
     this.newLoadoutName = this.cartProjectNote.trim() || 'Project Loadout';
     this.selectedItemIds = items.map((i) => i.id);
-    this.activeTab.set('loadouts');
+    this.setActiveTab('loadouts');
   }
 
   returnLoanItem(item: ItemDto): void {
@@ -361,6 +381,7 @@ export class LoadoutsDialogComponent implements OnInit {
             duration: 3000,
           });
           this.loadActiveLoans();
+          this.shellCoordinator.requestRefresh();
         },
         error: (err) => {
           this.submitting.set(false);
@@ -369,9 +390,5 @@ export class LoadoutsDialogComponent implements OnInit {
           });
         },
       });
-  }
-
-  close(): void {
-    this.dialogRef.close();
   }
 }

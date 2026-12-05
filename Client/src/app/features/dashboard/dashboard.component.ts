@@ -54,7 +54,7 @@ import {
   MoveLocationDialogComponent,
   MoveLocationDialogData,
 } from './move-location-dialog/move-location-dialog.component';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { PrintableLabelItem } from '../../core/models/qrcode.models';
 import {
   ScannerDialogAction,
@@ -69,7 +69,6 @@ import { RapidIntakeDialogComponent } from './rapid-intake-dialog/rapid-intake-d
 import { ImportExportDialogComponent } from './import-export-dialog/import-export-dialog.component';
 import { CheckoutLoadoutService } from '../../core/services/checkout-loadout/checkout-loadout.service';
 import { CheckoutReturnDialogComponent } from './checkout-return-dialog/checkout-return-dialog.component';
-import { LoadoutsDialogComponent } from './loadouts-dialog/loadouts-dialog.component';
 import {
   DeclutterGraveyardDialogComponent,
   DeclutterGraveyardDialogData,
@@ -124,6 +123,7 @@ export class DashboardComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   protected readonly checkoutLoadoutService = inject(CheckoutLoadoutService);
   private readonly actionCenterService = inject(ActionCenterService);
   private readonly shellCoordinator = inject(ShellCoordinatorService);
@@ -891,18 +891,7 @@ export class DashboardComponent implements OnInit {
   }
 
   openLoadoutsDialog(initialTab: 'loadouts' | 'cart' | 'loans' = 'loadouts'): void {
-    const ref = this.dialog.open(LoadoutsDialogComponent, {
-      data: {
-        initialTab,
-        availableItems: this.items(),
-      },
-      width: '840px',
-      maxWidth: '96vw',
-    });
-
-    ref.afterClosed().subscribe(() => {
-      this.refreshAll();
-    });
+    this.router.navigate(['/loadouts'], { queryParams: { tab: initialTab } });
   }
 
   addToCart(item: ItemDto, event?: MouseEvent): void {

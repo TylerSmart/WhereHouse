@@ -11,6 +11,7 @@ import {
   NavigationEnd,
   Router,
   RouterLink,
+  RouterLinkActive,
   RouterOutlet,
 } from '@angular/router';
 import { filter } from 'rxjs';
@@ -47,6 +48,7 @@ const THEME_LABELS: Record<ThemeMode, string> = {
   imports: [
     RouterOutlet,
     RouterLink,
+    RouterLinkActive,
     MatButtonModule,
     MatDividerModule,
     MatIconModule,
@@ -113,6 +115,10 @@ export class AppShellComponent implements OnInit {
       this.wasMobileViewport = isMobile;
       this.shellCoordinator.setSidebarOpen(!isMobile);
     }
+  }
+
+  openLoadoutsRoute(tab: 'loadouts' | 'cart' | 'loans' = 'loadouts'): void {
+    this.router.navigate(['/loadouts'], { queryParams: { tab } });
   }
 
   onLogout(): void {
