@@ -88,12 +88,14 @@ describe('AppShellComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should render branding, top bar actions, and user initials', () => {
+  it('should render branding, top bar actions, and user profile button', () => {
     expect(component).toBeTruthy();
     const el: HTMLElement = fixture.nativeElement;
     expect(el.textContent).toContain(APP_NAME);
-    expect(el.textContent).toContain('WA');
-    expect(el.textContent).toContain('warehouse_pro');
+    const profileBtn: HTMLButtonElement | null = el.querySelector('button.user-profile-btn');
+    expect(profileBtn).toBeTruthy();
+    expect(profileBtn?.querySelector('mat-icon')?.textContent?.trim()).toBe('account_circle');
+    expect(profileBtn?.textContent).toContain('warehouse_pro');
   });
 
   it('should open Smart Search via Ctrl+K global shortcut', () => {

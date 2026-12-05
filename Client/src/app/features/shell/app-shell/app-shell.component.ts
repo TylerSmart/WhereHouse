@@ -82,10 +82,6 @@ export class AppShellComponent implements OnInit {
   readonly actionCenterAlertCount = this.shellCoordinator.actionCenterAlertCount;
   readonly themeIcon = computed(() => THEME_ICONS[this.themeService.mode()]);
   readonly themeLabel = computed(() => THEME_LABELS[this.themeService.mode()]);
-  readonly userInitials = computed(() => {
-    const username = this.authService.currentUser()?.username?.trim() || 'U';
-    return username.slice(0, 2).toUpperCase();
-  });
 
   constructor() {
     this.router.events

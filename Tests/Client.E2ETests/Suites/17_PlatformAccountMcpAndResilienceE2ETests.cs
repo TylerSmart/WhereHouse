@@ -16,7 +16,17 @@ public class PlatformAccountMcpAndResilienceE2ETests : WhereHouseE2ETestBase
     public async Task PersistentSession_HasNoExpClaim_AndSurvivesApiOutageAcrossReloadAndRecovery()
     {
         var (username, _) = await RegisterAndLoginAsync();
-        await Expect(Page.Locator(".user-profile-btn")).ToContainTextAsync(username);
+        var profileBtn = Page.Locator("[aria-label='User profile and account options']");
+        await Expect(profileBtn).ToBeVisibleAsync();
+        await Expect(profileBtn).ToContainTextAsync(username);
+        await Expect(profileBtn.Locator("mat-icon")).ToHaveTextAsync("account_circle");
+        var profileBox = await profileBtn.BoundingBoxAsync();
+        Assert.IsNotNull(profileBox);
+        Assert.IsLessThanOrEqualTo(
+            44,
+            profileBox.Width,
+            $"User profile button width ({profileBox.Width}) should be <= 44px"
+        );
 
         var storageSnapshot = await Page.EvaluateAsync<string>(
             """
