@@ -1,15 +1,28 @@
 <div class="dialog-header">
-  <h2 mat-dialog-title class="dialog-title">
-    <mat-icon>attach_file</mat-icon>
-    <span>Attachments Vault — {{ data.item.name }}</span>
-    <span class="short-code">{{ data.item.shortCode }}</span>
-  </h2>
-  <button mat-icon-button (click)="dialogRef.close()" aria-label="Close dialog">
+  <div class="dialog-header-main">
+    <div class="dialog-icon-badge" aria-hidden="true">
+      <mat-icon>attach_file</mat-icon>
+    </div>
+    <div class="dialog-title-group">
+      <h2 mat-dialog-title class="dialog-title">
+        Attachments Vault — {{ data.item.name }}
+        <span class="short-code">{{ data.item.shortCode }}</span>
+      </h2>
+      <p class="dialog-subtitle">Receipts, owner manuals, warranty cards, and reference photos</p>
+    </div>
+  </div>
+  <button
+    mat-icon-button
+    type="button"
+    class="close-btn"
+    (click)="dialogRef.close()"
+    aria-label="Close dialog"
+  >
     <mat-icon>close</mat-icon>
   </button>
 </div>
 
-<mat-dialog-content>
+<mat-dialog-content class="dialog-content">
   <!-- Upload Panel -->
   <div class="upload-panel">
     <h3 class="panel-subtitle">Upload New Attachment</h3>
@@ -119,7 +132,7 @@
               <span class="file-name" [matTooltip]="att.fileName">{{ att.fileName }}</span>
               @if (att.isPrimaryPhoto) {
                 <mat-chip-set class="primary-chip">
-                  <mat-chip highlighted color="accent">
+                  <mat-chip highlighted>
                     <mat-icon matChipAvatar>star</mat-icon>
                     Primary Photo
                   </mat-chip>
@@ -190,6 +203,6 @@
   </div>
 </mat-dialog-content>
 
-<mat-dialog-actions align="end">
-  <button mat-button (click)="dialogRef.close()">Close</button>
+<mat-dialog-actions align="end" class="dialog-actions">
+  <button mat-flat-button color="primary" type="button" (click)="dialogRef.close()">Close</button>
 </mat-dialog-actions>

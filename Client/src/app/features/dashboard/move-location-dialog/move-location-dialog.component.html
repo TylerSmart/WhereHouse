@@ -1,9 +1,25 @@
-<h2 mat-dialog-title class="dialog-title">
-  <mat-icon>drive_file_move</mat-icon>
-  <span>Move "{{ data.node.name }}"</span>
-</h2>
+<div class="dialog-header">
+  <div class="dialog-header-main">
+    <div class="dialog-icon-badge" aria-hidden="true">
+      <mat-icon>drive_file_move</mat-icon>
+    </div>
+    <div class="dialog-title-group">
+      <h2 mat-dialog-title class="dialog-title">Move "{{ data.node.name }}"</h2>
+      <p class="dialog-subtitle">Reparent location and cascade paths to all nested contents</p>
+    </div>
+  </div>
+  <button
+    mat-icon-button
+    type="button"
+    class="close-btn"
+    (click)="dialogRef.close()"
+    aria-label="Close dialog"
+  >
+    <mat-icon>close</mat-icon>
+  </button>
+</div>
 
-<mat-dialog-content>
+<mat-dialog-content class="dialog-content">
   <div class="move-info">
     <p class="current-path">
       Current Location: <strong>{{ data.node.fullPath }}</strong>
@@ -29,11 +45,12 @@
   </div>
 </mat-dialog-content>
 
-<mat-dialog-actions align="end">
-  <button mat-button (click)="dialogRef.close()">Cancel</button>
+<mat-dialog-actions align="end" class="dialog-actions">
+  <button mat-button type="button" (click)="dialogRef.close()">Cancel</button>
   <button
     mat-flat-button
     color="primary"
+    type="button"
     [disabled]="selectedParentId === data.node.parentId"
     (click)="onConfirm()"
   >

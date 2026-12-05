@@ -42,6 +42,7 @@ const THEME_LABELS: Record<ThemeMode, string> = {
   styleUrl: './app-shell.component.scss',
   host: {
     '(window:keydown)': 'onGlobalKeydown($event)',
+    '(window:resize)': 'onWindowResize()',
   },
   imports: [
     RouterOutlet,
@@ -70,6 +71,7 @@ export class AppShellComponent implements OnInit {
 
   readonly isFullWidth = signal<boolean>(false);
   readonly isInventoryRoute = signal<boolean>(true);
+  private wasMobileViewport = typeof window !== 'undefined' ? window.innerWidth <= 768 : false;
 
   readonly cartCount = computed(() => this.checkoutLoadoutService.cartItems().length);
   readonly actionCenterAlertCount = this.shellCoordinator.actionCenterAlertCount;
@@ -99,6 +101,17 @@ export class AppShellComponent implements OnInit {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       this.shellCoordinator.openSmartSearch('');
+    }
+  }
+
+  onWindowResize(): void {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    const isMobile = window.innerWidth <= 768;
+    if (isMobile !== this.wasMobileViewport) {
+      this.wasMobileViewport = isMobile;
+      this.shellCoordinator.setSidebarOpen(!isMobile);
     }
   }
 

@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+import { DatePipe, SlicePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -38,7 +38,8 @@ interface AttachmentTypeOption {
 
 @Component({
   imports: [
-    CommonModule,
+    DatePipe,
+    SlicePipe,
     FormsModule,
     MatDialogTitle,
     MatDialogContent,

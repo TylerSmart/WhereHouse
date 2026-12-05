@@ -415,6 +415,13 @@ export class DashboardComponent implements OnInit {
     }
   }
 
+  selectNodeFromTree(id: string | null): void {
+    this.selectNode(id);
+    if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+      this.shellCoordinator.setSidebarOpen(false);
+    }
+  }
+
   toggleNodeExpanded(id: string, event: MouseEvent): void {
     event.stopPropagation();
     this.expandedIds.update((set) => {

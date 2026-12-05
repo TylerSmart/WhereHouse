@@ -1,9 +1,33 @@
-<h2 mat-dialog-title class="dialog-title">
-  <mat-icon>{{ isContainer() ? 'inventory_2' : 'location_on' }}</mat-icon>
-  <span>{{ isEditMode ? 'Edit Location / Container' : 'Add New Location or Container' }}</span>
-</h2>
+<div class="dialog-header">
+  <div class="dialog-header-main">
+    <div class="dialog-icon-badge" aria-hidden="true">
+      <mat-icon>{{ isContainer() ? 'inventory_2' : 'location_on' }}</mat-icon>
+    </div>
+    <div class="dialog-title-group">
+      <h2 mat-dialog-title class="dialog-title">
+        {{ isEditMode ? 'Edit Location / Container' : 'Add New Location or Container' }}
+      </h2>
+      <p class="dialog-subtitle">
+        {{
+          isContainer()
+            ? 'Configure movable tote, case, or organizer details'
+            : 'Configure room, shelf, rack, or fixed storage space'
+        }}
+      </p>
+    </div>
+  </div>
+  <button
+    mat-icon-button
+    type="button"
+    class="close-btn"
+    (click)="dialogRef.close()"
+    aria-label="Close dialog"
+  >
+    <mat-icon>close</mat-icon>
+  </button>
+</div>
 
-<mat-dialog-content>
+<mat-dialog-content class="dialog-content">
   <form [formGroup]="form" class="location-form">
     @if (data.parentName) {
       <div class="parent-hint">
@@ -279,9 +303,15 @@
   </form>
 </mat-dialog-content>
 
-<mat-dialog-actions align="end">
-  <button mat-button (click)="dialogRef.close()">Cancel</button>
-  <button mat-flat-button color="primary" [disabled]="form.invalid" (click)="onSubmit()">
+<mat-dialog-actions align="end" class="dialog-actions">
+  <button mat-button type="button" (click)="dialogRef.close()">Cancel</button>
+  <button
+    mat-flat-button
+    color="primary"
+    type="button"
+    [disabled]="form.invalid"
+    (click)="onSubmit()"
+  >
     {{ isEditMode ? 'Save Changes' : 'Create' }}
   </button>
 </mat-dialog-actions>

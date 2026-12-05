@@ -25,8 +25,9 @@
           </div>
           <button
             mat-icon-button
-            (click)="selectNode(null)"
+            (click)="selectNodeFromTree(null)"
             matTooltip="View Top-Level / Root"
+            aria-label="View Top-Level / Root"
             [class.active-root-btn]="selectedNodeId() === null"
           >
             <mat-icon>home</mat-icon>
@@ -39,7 +40,7 @@
             class="tree-node-item root-item"
             [class.selected-node]="selectedNodeId() === null"
             [class.drag-over-target]="dragOverNodeId() === 'root'"
-            (click)="selectNode(null)"
+            (click)="selectNodeFromTree(null)"
             (dragover)="onTreeNodeDragOver($event, null)"
             (dragleave)="onTreeNodeDragLeave($event, null)"
             (drop)="onTreeNodeDrop($event, null)"
@@ -1423,7 +1424,7 @@
       class="tree-node-item"
       [class.selected-node]="selectedNodeId() === node.id"
       [class.drag-over-target]="dragOverNodeId() === node.id"
-      (click)="selectNode(node.id)"
+      (click)="selectNodeFromTree(node.id)"
     >
       <mat-icon class="node-icon">
         {{
