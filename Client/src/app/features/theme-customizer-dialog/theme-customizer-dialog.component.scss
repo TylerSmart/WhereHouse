@@ -318,6 +318,8 @@
 
       .font-sample-text {
         font-size: 0.84rem;
+        line-height: 1.45;
+        padding-bottom: 2px;
         color: var(--mat-sys-on-surface-variant);
         white-space: nowrap;
         overflow: hidden;

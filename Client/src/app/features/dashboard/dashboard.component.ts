@@ -40,7 +40,7 @@ import { PwaService } from '../../core/services/pwa/pwa.service';
 import { ThemeMode, ThemeService } from '../../core/services/theme/theme.service';
 import { APP_NAME } from '../../app.branding';
 import { CategoryManagerDialogComponent } from './category-manager-dialog/category-manager-dialog.component';
-import { ConfirmDialogComponent } from './confirm-delete-dialog/confirm-delete-dialog.component';
+import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { ItemAttachmentsDialogComponent } from './item-attachments-dialog/item-attachments-dialog.component';
 import {
   ItemDialogComponent,

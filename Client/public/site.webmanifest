@@ -2,7 +2,7 @@
   "id": "/",
   "name": "WhereHouse",
   "short_name": "WhereHouse",
-  "description": "Self-hosted spatial household & workshop inventory.",
+  "description": "Self-hosted spatial household & workshop inventory, QR labeling, loadouts, and ownership vault.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -10,6 +10,12 @@
   "theme_color": "#162e36",
   "categories": ["productivity", "utilities"],
   "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
     {
       "src": "icons/icon-192.png",
       "sizes": "192x192",
@@ -45,6 +51,60 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "monochrome"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Spatial Inventory",
+      "short_name": "Inventory",
+      "description": "Browse rooms, bins, containers, and items",
+      "url": "/dashboard",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Loadouts & Cart",
+      "short_name": "Loadouts",
+      "description": "Manage reusable loadouts, project cart, and active loans",
+      "url": "/loadouts",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Action Center",
+      "short_name": "Alerts",
+      "description": "Check overdue loans, maintenance schedules, and low stock",
+      "url": "/action-center",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Label Studio",
+      "short_name": "Labels",
+      "description": "Print Avery and thermal QR barcode label sheets",
+      "url": "/labels",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

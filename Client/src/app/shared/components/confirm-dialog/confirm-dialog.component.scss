@@ -1,8 +1,15 @@
 :host {
   display: block;
 }
-.dialog-title {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+
+.confirm-message {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.5;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.destructive-confirm-btn {
+  --mat-button-filled-container-color: var(--mat-sys-error);
+  --mat-button-filled-label-text-color: var(--mat-sys-on-error);
 }
