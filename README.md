@@ -10,12 +10,13 @@ Organize everything you own across houses, rooms, shelves, and movable bins; pri
 - **[Product Requirements Document (PRD)](docs/prd.md)** — Full domain model, user workflows, and milestone roadmap.
 - **[TrueNAS Scale Deployment Guide](docs/deployment/truenas-scale.md)** — Dataset setup, Docker Compose, and Nginx Proxy Manager configuration.
 - **[Contributing & Local Development Guide](docs/contributing.md)** — Local Docker SQL Server setup, EF migrations, and testing commands.
+- **[Versioning & Release Guide](docs/releasing.md)** — Cutting versioned `v*.*.*` releases via Git tags or GitHub Releases to publish GHCR images.
 
 ---
 
 ## Core Capabilities
 
-- **Spatial Hierarchy & Movable Containers:** Nested location tree (`House -> Room -> Rack -> Shelf -> Bin`) with visual container appearance badges (e.g., *27-Gal Black/Yellow Tote*). Moving a bin automatically relocates everything inside it.
+- **Spatial Hierarchy & Movable Containers:** Nested location tree (`House -> Room -> Rack -> Shelf -> Bin`) with visual container appearance badges (e.g., _27-Gal Black/Yellow Tote_). Moving a bin automatically relocates everything inside it.
 - **QR & Barcode Workflows:** Generate printable Avery/thermal QR label sheets, bind pre-printed blank QR stickers on the fly, scan bins for "X-Ray Vision" contents, bulk-audit shelves, and scan retail UPC barcodes.
 - **Check-In / Check-Out & Reusable Loadouts:** Track `In Place`, `In Use`, and external `Loaned Out` statuses without losing an item's permanent Home Location. Build reusable trip/project **Loadouts** with optimized room-by-room Pick Lists and Pack-Back return checklists.
 - **Document Vault, Warranties & Insurance Export:** Attach receipts and PDF manuals (with full-text search), track return windows and recurring maintenance schedules, and generate 1-click Home Insurance claim ZIP/PDF exports.
@@ -25,13 +26,13 @@ Organize everything you own across houses, rooms, shelves, and movable bins; pri
 
 ## Tech Stack
 
-| Layer | Technology |
-|---|---|
-| **Frontend** | [Angular 22](https://angular.dev/), TypeScript, Angular Material 3, RxJS, Signals |
-| **Backend** | [ASP.NET Core 10](https://dotnet.microsoft.com/), [Scalar](https://scalar.com/) OpenAPI (`/api/scalar`), Serilog |
-| **Data & ORM** | [Microsoft SQL Server 2022](https://www.microsoft.com/sql-server), Entity Framework Core 10 |
-| **Testing** | MSTest (`Microsoft.Testing.Platform`) + `WebApplicationFactory` (InMemory DB), Vitest, Playwright (E2E) |
-| **Packaging** | Docker, Docker Compose, Multi-Arch Container Images via GitHub Actions |
+| Layer          | Technology                                                                                                       |
+| -------------- | ---------------------------------------------------------------------------------------------------------------- |
+| **Frontend**   | [Angular 22](https://angular.dev/), TypeScript, Angular Material 3, RxJS, Signals                                |
+| **Backend**    | [ASP.NET Core 10](https://dotnet.microsoft.com/), [Scalar](https://scalar.com/) OpenAPI (`/api/scalar`), Serilog |
+| **Data & ORM** | [Microsoft SQL Server 2022](https://www.microsoft.com/sql-server), Entity Framework Core 10                      |
+| **Testing**    | MSTest (`Microsoft.Testing.Platform`) + `WebApplicationFactory` (InMemory DB), Vitest, Playwright (E2E)          |
+| **Packaging**  | Docker, Docker Compose, Multi-Arch Container Images via GitHub Actions                                           |
 
 ---
 
