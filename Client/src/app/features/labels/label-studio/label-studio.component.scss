@@ -1,0 +1,361 @@
+.label-studio-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.studio-grid {
+  display: grid;
+  grid-template-columns: minmax(380px, 430px) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.controls-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1rem;
+  border-radius: 1rem;
+  background-color: var(--mat-sys-surface-container-low);
+  border: 1px solid var(--mat-sys-outline-variant);
+}
+
+.tab-pane {
+  padding: 0.85rem 0 0.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+
+  .tab-info {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--mat-sys-on-surface-variant);
+    line-height: 1.4;
+  }
+}
+
+.inline-fields {
+  display: flex;
+  gap: 0.5rem;
+
+  mat-form-field {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+
+  h2 {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--mat-sys-on-surface);
+  }
+
+  .preset-desc {
+    font-size: 0.8rem;
+    color: var(--mat-sys-on-surface-variant);
+    margin-top: -0.25rem;
+  }
+}
+
+.offset-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  background-color: var(--mat-sys-surface-container);
+  border: 1px solid var(--mat-sys-outline-variant);
+
+  .offset-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--mat-sys-on-surface);
+  }
+}
+
+.toggles-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.queue-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+
+  h2 {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--mat-sys-on-surface);
+  }
+}
+
+.queue-empty-hint {
+  margin: 0;
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  border: 1px dashed var(--mat-sys-outline-variant);
+  font-size: 0.84rem;
+  color: var(--mat-sys-on-surface-variant);
+  text-align: center;
+}
+
+.queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 0.4rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.75rem;
+  background-color: var(--mat-sys-surface);
+
+  .queue-item-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0.6rem;
+    background-color: var(--mat-sys-surface-container-low);
+    border-radius: 0.5rem;
+    font-size: 0.85rem;
+
+    .q-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      color: var(--mat-sys-primary);
+      white-space: nowrap;
+    }
+
+    .q-title {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--mat-sys-on-surface);
+    }
+  }
+}
+
+.studio-footer {
+  padding-top: 0.25rem;
+
+  .print-action-btn {
+    width: 100%;
+    height: 44px;
+    font-size: 0.95rem;
+  }
+}
+
+.preview-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: 1rem;
+  overflow: hidden;
+  border: 1px solid var(--mat-sys-outline-variant);
+  background-color: var(--mat-sys-surface-container);
+}
+
+.preview-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.8rem 1.1rem;
+  background-color: var(--mat-sys-surface-container-high);
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+
+  .preview-title {
+    font-weight: 650;
+    font-size: 0.92rem;
+    color: var(--mat-sys-on-surface);
+  }
+
+  .preview-meta {
+    font-size: 0.78rem;
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.preview-canvas-wrapper {
+  width: 100%;
+  max-width: 100%;
+  overflow: auto;
+  padding: 1.5rem;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 420px;
+}
+
+/* Physical paper sticker sheet: always white paper + high-contrast ink regardless of app theme */
+.printable-sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 3), var(--label-width, 2.625in));
+  grid-auto-rows: var(--label-height, 1in);
+  gap: 0.125in 0.14in;
+  background-color: #ffffff;
+  color: #111827;
+  padding: 0.5in 0.1875in;
+  border-radius: 4px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+}
+
+.label-cell {
+  box-sizing: border-box;
+  border: 1px dashed #cbd5e1;
+  padding: 4px 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  background-color: #ffffff;
+  color: #111827;
+
+  &.spacer-cell {
+    background-color: #f1f5f9;
+    border-style: dotted;
+    border-color: #94a3b8;
+    justify-content: center;
+
+    .spacer-text {
+      font-size: 0.75rem;
+      color: #64748b;
+      font-style: italic;
+    }
+  }
+
+  &.active-label {
+    border-color: #94a3b8;
+    background-color: #ffffff;
+    color: #111827;
+  }
+
+  .qr-col {
+    flex-shrink: 0;
+
+    .qr-img {
+      width: 0.8in;
+      height: 0.8in;
+      display: block;
+    }
+  }
+
+  .info-col {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    line-height: 1.15;
+
+    .code-badge-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 2px;
+
+      .label-code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-weight: 800;
+        font-size: 0.85rem;
+        letter-spacing: -0.2px;
+        color: #0f172a;
+      }
+
+      .color-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        border: 1px solid rgba(15, 23, 42, 0.2);
+      }
+
+      .badge-text {
+        font-size: 0.65rem;
+        font-weight: 700;
+        background-color: #e2e8f0;
+        color: #1e293b;
+        padding: 1px 4px;
+        border-radius: 3px;
+      }
+    }
+
+    .label-title {
+      font-weight: 700;
+      font-size: 0.8rem;
+      color: #111827;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .label-subtitle {
+      font-size: 0.68rem;
+      color: #475569;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+}
+
+@media screen {
+  .preview-canvas-wrapper .printable-sheet-grid {
+    zoom: 0.72;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  .preview-panel {
+    border: none !important;
+    background: #ffffff !important;
+  }
+
+  .preview-canvas-wrapper {
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  .preview-canvas-wrapper .printable-sheet-grid {
+    zoom: 1;
+    box-shadow: none !important;
+  }
+}
+
+@media (max-width: 960px) {
+  .studio-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .preview-canvas-wrapper {
+    padding: 0.75rem;
+    justify-content: flex-start;
+  }
+
+  .preview-canvas-wrapper .printable-sheet-grid {
+    zoom: 0.48;
+  }
+
+  .inline-fields {
+    flex-direction: column;
+  }
+}

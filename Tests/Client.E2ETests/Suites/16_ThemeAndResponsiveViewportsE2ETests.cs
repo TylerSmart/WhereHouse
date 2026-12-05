@@ -7,6 +7,7 @@ namespace App.Client.E2ETests.Suites;
 public class ThemeAndResponsiveViewportsE2ETests : WhereHouseE2ETestBase
 {
     [TestMethod]
+    [Timeout(DefaultTestTimeoutMs, CooperativeCancellation = true)]
     public async Task Theme_SwitchModeAndColor_AppliesToDom()
     {
         var suffix = Guid.NewGuid().ToString("N")[..6];
@@ -81,6 +82,7 @@ public class ThemeAndResponsiveViewportsE2ETests : WhereHouseE2ETestBase
     }
 
     [TestMethod]
+    [Timeout(DefaultTestTimeoutMs, CooperativeCancellation = true)]
     public async Task Responsive_ViewportAudits_ZeroHorizontalOverflowAtAllBreakpoints()
     {
         var suffix = Guid.NewGuid().ToString("N")[..6];
@@ -104,6 +106,7 @@ public class ThemeAndResponsiveViewportsE2ETests : WhereHouseE2ETestBase
 
         var viewports = new (int Width, int Height, string Label)[]
         {
+            (360, 800, "Small Mobile (360x800)"),
             (375, 812, "Mobile (375x812)"),
             (768, 1024, "Tablet (768x1024)"),
             (1280, 800, "Laptop (1280x800)"),
@@ -130,6 +133,34 @@ public class ThemeAndResponsiveViewportsE2ETests : WhereHouseE2ETestBase
                 isOverflowing,
                 $"Horizontal scrollbar/overflow detected at {label}! document.scrollWidth exceeded window.innerWidth."
             );
+        }
+
+        // Verify zero horizontal overflow across all new workspace routes on mobile & laptop
+        var routes = new[] { "/loadouts", "/action-center", "/labels", "/declutter", "/vault" };
+        var routeViewports = new (int Width, int Height, string Label)[]
+        {
+            (360, 800, "Mobile (360x800)"),
+            (1280, 800, "Laptop (1280x800)"),
+        };
+
+        foreach (var route in routes)
+        {
+            await Page.GotoAsync($"{Fixture.RootUri}{route}");
+            await Expect(Page.Locator(".workspace-page")).ToBeVisibleAsync();
+
+            foreach (var (width, height, label) in routeViewports)
+            {
+                await Page.SetViewportSizeAsync(width, height);
+                await Page.WaitForTimeoutAsync(200);
+
+                var isOverflowing = await Page.EvaluateAsync<bool>(
+                    "() => document.documentElement.scrollWidth > window.innerWidth"
+                );
+                Assert.IsFalse(
+                    isOverflowing,
+                    $"Horizontal overflow detected on {route} at {label}!"
+                );
+            }
         }
     }
 }

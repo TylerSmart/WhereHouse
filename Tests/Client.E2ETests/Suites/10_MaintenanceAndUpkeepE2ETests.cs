@@ -52,7 +52,10 @@ public class MaintenanceAndUpkeepE2ETests : WhereHouseE2ETestBase
         await itemOpt.ClickAsync();
 
         // Click quick preset "Replace Filter (6mo)"
-        var presetChip = workspace.Locator(".preset-chip", new() { HasText = "Replace Filter (6mo)" });
+        var presetChip = workspace.Locator(
+            ".preset-chip",
+            new() { HasText = "Replace Filter (6mo)" }
+        );
         await presetChip.ClickAsync();
 
         // Verify title prefilled
@@ -64,7 +67,10 @@ public class MaintenanceAndUpkeepE2ETests : WhereHouseE2ETestBase
         await saveBtn.ClickAsync();
 
         // Assert schedule appears in list
-        var scheduleCard = workspace.Locator(".schedule-card", new() { HasText = "Replace Filter" });
+        var scheduleCard = workspace.Locator(
+            ".schedule-card",
+            new() { HasText = "Replace Filter" }
+        );
         await Expect(scheduleCard).ToBeVisibleAsync();
     }
 
@@ -194,7 +200,10 @@ public class MaintenanceAndUpkeepE2ETests : WhereHouseE2ETestBase
         var workspace = Page.Locator(".workspace-page");
         await Expect(workspace).ToBeVisibleAsync();
 
-        var card = workspace.Locator(".schedule-card", new() { HasText = $"Battery Check_{suffix}" });
+        var card = workspace.Locator(
+            ".schedule-card",
+            new() { HasText = $"Battery Check_{suffix}" }
+        );
         await Expect(card).ToBeVisibleAsync();
 
         // Click Complete button on card

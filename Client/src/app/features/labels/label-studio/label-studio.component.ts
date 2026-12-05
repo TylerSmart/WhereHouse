@@ -1,9 +1,7 @@
-import { CommonModule } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -16,14 +14,11 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { ItemDto } from '../../../core/models/item.models';
 import { LocationNodeDto } from '../../../core/models/location.models';
 import { LabelPreset, LabelPresetId, PrintableLabelItem } from '../../../core/models/qrcode.models';
+import { ItemService } from '../../../core/services/item/item.service';
+import { LocationService } from '../../../core/services/location/location.service';
+import { LabelQueueService } from '../../../core/services/qrcode/label-queue.service';
 import { QrCodeService } from '../../../core/services/qrcode/qrcode.service';
 import { generateQrSvgDataUrl } from '../../../core/utils/qr-svg';
-
-export interface LabelGeneratorDialogData {
-  availableLocations: LocationNodeDto[];
-  availableItems: ItemDto[];
-  preselectedLabels?: PrintableLabelItem[];
-}
 
 export const LABEL_PRESETS: LabelPreset[] = [
   {
@@ -88,9 +83,9 @@ export const LABEL_PRESETS: LabelPreset[] = [
   },
 ];
 
+/** Dedicated workspace for queueing, configuring, minting, and printing QR & barcode labels. */
 @Component({
   imports: [
-    CommonModule,
     FormsModule,
     MatTabsModule,
     MatFormFieldModule,
@@ -104,17 +99,21 @@ export const LABEL_PRESETS: LabelPreset[] = [
     MatProgressSpinnerModule,
     MatSnackBarModule,
   ],
-  selector: 'app-label-generator-dialog',
-  templateUrl: './label-generator-dialog.component.html',
-  styleUrl: './label-generator-dialog.component.scss',
+  selector: 'app-label-studio',
+  templateUrl: './label-studio.component.html',
+  styleUrl: './label-studio.component.scss',
 })
-export class LabelGeneratorDialogComponent {
-  readonly data = inject<LabelGeneratorDialogData>(MAT_DIALOG_DATA);
-  private readonly dialogRef = inject(MatDialogRef<LabelGeneratorDialogComponent>);
+export class LabelStudioComponent implements OnInit {
+  private readonly locationService = inject(LocationService);
+  private readonly itemService = inject(ItemService);
   private readonly qrcodeService = inject(QrCodeService);
+  private readonly labelQueueService = inject(LabelQueueService);
   private readonly snackBar = inject(MatSnackBar);
 
   readonly presets = LABEL_PRESETS;
+
+  readonly availableLocations = signal<LocationNodeDto[]>([]);
+  readonly availableItems = signal<ItemDto[]>([]);
 
   readonly selectedPresetId = signal<LabelPresetId>('avery-5160');
   readonly startRow = signal(1);
@@ -123,39 +122,57 @@ export class LabelGeneratorDialogComponent {
   readonly showSubtitle = signal(true);
   readonly showColorBadge = signal(true);
 
-  // Pickers & Minting
   readonly selectedLocationId = signal('');
   readonly selectedItemId = signal('');
   readonly batchCount = signal(10);
   readonly batchNote = signal('');
   readonly isMinting = signal(false);
 
-  // Print Queue
-  readonly printQueue = signal<PrintableLabelItem[]>(
-    this.data.preselectedLabels ? [...this.data.preselectedLabels] : [],
-  );
+  readonly printQueue = signal<PrintableLabelItem[]>([]);
 
   readonly currentPreset = computed(
     () => this.presets.find((p) => p.id === this.selectedPresetId()) ?? this.presets[0],
   );
 
+  readonly queueCountLabel = computed(() => {
+    const count = this.printQueue().length;
+    return count === 1 ? '1 label' : `${count} labels`;
+  });
+
   readonly spacerArray = computed(() => {
     const preset = this.currentPreset();
-    if (preset.category !== 'sheet') return [];
+    if (preset.category !== 'sheet') {
+      return [];
+    }
     const r = Math.max(1, Math.min(this.startRow(), preset.rows));
     const c = Math.max(1, Math.min(this.startColumn(), preset.columns));
     const count = (r - 1) * preset.columns + (c - 1);
     return Array.from({ length: count });
   });
 
-  close(): void {
-    this.dialogRef.close();
+  ngOnInit(): void {
+    const preselected = this.labelQueueService.consumePendingLabels();
+    if (preselected.length > 0) {
+      this.printQueue.set(preselected);
+    }
+
+    this.locationService.getLocations().subscribe({
+      next: (locs) => this.availableLocations.set(locs),
+    });
+
+    this.itemService.getItems().subscribe({
+      next: (items) => this.availableItems.set(items),
+    });
   }
 
   addLocationToQueue(locationId: string): void {
-    if (!locationId) return;
-    const loc = this.data.availableLocations.find((l) => l.id === locationId);
-    if (!loc) return;
+    if (!locationId) {
+      return;
+    }
+    const loc = this.availableLocations().find((l) => l.id === locationId);
+    if (!loc) {
+      return;
+    }
 
     this.printQueue.update((q) => [
       ...q,
@@ -172,9 +189,13 @@ export class LabelGeneratorDialogComponent {
   }
 
   addItemToQueue(itemId: string): void {
-    if (!itemId) return;
-    const itm = this.data.availableItems.find((i) => i.id === itemId);
-    if (!itm) return;
+    if (!itemId) {
+      return;
+    }
+    const itm = this.availableItems().find((i) => i.id === itemId);
+    if (!itm) {
+      return;
+    }
 
     this.printQueue.update((q) => [
       ...q,
@@ -192,7 +213,9 @@ export class LabelGeneratorDialogComponent {
 
   mintBlankBatch(): void {
     const count = this.batchCount();
-    if (count < 1) return;
+    if (count < 1) {
+      return;
+    }
 
     this.isMinting.set(true);
     this.qrcodeService
@@ -213,7 +236,9 @@ export class LabelGeneratorDialogComponent {
             accentColor: null,
           }));
           this.printQueue.update((q) => [...q, ...labels]);
-          this.snackBar.open(`Minted ${labels.length} blank QR stickers into queue!`, 'OK', {
+          const countText =
+            labels.length === 1 ? '1 blank QR sticker' : `${labels.length} blank QR stickers`;
+          this.snackBar.open(`Minted ${countText} into queue!`, 'OK', {
             duration: 3000,
           });
         },

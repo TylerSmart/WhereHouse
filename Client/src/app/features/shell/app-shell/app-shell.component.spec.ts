@@ -1,7 +1,8 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
-import { Subject } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { APP_NAME } from '../../../app.branding';
 import { AccountService } from '../../../core/services/account/account.service';
 import { AuthService } from '../../../core/services/auth/auth.service';
@@ -54,6 +55,10 @@ describe('AppShellComponent', () => {
     applyUpdate: vi.fn(),
   };
 
+  const mockDialog = {
+    open: vi.fn().mockReturnValue({ afterClosed: () => of(undefined) }),
+  };
+
   beforeEach(async () => {
     mockIsBackendUnreachable.set(false);
     mockIsRetryingConnection.set(false);
@@ -65,6 +70,7 @@ describe('AppShellComponent', () => {
       imports: [AppShellComponent],
       providers: [
         provideRouter([]),
+        { provide: MatDialog, useValue: mockDialog },
         { provide: AuthService, useValue: mockAuthService },
         { provide: AccountService, useValue: mockAccountService },
         { provide: ThemeService, useValue: mockThemeService },

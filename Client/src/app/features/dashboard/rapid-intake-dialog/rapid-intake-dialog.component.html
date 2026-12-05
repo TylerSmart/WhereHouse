@@ -84,7 +84,7 @@
   <form [formGroup]="form" class="entry-form" (ngSubmit)="onSaveAndAddNext()">
     <div class="form-row">
       <mat-form-field appearance="outline" class="barcode-field">
-        <mat-label>Scan Barcode / UPC (Press Enter)</mat-label>
+        <mat-label>Scan Barcode / UPC</mat-label>
         <input
           #barcodeInput
           matInput
@@ -108,7 +108,7 @@
       </mat-form-field>
 
       <mat-form-field appearance="outline" class="name-field">
-        <mat-label>Item Name *</mat-label>
+        <mat-label>Item Name</mat-label>
         <input
           #nameInput
           matInput
@@ -134,7 +134,7 @@
         </mat-form-field>
 
         <mat-form-field appearance="outline" class="half-field">
-          <mat-label>Pre-Printed QR Token (Optional)</mat-label>
+          <mat-label>QR Sticker Token</mat-label>
           <input matInput formControlName="bindQrToken" placeholder="QR-xxxx" maxlength="64" />
           <mat-icon matSuffix matTooltip="Bind sticker immediately">qr_code_2</mat-icon>
         </mat-form-field>
@@ -157,7 +157,7 @@
         </mat-form-field>
 
         <mat-form-field appearance="outline" class="half-field">
-          <mat-label>Pre-Printed QR Token (Optional)</mat-label>
+          <mat-label>QR Sticker Token</mat-label>
           <input matInput formControlName="bindQrToken" placeholder="QR-xxxx" maxlength="64" />
           <mat-icon matSuffix matTooltip="Bind sticker immediately">qr_code_2</mat-icon>
         </mat-form-field>

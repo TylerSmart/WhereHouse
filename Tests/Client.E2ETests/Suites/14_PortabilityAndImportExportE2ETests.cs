@@ -9,6 +9,7 @@ namespace App.Client.E2ETests.Suites;
 public class PortabilityAndImportExportE2ETests : WhereHouseE2ETestBase
 {
     [TestMethod]
+    [Timeout(DefaultTestTimeoutMs, CooperativeCancellation = true)]
     public async Task Portability_ExportJsonBundle_TriggersDownload()
     {
         var suffix = Guid.NewGuid().ToString("N")[..6];
@@ -29,11 +30,12 @@ public class PortabilityAndImportExportE2ETests : WhereHouseE2ETestBase
         await Page.WaitForSelectorAsync(".top-bar");
 
         await OpenToolsMenuAndSelectAsync(Page, "Import / Export CSV & ZIP");
-        var dialog = await WaitForActiveDialogAsync(Page);
+        var workspace = Page.Locator(".workspace-page");
+        await Expect(workspace).ToBeVisibleAsync();
 
         // Download JSON Bundle (.json)
         var downloadTask = Page.WaitForDownloadAsync();
-        var downloadBtn = dialog.Locator(
+        var downloadBtn = workspace.Locator(
             "button",
             new() { HasText = "Download JSON Bundle (.json)" }
         );
@@ -43,11 +45,10 @@ public class PortabilityAndImportExportE2ETests : WhereHouseE2ETestBase
         Assert.IsTrue(
             download.SuggestedFilename.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
         );
-
-        await CloseActiveDialogAsync(Page);
     }
 
     [TestMethod]
+    [Timeout(DefaultTestTimeoutMs, CooperativeCancellation = true)]
     public async Task Portability_ExportCsv_TriggersDownload()
     {
         var suffix = Guid.NewGuid().ToString("N")[..6];
@@ -68,22 +69,25 @@ public class PortabilityAndImportExportE2ETests : WhereHouseE2ETestBase
         await Page.WaitForSelectorAsync(".top-bar");
 
         await OpenToolsMenuAndSelectAsync(Page, "Import / Export CSV & ZIP");
-        var dialog = await WaitForActiveDialogAsync(Page);
+        var workspace = Page.Locator(".workspace-page");
+        await Expect(workspace).ToBeVisibleAsync();
 
         // Download Items CSV (.csv)
         var downloadTask = Page.WaitForDownloadAsync();
-        var downloadBtn = dialog.Locator("button", new() { HasText = "Download Items CSV (.csv)" });
+        var downloadBtn = workspace.Locator(
+            "button",
+            new() { HasText = "Download Items CSV (.csv)" }
+        );
         await downloadBtn.ClickAsync();
 
         var download = await downloadTask;
         Assert.IsTrue(
             download.SuggestedFilename.EndsWith(".csv", StringComparison.OrdinalIgnoreCase)
         );
-
-        await CloseActiveDialogAsync(Page);
     }
 
     [TestMethod]
+    [Timeout(DefaultTestTimeoutMs, CooperativeCancellation = true)]
     public async Task Portability_ImportCsv_DryRunAndExecute()
     {
         var suffix = Guid.NewGuid().ToString("N")[..6];
@@ -93,37 +97,36 @@ public class PortabilityAndImportExportE2ETests : WhereHouseE2ETestBase
         await Page.WaitForSelectorAsync(".top-bar");
 
         await OpenToolsMenuAndSelectAsync(Page, "Import / Export CSV & ZIP");
-        var dialog = await WaitForActiveDialogAsync(Page);
+        var workspace = Page.Locator(".workspace-page");
+        await Expect(workspace).ToBeVisibleAsync();
 
         // Switch to Bulk Import tab
-        var importTab = dialog.Locator(".mat-mdc-tab", new() { HasText = "Bulk Import" });
+        var importTab = workspace.Locator(".mat-mdc-tab", new() { HasText = "Bulk Import" });
         await importTab.ClickAsync();
 
         // Paste CSV text
         var csvText =
             $"Name,Brand,ModelNumber\nCordless Drill_{suffix},DeWalt,DCD791\nImpact Driver_{suffix},Milwaukee,2853-20";
-        var textarea = dialog.Locator("textarea[placeholder*='Paste CSV rows']");
+        var textarea = workspace.Locator("textarea[placeholder*='Paste CSV rows']");
         await textarea.FillAsync(csvText);
 
         // Click Run Dry-Run Preview
-        var dryRunBtn = dialog.Locator("button", new() { HasText = "Run Dry-Run Preview" });
+        var dryRunBtn = workspace.Locator("button", new() { HasText = "Run Dry-Run Preview" });
         await dryRunBtn.ClickAsync();
 
         // Verify dry-run status banner appears
-        var statusBanner = dialog.Locator(".dry-run-status");
+        var statusBanner = workspace.Locator(".dry-run-status");
         await Expect(statusBanner).ToContainTextAsync("DRY-RUN VALIDATION");
 
         // Verify table displays 2 processed rows
-        var rows = dialog.Locator(".preview-table tbody tr");
+        var rows = workspace.Locator(".preview-table tbody tr");
         await Expect(rows).ToHaveCountAsync(2);
 
         // Click Commit Import
-        var commitBtn = dialog.Locator("button", new() { HasText = "Commit Import" });
+        var commitBtn = workspace.Locator("button", new() { HasText = "Commit Import" });
         await commitBtn.ClickAsync();
 
         // Verify status changes to IMPORT COMMITTED
         await Expect(statusBanner).ToContainTextAsync("IMPORT COMMITTED");
-
-        await CloseActiveDialogAsync(Page);
     }
 }

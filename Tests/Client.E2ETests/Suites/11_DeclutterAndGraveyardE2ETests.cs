@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using App.Core.Items;
 using App.Core.Locations;
 using App.Data;
@@ -10,6 +11,7 @@ namespace App.Client.E2ETests.Suites;
 public class DeclutterAndGraveyardE2ETests : WhereHouseE2ETestBase
 {
     [TestMethod]
+    [Timeout(DefaultTestTimeoutMs, CooperativeCancellation = true)]
     public async Task Declutter_StageItemToSellAndDonate_RendersInStagedTab()
     {
         var suffix = Guid.NewGuid().ToString("N")[..6];
@@ -62,26 +64,24 @@ public class DeclutterAndGraveyardE2ETests : WhereHouseE2ETestBase
             new() { State = WaitForSelectorState.Detached }
         );
 
-        // Open Tools -> Declutter & Graveyard
+        // Navigate to Declutter workspace
         await OpenToolsMenuAndSelectAsync(Page, "Declutter & Graveyard");
-        var declutterDialog = await WaitForActiveDialogAsync(Page);
+        await Expect(Page).ToHaveURLAsync(new Regex("/declutter"));
+        var workspace = Page.Locator(".workspace-page");
+        await Expect(workspace).ToBeVisibleAsync();
 
         // Filter chips -> Staged to Sell
-        var sellChip = declutterDialog.Locator(
-            "mat-chip-option",
-            new() { HasText = "Staged to Sell" }
-        );
+        var sellChip = workspace.Locator("mat-chip-option", new() { HasText = "Staged to Sell" });
         await sellChip.ClickAsync();
 
         // Assert item row appears with price
-        var itemRow = declutterDialog.Locator(".item-card-row", new() { HasText = item.Name });
+        var itemRow = workspace.Locator(".item-card-row", new() { HasText = item.Name });
         await Expect(itemRow).ToBeVisibleAsync();
         await Expect(itemRow).ToContainTextAsync("$45");
-
-        await CloseActiveDialogAsync(Page);
     }
 
     [TestMethod]
+    [Timeout(DefaultTestTimeoutMs, CooperativeCancellation = true)]
     public async Task Declutter_BulkUnstage_RestoresActiveStatus()
     {
         var suffix = Guid.NewGuid().ToString("N")[..6];
@@ -125,11 +125,13 @@ public class DeclutterAndGraveyardE2ETests : WhereHouseE2ETestBase
             new() { State = WaitForSelectorState.Detached }
         );
 
-        // Open Tools -> Declutter & Graveyard
+        // Navigate to Declutter workspace
         await OpenToolsMenuAndSelectAsync(Page, "Declutter & Graveyard");
-        var declutterDialog = await WaitForActiveDialogAsync(Page);
+        await Expect(Page).ToHaveURLAsync(new Regex("/declutter"));
+        var workspace = Page.Locator(".workspace-page");
+        await Expect(workspace).ToBeVisibleAsync();
 
-        var itemRow = declutterDialog.Locator(".item-card-row", new() { HasText = item.Name });
+        var itemRow = workspace.Locator(".item-card-row", new() { HasText = item.Name });
         await Expect(itemRow).ToBeVisibleAsync();
 
         // Select checkbox for this item
@@ -137,7 +139,7 @@ public class DeclutterAndGraveyardE2ETests : WhereHouseE2ETestBase
         await chk.ClickAsync();
 
         // Unstage (Keep) button appears in bulk actions bar
-        var bulkUnstageBtn = declutterDialog.Locator(
+        var bulkUnstageBtn = workspace.Locator(
             ".bulk-actions-bar button",
             new() { HasText = "Unstage (Keep)" }
         );
@@ -145,11 +147,10 @@ public class DeclutterAndGraveyardE2ETests : WhereHouseE2ETestBase
 
         // Item should disappear from staged list
         await Expect(itemRow).ToBeHiddenAsync();
-
-        await CloseActiveDialogAsync(Page);
     }
 
     [TestMethod]
+    [Timeout(DefaultTestTimeoutMs, CooperativeCancellation = true)]
     public async Task Declutter_DustCollectors_QuickTouchResetsIdleTimer()
     {
         var suffix = Guid.NewGuid().ToString("N")[..6];
@@ -187,18 +188,20 @@ public class DeclutterAndGraveyardE2ETests : WhereHouseE2ETestBase
         await Page.WaitForSelectorAsync(".top-bar");
 
         await OpenToolsMenuAndSelectAsync(Page, "Declutter & Graveyard");
-        var dialog = await WaitForActiveDialogAsync(Page);
+        await Expect(Page).ToHaveURLAsync(new Regex("/declutter"));
+        var workspace = Page.Locator(".workspace-page");
+        await Expect(workspace).ToBeVisibleAsync();
 
         // Switch to Dust Collectors tab
-        var dustTabBtn = dialog.Locator("button.tab-btn", new() { HasText = "Dust Collectors" });
+        var dustTabBtn = workspace.Locator("button.tab-btn", new() { HasText = "Dust Collectors" });
         await dustTabBtn.ClickAsync();
 
         // Select threshold > 6 Months (180d)
-        var chip180 = dialog.Locator("mat-chip-option", new() { HasText = "> 6 Months (180d)" });
+        var chip180 = workspace.Locator("mat-chip-option", new() { HasText = "> 6 Months (180d)" });
         await chip180.ClickAsync();
 
         // Item row should be visible
-        var dustRow = dialog.Locator(".dust-item-row", new() { HasText = item.Name });
+        var dustRow = workspace.Locator(".dust-item-row", new() { HasText = item.Name });
         await Expect(dustRow).ToBeVisibleAsync();
 
         // Click Quick Touch button to reset idle timer
@@ -207,11 +210,10 @@ public class DeclutterAndGraveyardE2ETests : WhereHouseE2ETestBase
 
         // Verify item is removed from dust list
         await Expect(dustRow).ToBeHiddenAsync();
-
-        await CloseActiveDialogAsync(Page);
     }
 
     [TestMethod]
+    [Timeout(DefaultTestTimeoutMs, CooperativeCancellation = true)]
     public async Task Declutter_ArchiveToGraveyardAndRestore_RoundTrips()
     {
         var suffix = Guid.NewGuid().ToString("N")[..6];
@@ -265,19 +267,18 @@ public class DeclutterAndGraveyardE2ETests : WhereHouseE2ETestBase
             new() { State = WaitForSelectorState.Detached }
         );
 
-        // Open Tools -> Declutter & Graveyard
+        // Navigate to Declutter workspace
         await OpenToolsMenuAndSelectAsync(Page, "Declutter & Graveyard");
-        var declutterDialog = await WaitForActiveDialogAsync(Page);
+        await Expect(Page).ToHaveURLAsync(new Regex("/declutter"));
+        var workspace = Page.Locator(".workspace-page");
+        await Expect(workspace).ToBeVisibleAsync();
 
         // Switch to Graveyard Archive tab
-        var gyTabBtn = declutterDialog.Locator(
-            "button.tab-btn",
-            new() { HasText = "Graveyard Archive" }
-        );
+        var gyTabBtn = workspace.Locator("button.tab-btn", new() { HasText = "Graveyard Archive" });
         await gyTabBtn.ClickAsync();
 
         // Assert item appears in archived list
-        var archivedRow = declutterDialog.Locator(".archived-row", new() { HasText = item.Name });
+        var archivedRow = workspace.Locator(".archived-row", new() { HasText = item.Name });
         await Expect(archivedRow).ToBeVisibleAsync();
         await Expect(archivedRow).ToContainTextAsync("$40");
 
@@ -287,7 +288,5 @@ public class DeclutterAndGraveyardE2ETests : WhereHouseE2ETestBase
 
         // Verify row is removed from graveyard
         await Expect(archivedRow).ToBeHiddenAsync();
-
-        await CloseActiveDialogAsync(Page);
     }
 }

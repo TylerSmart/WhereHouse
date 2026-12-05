@@ -51,6 +51,8 @@
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--mat-sys-on-surface-variant);
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .kpi-chip.active .kpi-lbl {
@@ -435,7 +437,14 @@
 
 @media (max-width: 600px) {
   .kpi-bar {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kpi-chip {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 10px 12px;
   }
 
   .col-span-2 {

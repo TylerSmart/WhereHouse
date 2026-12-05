@@ -19,17 +19,14 @@ import { LocationService } from '../../core/services/location/location.service';
 import { ThemeService } from '../../core/services/theme/theme.service';
 import { CategoryManagerDialogComponent } from './category-manager-dialog/category-manager-dialog.component';
 import { DashboardComponent } from './dashboard.component';
-import { LabelGeneratorDialogComponent } from './label-generator-dialog/label-generator-dialog.component';
 import { ScannerDialogComponent } from './scanner-dialog/scanner-dialog.component';
 import { RapidIntakeDialogComponent } from './rapid-intake-dialog/rapid-intake-dialog.component';
-import { ImportExportDialogComponent } from './import-export-dialog/import-export-dialog.component';
 import { CheckoutLoadoutService } from '../../core/services/checkout-loadout/checkout-loadout.service';
 import { LifecycleService } from '../../core/services/lifecycle/lifecycle.service';
-import { DeclutterGraveyardDialogComponent } from './declutter-graveyard-dialog/declutter-graveyard-dialog.component';
 import { StageArchiveDialogComponent } from './stage-archive-dialog/stage-archive-dialog.component';
 import { MaintenanceDialogComponent } from './maintenance-dialog/maintenance-dialog.component';
-import { InsuranceExportDialogComponent } from './insurance-export-dialog/insurance-export-dialog.component';
 import { ActionCenterService } from '../../core/services/action-center/action-center.service';
+import { LabelQueueService } from '../../core/services/qrcode/label-queue.service';
 
 describe('DashboardComponent', () => {
   let component: DashboardComponent;
@@ -602,55 +599,35 @@ describe('DashboardComponent', () => {
     );
   });
 
-  it('should open label generator dialog', () => {
-    mockDialog.open.mockReturnValue({
-      afterClosed: () => of(undefined),
-    });
+  it('should navigate to /labels when opening label studio', () => {
+    const router = TestBed.inject(Router);
+    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
     component.openLabelGeneratorDialog();
 
-    expect(mockDialog.open).toHaveBeenCalledWith(
-      LabelGeneratorDialogComponent,
-      expect.objectContaining({
-        data: expect.objectContaining({
-          availableLocations: expect.any(Array),
-        }),
-      }),
-    );
+    expect(navSpy).toHaveBeenCalledWith(['/labels']);
   });
 
-  it('should print location label via label generator dialog', () => {
-    mockDialog.open.mockReturnValue({
-      afterClosed: () => of(undefined),
-    });
+  it('should queue location label and navigate to /labels', () => {
+    const router = TestBed.inject(Router);
+    const queue = TestBed.inject(LabelQueueService);
+    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
     component.printLocationLabel(mockNodes[0]);
 
-    expect(mockDialog.open).toHaveBeenCalledWith(
-      LabelGeneratorDialogComponent,
-      expect.objectContaining({
-        data: expect.objectContaining({
-          preselectedLabels: [expect.objectContaining({ code: 'LOC-001' })],
-        }),
-      }),
-    );
+    expect(queue.consumePendingLabels()).toEqual([expect.objectContaining({ code: 'LOC-001' })]);
+    expect(navSpy).toHaveBeenCalledWith(['/labels']);
   });
 
-  it('should print item label via label generator dialog', () => {
-    mockDialog.open.mockReturnValue({
-      afterClosed: () => of(undefined),
-    });
+  it('should queue item label and navigate to /labels', () => {
+    const router = TestBed.inject(Router);
+    const queue = TestBed.inject(LabelQueueService);
+    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
     component.printItemLabel(mockItems[0]);
 
-    expect(mockDialog.open).toHaveBeenCalledWith(
-      LabelGeneratorDialogComponent,
-      expect.objectContaining({
-        data: expect.objectContaining({
-          preselectedLabels: [expect.objectContaining({ code: 'ITM-001' })],
-        }),
-      }),
-    );
+    expect(queue.consumePendingLabels()).toEqual([expect.objectContaining({ code: 'ITM-001' })]);
+    expect(navSpy).toHaveBeenCalledWith(['/labels']);
   });
 
   it('should open rapid intake dialog and refresh if items created', () => {
@@ -670,14 +647,13 @@ describe('DashboardComponent', () => {
     );
   });
 
-  it('should open import export dialog and refresh if imported', () => {
-    mockDialog.open.mockReturnValue({
-      afterClosed: () => of({ imported: true }),
-    });
+  it('should navigate to /vault portability tab', () => {
+    const router = TestBed.inject(Router);
+    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
     component.openImportExportDialog();
 
-    expect(mockDialog.open).toHaveBeenCalledWith(ImportExportDialogComponent, expect.any(Object));
+    expect(navSpy).toHaveBeenCalledWith(['/vault'], { queryParams: { tab: 'portability' } });
   });
 
   it('should open clone item dialog with cloneFromItem data', () => {
@@ -697,20 +673,13 @@ describe('DashboardComponent', () => {
     );
   });
 
-  it('should open declutter graveyard dialog and refresh on close', () => {
-    mockDialog.open.mockReturnValue({
-      afterClosed: () => of(undefined),
-    });
+  it('should navigate to /declutter workspace with initialTab', () => {
+    const router = TestBed.inject(Router);
+    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
     component.openDeclutterGraveyardDialog('staged');
 
-    expect(mockDialog.open).toHaveBeenCalledWith(
-      DeclutterGraveyardDialogComponent,
-      expect.objectContaining({
-        data: { initialTab: 'staged' },
-      }),
-    );
-    expect(mockItemService.getItems).toHaveBeenCalled();
+    expect(navSpy).toHaveBeenCalledWith(['/declutter'], { queryParams: { tab: 'staged' } });
   });
 
   it('should open stage archive dialog and refresh if changed', () => {
@@ -755,15 +724,13 @@ describe('DashboardComponent', () => {
     expect(mockItemService.getItems).toHaveBeenCalled();
   });
 
-  it('should open insurance export dialog', () => {
+  it('should navigate to /vault insurance tab', () => {
+    const router = TestBed.inject(Router);
+    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
     component.openInsuranceExportDialog();
 
-    expect(mockDialog.open).toHaveBeenCalledWith(
-      InsuranceExportDialogComponent,
-      expect.objectContaining({
-        data: expect.objectContaining({ availableLocations: mockNodes }),
-      }),
-    );
+    expect(navSpy).toHaveBeenCalledWith(['/vault'], { queryParams: { tab: 'insurance' } });
   });
 
   it('should navigate to action-center workspace with query params', () => {

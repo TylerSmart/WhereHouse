@@ -1,5 +1,6 @@
 using System;
 using System.Net.Http.Json;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Microsoft.Playwright;
 using Microsoft.Playwright.MSTest;
@@ -203,18 +204,14 @@ public class WhereHouseFullAppE2ETests : WhereHouseE2ETestBase
     }
 
     [TestMethod]
+    [Timeout(DefaultTestTimeoutMs, CooperativeCancellation = true)]
     public async Task Dialogs_MaxWidth_DoNotExceedBudget()
     {
         var suffix = Guid.NewGuid().ToString("N")[..6];
         await AuthenticateAsync(Page, $"diag_user_{suffix}", $"diag_user_{suffix}@example.com");
 
-        // Open Category Manager via Tools & Vault menu
-        await Page.Locator(".tools-vault-btn").ClickAsync();
-        await Page.Locator(
-                "button[role='menuitem']",
-                new() { HasText = "Manage Categories & Templates" }
-            )
-            .ClickAsync();
+        // Open Category Manager via User Menu
+        await OpenToolsMenuAndSelectAsync(Page, "Manage Categories & Templates");
 
         var catDialog = Page.Locator("mat-dialog-container");
         await Expect(catDialog).ToBeVisibleAsync();
@@ -224,27 +221,26 @@ public class WhereHouseFullAppE2ETests : WhereHouseE2ETestBase
             $"Expected Category Manager dialog clientWidth <= 720px, but was {catWidth}px"
         );
         await catDialog.Locator("button", new() { HasText = "Done" }).ClickAsync();
-        await Page.WaitForTimeoutAsync(300);
-
-        // Open Label Generator via Tools & Vault menu
-        await Page.Locator(".tools-vault-btn").ClickAsync();
-        await Page.Locator(
-                "button[role='menuitem']",
-                new() { HasText = "Print Barcode & QR Labels" }
-            )
-            .ClickAsync();
-
-        var labelDialog = Page.Locator("mat-dialog-container");
-        await Expect(labelDialog).ToBeVisibleAsync();
-        var labelWidth = await labelDialog.EvaluateAsync<int>("el => el.clientWidth");
-        Assert.IsTrue(
-            labelWidth <= 900,
-            $"Expected Label Generator dialog clientWidth <= 900px, but was {labelWidth}px"
+        await Page.WaitForSelectorAsync(
+            "mat-dialog-container",
+            new() { State = WaitForSelectorState.Detached }
         );
-        await labelDialog.Locator("button[aria-label='Close dialog']").ClickAsync();
+
+        // Open Smart Search dialog via top-bar button
+        await Page.Locator(".smart-search-shortcut-btn").ClickAsync();
+
+        var searchDialog = Page.Locator("mat-dialog-container");
+        await Expect(searchDialog).ToBeVisibleAsync();
+        var searchWidth = await searchDialog.EvaluateAsync<int>("el => el.clientWidth");
+        Assert.IsTrue(
+            searchWidth <= 900,
+            $"Expected Smart Search dialog clientWidth <= 900px, but was {searchWidth}px"
+        );
+        await searchDialog.Locator("button[aria-label='Close smart search']").ClickAsync();
     }
 
     [TestMethod]
+    [Timeout(DefaultTestTimeoutMs, CooperativeCancellation = true)]
     public async Task DeclutterGraveyard_InfiniteLoop_Eliminated()
     {
         var suffix = Guid.NewGuid().ToString("N")[..6];
@@ -263,22 +259,17 @@ public class WhereHouseFullAppE2ETests : WhereHouseE2ETestBase
             }
         };
 
-        // Open Declutter & Graveyard via Tools & Vault menu
-        await Page.Locator(".tools-vault-btn").ClickAsync();
-        await Page.Locator("button[role='menuitem']", new() { HasText = "Declutter & Graveyard" })
-            .ClickAsync();
-
-        var dialog = Page.Locator("mat-dialog-container");
-        await Expect(dialog).ToBeVisibleAsync();
+        // Navigate to Declutter workspace via top-bar nav link
+        await Page.Locator(".declutter-nav-btn").ClickAsync();
+        await Expect(Page).ToHaveURLAsync(new Regex("/declutter"));
+        await Expect(Page.Locator(".workspace-page")).ToBeVisibleAsync();
 
         // Wait 2.5 seconds to observe if an infinite loop re-triggers the call
         await Page.WaitForTimeoutAsync(2500);
 
         Assert.IsTrue(
             stagedCallCount <= 1,
-            $"Expected at most 1 network call to /api/lifecycle/staged upon opening dialog, but got {stagedCallCount} calls!"
+            $"Expected at most 1 network call to /api/lifecycle/staged upon opening Declutter workspace, but got {stagedCallCount} calls!"
         );
-
-        await dialog.Locator("button", new() { HasText = "Close" }).ClickAsync();
     }
 }

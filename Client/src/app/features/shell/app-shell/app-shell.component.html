@@ -26,7 +26,7 @@
 
     <nav class="desktop-nav" aria-label="Primary workspace navigation">
       <a
-        class="nav-link"
+        class="nav-link inventory-nav-btn"
         routerLink="/dashboard"
         [queryParams]="
           shellCoordinator.activeLocationId()
@@ -39,55 +39,25 @@
         <span>Inventory</span>
       </a>
 
-      <a class="nav-link" routerLink="/loadouts" routerLinkActive="active-link">
+      <a
+        class="nav-link loadouts-nav-btn project-cart-btn"
+        routerLink="/loadouts"
+        [queryParams]="cartCount() > 0 ? { tab: 'cart' } : null"
+        routerLinkActive="active-link"
+        matTooltip="Project Cart, Loadout Checklists & Loans"
+      >
         <mat-icon>backpack</mat-icon>
         <span>Loadouts</span>
-      </a>
-
-      <button
-        type="button"
-        mat-stroked-button
-        class="smart-search-shortcut-btn"
-        (click)="shellCoordinator.openSmartSearch('')"
-        matTooltip="Open Command Palette & Deep Filter (Ctrl+K)"
-        aria-label="Smart Search (Ctrl+K)"
-      >
-        <mat-icon>search</mat-icon>
-        <span class="desktop-only">Smart Search</span>
-        <kbd class="kbd-pill">Ctrl+K</kbd>
-      </button>
-
-      <button
-        type="button"
-        mat-stroked-button
-        class="scan-qr-btn"
-        (click)="shellCoordinator.openScanner()"
-        matTooltip="Scan QR Code or Barcode"
-        aria-label="Scan QR or Barcode"
-      >
-        <mat-icon>qr_code_scanner</mat-icon>
-        <span class="desktop-only">Scan QR</span>
-      </button>
-
-      <button
-        type="button"
-        mat-stroked-button
-        class="project-cart-btn"
-        (click)="openLoadoutsRoute('cart')"
-        matTooltip="Ad-Hoc Project Cart & Loadouts"
-      >
-        <mat-icon>shopping_cart</mat-icon>
-        <span class="desktop-only">Cart</span>
         @if (cartCount() > 0) {
           <span class="cart-pill-badge">{{ cartCount() }}</span>
         }
-      </button>
+      </a>
 
       <a
         class="nav-link action-center-btn"
         routerLink="/action-center"
         routerLinkActive="active-link"
-        matTooltip="Household Action Center: Out of Place, Overdue Loans, Maintenance, Warranties & Low Stock"
+        matTooltip="Alerts, Upkeep Schedules & Notification Channels"
       >
         <mat-icon>notifications_active</mat-icon>
         <span>Action Center</span>
@@ -95,14 +65,69 @@
           <span class="alert-pill-badge">{{ actionCenterAlertCount() }}</span>
         }
       </a>
+
+      <a
+        class="nav-link labels-nav-btn"
+        routerLink="/labels"
+        routerLinkActive="active-link"
+        matTooltip="Print QR & Barcode Sticker Sheets"
+      >
+        <mat-icon>qr_code_2</mat-icon>
+        <span>Labels</span>
+      </a>
+
+      <a
+        class="nav-link declutter-nav-btn"
+        routerLink="/declutter"
+        routerLinkActive="active-link"
+        matTooltip="Declutter Staging, Dust Collectors & Graveyard"
+      >
+        <mat-icon>recycling</mat-icon>
+        <span>Declutter</span>
+      </a>
+
+      <a
+        class="nav-link vault-nav-btn"
+        routerLink="/vault"
+        routerLinkActive="active-link"
+        matTooltip="Insurance Claim Vault, Categories & CSV/JSON Portability"
+      >
+        <mat-icon>verified_user</mat-icon>
+        <span>Vault</span>
+      </a>
     </nav>
 
     <div class="top-actions">
       <button
         type="button"
+        mat-stroked-button
+        class="smart-search-shortcut-btn"
+        (click)="triggerSmartSearch()"
+        matTooltip="Open Command Palette & Deep Filter (Ctrl+K)"
+        aria-label="Smart Search (Ctrl+K)"
+      >
+        <mat-icon>search</mat-icon>
+        <span class="desktop-only">Search</span>
+        <kbd class="kbd-pill">Ctrl+K</kbd>
+      </button>
+
+      <button
+        type="button"
+        mat-stroked-button
+        class="scan-qr-btn"
+        (click)="triggerScanner()"
+        matTooltip="Scan QR Code or Barcode"
+        aria-label="Scan QR or Barcode"
+      >
+        <mat-icon>qr_code_scanner</mat-icon>
+        <span class="desktop-only">Scan</span>
+      </button>
+
+      <button
+        type="button"
         mat-icon-button
         class="mobile-search-btn"
-        (click)="shellCoordinator.openSmartSearch('')"
+        (click)="triggerSmartSearch()"
         aria-label="Smart Search (Ctrl+K)"
         matTooltip="Search inventory (Ctrl+K)"
       >
@@ -121,75 +146,22 @@
         <span class="desktop-only">Add</span>
       </button>
       <mat-menu #addMenu="matMenu">
-        <button mat-menu-item (click)="shellCoordinator.openCreateItem()">
+        <button mat-menu-item (click)="triggerCreateItem()">
           <mat-icon>category</mat-icon>
           <span>Inventory Item</span>
         </button>
-        <button
-          mat-menu-item
-          (click)="
-            shellCoordinator.openRapidIntake(shellCoordinator.activeLocationId() ?? undefined)
-          "
-        >
+        <button mat-menu-item (click)="triggerRapidIntake()">
           <mat-icon>bolt</mat-icon>
           <span>Rapid Intake Mode</span>
         </button>
         <mat-divider></mat-divider>
-        <button
-          mat-menu-item
-          (click)="shellCoordinator.openCreateLocation(LocationNodeTypes.FixedLocation)"
-        >
+        <button mat-menu-item (click)="triggerCreateLocation(LocationNodeTypes.FixedLocation)">
           <mat-icon>location_on</mat-icon>
           <span>Fixed Location (Room, Rack, Shelf)</span>
         </button>
-        <button
-          mat-menu-item
-          (click)="shellCoordinator.openCreateLocation(LocationNodeTypes.MovableContainer)"
-        >
+        <button mat-menu-item (click)="triggerCreateLocation(LocationNodeTypes.MovableContainer)">
           <mat-icon>inventory_2</mat-icon>
           <span>Movable Container (Bin, Tote, Box)</span>
-        </button>
-      </mat-menu>
-
-      <button
-        type="button"
-        mat-stroked-button
-        class="tools-vault-btn"
-        [matMenuTriggerFor]="toolsMenu"
-        matTooltip="Management Tools, Labels, Categories & Disaster Vault"
-        aria-label="Tools & Vault"
-      >
-        <mat-icon>handyman</mat-icon>
-        <span class="desktop-only">Tools &amp; Vault</span>
-      </button>
-      <mat-menu #toolsMenu="matMenu">
-        <button mat-menu-item (click)="openLoadoutsRoute('loadouts')">
-          <mat-icon>backpack</mat-icon>
-          <span>Loadouts &amp; Loans</span>
-        </button>
-        <button mat-menu-item (click)="shellCoordinator.openLabelGenerator()">
-          <mat-icon>qr_code_2</mat-icon>
-          <span>Print Barcode &amp; QR Labels</span>
-        </button>
-        <button mat-menu-item (click)="shellCoordinator.openCategoryManager()">
-          <mat-icon>category</mat-icon>
-          <span>Manage Categories &amp; Templates</span>
-        </button>
-        <button mat-menu-item (click)="shellCoordinator.openDeclutterGraveyard()">
-          <mat-icon>cleaning_services</mat-icon>
-          <span>Declutter &amp; Graveyard</span>
-        </button>
-        <button mat-menu-item (click)="openActionCenterRoute('maintenance')">
-          <mat-icon>build_circle</mat-icon>
-          <span>Maintenance &amp; Upkeep</span>
-        </button>
-        <button mat-menu-item (click)="shellCoordinator.openInsuranceExport()">
-          <mat-icon>shield</mat-icon>
-          <span>Insurance &amp; Disaster Vault</span>
-        </button>
-        <button mat-menu-item (click)="shellCoordinator.openImportExport()">
-          <mat-icon>import_export</mat-icon>
-          <span>Import / Export CSV &amp; ZIP</span>
         </button>
       </mat-menu>
 
@@ -249,7 +221,7 @@
           <mat-icon>manage_accounts</mat-icon>
           <span>Account Settings</span>
         </button>
-        <button mat-menu-item (click)="shellCoordinator.openCategoryManager()">
+        <button mat-menu-item (click)="openCategoryManager()">
           <mat-icon>folder_special</mat-icon>
           <span>Manage Categories</span>
         </button>
@@ -308,28 +280,35 @@
   </main>
 
   <nav class="mobile-bottom-nav" aria-label="Mobile Primary Navigation">
-    <button
-      type="button"
+    <a
       class="bottom-nav-item"
-      (click)="shellCoordinator.toggleSidebar()"
-      aria-label="Locations"
+      routerLink="/dashboard"
+      routerLinkActive="active-mobile-link"
+      aria-label="Inventory"
     >
-      <mat-icon>account_tree</mat-icon>
-      <span>Locations</span>
-    </button>
-    <button
-      type="button"
+      <mat-icon>warehouse</mat-icon>
+      <span>Inventory</span>
+    </a>
+
+    <a
       class="bottom-nav-item"
-      (click)="shellCoordinator.openRapidIntake(shellCoordinator.activeLocationId() ?? undefined)"
-      aria-label="Rapid Intake"
+      routerLink="/loadouts"
+      routerLinkActive="active-mobile-link"
+      aria-label="Loadouts"
     >
-      <mat-icon>bolt</mat-icon>
-      <span>Intake</span>
-    </button>
+      <div class="icon-with-badge">
+        <mat-icon>backpack</mat-icon>
+        @if (cartCount() > 0) {
+          <span class="nav-badge">{{ cartCount() }}</span>
+        }
+      </div>
+      <span>Loadouts</span>
+    </a>
+
     <button
       type="button"
       class="bottom-nav-item scan-fab-item"
-      (click)="shellCoordinator.openScanner()"
+      (click)="triggerScanner()"
       aria-label="Scan QR or Barcode"
     >
       <div class="scan-fab-circle">
@@ -337,24 +316,11 @@
       </div>
       <span>Scan</span>
     </button>
-    <button
-      type="button"
+
+    <a
       class="bottom-nav-item"
-      (click)="openLoadoutsRoute('cart')"
-      aria-label="Project Cart"
-    >
-      <div class="icon-with-badge">
-        <mat-icon>shopping_cart</mat-icon>
-        @if (cartCount() > 0) {
-          <span class="nav-badge">{{ cartCount() }}</span>
-        }
-      </div>
-      <span>Cart</span>
-    </button>
-    <button
-      type="button"
-      class="bottom-nav-item"
-      (click)="openActionCenterRoute('alerts')"
+      routerLink="/action-center"
+      routerLinkActive="active-mobile-link"
       aria-label="Action Center Alerts"
     >
       <div class="icon-with-badge">
@@ -364,6 +330,45 @@
         }
       </div>
       <span>Alerts</span>
+    </a>
+
+    <button
+      type="button"
+      class="bottom-nav-item"
+      [matMenuTriggerFor]="mobileMoreMenu"
+      aria-label="More Workspaces"
+    >
+      <mat-icon>apps</mat-icon>
+      <span>More</span>
     </button>
+    <mat-menu #mobileMoreMenu="matMenu">
+      @if (isInventoryRoute()) {
+        <button mat-menu-item (click)="shellCoordinator.toggleSidebar()">
+          <mat-icon>account_tree</mat-icon>
+          <span>Location Tree</span>
+        </button>
+      }
+      <button mat-menu-item (click)="triggerRapidIntake()">
+        <mat-icon>bolt</mat-icon>
+        <span>Rapid Intake</span>
+      </button>
+      <mat-divider></mat-divider>
+      <a mat-menu-item routerLink="/labels">
+        <mat-icon>qr_code_2</mat-icon>
+        <span>Label Studio</span>
+      </a>
+      <a mat-menu-item routerLink="/declutter">
+        <mat-icon>recycling</mat-icon>
+        <span>Declutter &amp; Graveyard</span>
+      </a>
+      <a mat-menu-item routerLink="/vault">
+        <mat-icon>verified_user</mat-icon>
+        <span>Vault &amp; Portability</span>
+      </a>
+      <button mat-menu-item (click)="openCategoryManager()">
+        <mat-icon>folder_special</mat-icon>
+        <span>Manage Categories</span>
+      </button>
+    </mat-menu>
   </nav>
 </div>

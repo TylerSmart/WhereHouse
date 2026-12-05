@@ -15,11 +15,18 @@ public abstract class WhereHouseE2ETestBase : E2ETestBase
 {
     protected sealed class ServerFixtureShim
     {
+        private static readonly SocketsHttpHandler SharedHandler = new()
+        {
+            PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+            MaxConnectionsPerServer = 8,
+        };
+
         public string RootUri => AssemblyInitializer.ServerUrl;
 
         public IServiceProvider Services => AssemblyInitializer.Services;
 
-        public HttpClient CreateClient() => new() { BaseAddress = new Uri(RootUri) };
+        public HttpClient CreateClient() =>
+            new(SharedHandler, disposeHandler: false) { BaseAddress = new Uri(RootUri) };
     }
 
     protected static readonly ServerFixtureShim Fixture = new();
@@ -150,10 +157,54 @@ public abstract class WhereHouseE2ETestBase : E2ETestBase
 
     protected async Task OpenToolsMenuAndSelectAsync(IPage page, string menuItemText)
     {
-        var toolsBtn = page.Locator(".tools-vault-btn");
-        await toolsBtn.ClickAsync();
-        var menuItem = page.Locator("button[role='menuitem']", new() { HasText = menuItemText });
-        await menuItem.ClickAsync();
+        switch (menuItemText)
+        {
+            case "Loadouts & Loans":
+                await page.Locator(".loadouts-nav-btn").ClickAsync();
+                break;
+            case "Maintenance & Upkeep":
+                await page.Locator(".action-center-btn").ClickAsync();
+                await Expect(page)
+                    .ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/action-center"));
+                await page.Locator(
+                        ".workspace-page button.tab-pill",
+                        new() { HasText = "Maintenance" }
+                    )
+                    .ClickAsync();
+                break;
+            case "Print Barcode & QR Labels":
+                await page.Locator(".labels-nav-btn").ClickAsync();
+                break;
+            case "Declutter & Graveyard":
+                await page.Locator(".declutter-nav-btn").ClickAsync();
+                break;
+            case "Insurance & Disaster Vault":
+                await page.Locator(".vault-nav-btn").ClickAsync();
+                break;
+            case "Import / Export CSV & ZIP":
+                await page.Locator(".vault-nav-btn").ClickAsync();
+                await Expect(page)
+                    .ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/vault"));
+                await page.Locator(
+                        ".workspace-page button.tab-pill",
+                        new() { HasText = "Data Portability" }
+                    )
+                    .ClickAsync();
+                break;
+            case "Manage Categories & Templates":
+                await page.Locator(".user-profile-btn").ClickAsync();
+                await page.Locator(
+                        "button[role='menuitem']",
+                        new() { HasText = "Manage Categories" }
+                    )
+                    .ClickAsync();
+                break;
+            default:
+                throw new ArgumentException(
+                    $"Unsupported tools navigation target: {menuItemText}",
+                    nameof(menuItemText)
+                );
+        }
     }
 
     protected async Task OpenQuickAddAndSelectAsync(IPage page, string menuItemText)

@@ -12,7 +12,7 @@ namespace App.Client.E2ETests.Suites;
 public class PlatformAccountMcpAndResilienceE2ETests : WhereHouseE2ETestBase
 {
     [TestMethod]
-    [Timeout(DefaultTestTimeoutMs)]
+    [Timeout(DefaultTestTimeoutMs, CooperativeCancellation = true)]
     public async Task PersistentSession_HasNoExpClaim_AndSurvivesApiOutageAcrossReloadAndRecovery()
     {
         var (username, _) = await RegisterAndLoginAsync();
@@ -98,7 +98,7 @@ public class PlatformAccountMcpAndResilienceE2ETests : WhereHouseE2ETestBase
     }
 
     [TestMethod]
-    [Timeout(DefaultTestTimeoutMs)]
+    [Timeout(DefaultTestTimeoutMs, CooperativeCancellation = true)]
     public async Task PersonalAccessToken_MintInUI_ExecuteWhereHouseMcpTools_VerifyLastUsed()
     {
         await RegisterAndLoginAsync();
@@ -128,7 +128,7 @@ public class PlatformAccountMcpAndResilienceE2ETests : WhereHouseE2ETestBase
         var plaintextToken = (await secretCode.InnerTextAsync()).Trim();
         Assert.StartsWith("pat_", plaintextToken);
 
-        using var httpClient = new HttpClient { BaseAddress = new Uri(ServerUrl) };
+        using var httpClient = Fixture.CreateClient();
         var transport = new HttpClientTransport(
             new HttpClientTransportOptions
             {
@@ -172,7 +172,7 @@ public class PlatformAccountMcpAndResilienceE2ETests : WhereHouseE2ETestBase
     }
 
     [TestMethod]
-    [Timeout(DefaultTestTimeoutMs)]
+    [Timeout(DefaultTestTimeoutMs, CooperativeCancellation = true)]
     public async Task PwaManifestAndServiceWorkerAssets_ServeWithExpectedMimeTypesAndHeaders()
     {
         await Page.GotoAsync($"{ServerUrl}/login");

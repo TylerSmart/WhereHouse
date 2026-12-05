@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Text.RegularExpressions;
 using App.Core.Items;
 using App.Core.Locations;
 using Microsoft.Playwright;
@@ -9,6 +10,7 @@ namespace App.Client.E2ETests.Suites;
 public class InsuranceVaultAndExportE2ETests : WhereHouseE2ETestBase
 {
     [TestMethod]
+    [Timeout(DefaultTestTimeoutMs, CooperativeCancellation = true)]
     public async Task Insurance_ValuationDashboard_RendersSummaryMetrics()
     {
         var suffix = Guid.NewGuid().ToString("N")[..6];
@@ -40,24 +42,25 @@ public class InsuranceVaultAndExportE2ETests : WhereHouseE2ETestBase
         await Page.WaitForSelectorAsync(".top-bar");
 
         await OpenToolsMenuAndSelectAsync(Page, "Insurance & Disaster Vault");
-        var dialog = await WaitForActiveDialogAsync(Page);
+        await Expect(Page).ToHaveURLAsync(new Regex("/vault"));
+        var workspace = Page.Locator(".workspace-page");
+        await Expect(workspace).ToBeVisibleAsync();
 
         // Verify summary banner metrics
-        var totalValBox = dialog.Locator(".metric-box.total-val .metric-number");
+        var totalValBox = workspace.Locator(".metric-box.total-val .metric-number");
         await Expect(totalValBox).ToBeVisibleAsync();
         await Expect(totalValBox).Not.ToHaveTextAsync("$0.00");
 
         // Verify item is present in table with its valuation
-        var table = dialog.Locator("table.items-table");
+        var table = workspace.Locator("table.items-table");
         await Expect(table).ToBeVisibleAsync();
         var row = table.Locator("tr", new() { HasText = $"OLED TV 65_{suffix}" });
         await Expect(row).ToBeVisibleAsync();
         await Expect(row).ToContainTextAsync("$1,800");
-
-        await CloseActiveDialogAsync(Page);
     }
 
     [TestMethod]
+    [Timeout(DefaultTestTimeoutMs, CooperativeCancellation = true)]
     public async Task Insurance_ClaimBundlePreview_FiltersHighValueItems()
     {
         var suffix = Guid.NewGuid().ToString("N")[..6];
@@ -104,19 +107,21 @@ public class InsuranceVaultAndExportE2ETests : WhereHouseE2ETestBase
         await Page.WaitForSelectorAsync(".top-bar");
 
         await OpenToolsMenuAndSelectAsync(Page, "Insurance & Disaster Vault");
-        var dialog = await WaitForActiveDialogAsync(Page);
+        await Expect(Page).ToHaveURLAsync(new Regex("/vault"));
+        var workspace = Page.Locator(".workspace-page");
+        await Expect(workspace).ToBeVisibleAsync();
 
         // Filter location scope to Garage
-        var locSelect = dialog.Locator(".loc-field mat-select");
+        var locSelect = workspace.Locator(".loc-field mat-select");
         await locSelect.ClickAsync();
         await Page.Locator("mat-option", new() { HasText = locGarage.Name }).ClickAsync();
 
         // Table should show Garage item but NOT Office item
-        var sawRow = dialog.Locator(
+        var sawRow = workspace.Locator(
             "table.items-table tr",
             new() { HasText = $"Miter Saw_{suffix}" }
         );
-        var macRow = dialog.Locator(
+        var macRow = workspace.Locator(
             "table.items-table tr",
             new() { HasText = $"MacBook Pro_{suffix}" }
         );
@@ -134,17 +139,16 @@ public class InsuranceVaultAndExportE2ETests : WhereHouseE2ETestBase
         await allLocOption.ClickAsync();
 
         // Filter by Min Value: 1000
-        var minValInput = dialog.Locator(".min-field input");
+        var minValInput = workspace.Locator(".min-field input");
         await minValInput.FillAsync("1000");
 
         // Now MacBook Pro should be visible, Miter Saw should be hidden
         await Expect(macRow).ToBeVisibleAsync();
         await Expect(sawRow).ToBeHiddenAsync();
-
-        await CloseActiveDialogAsync(Page);
     }
 
     [TestMethod]
+    [Timeout(DefaultTestTimeoutMs, CooperativeCancellation = true)]
     public async Task Insurance_ExportZip_TriggersDownload()
     {
         var suffix = Guid.NewGuid().ToString("N")[..6];
@@ -174,11 +178,13 @@ public class InsuranceVaultAndExportE2ETests : WhereHouseE2ETestBase
         await Page.WaitForSelectorAsync(".top-bar");
 
         await OpenToolsMenuAndSelectAsync(Page, "Insurance & Disaster Vault");
-        var dialog = await WaitForActiveDialogAsync(Page);
+        await Expect(Page).ToHaveURLAsync(new Regex("/vault"));
+        var workspace = Page.Locator(".workspace-page");
+        await Expect(workspace).ToBeVisibleAsync();
 
         // Trigger ZIP Download
         var downloadTask = Page.WaitForDownloadAsync();
-        var downloadBtn = dialog.Locator(
+        var downloadBtn = workspace.Locator(
             "button",
             new() { HasText = "Download Claim Package (.ZIP)" }
         );
@@ -188,7 +194,5 @@ public class InsuranceVaultAndExportE2ETests : WhereHouseE2ETestBase
         Assert.IsTrue(
             download.SuggestedFilename.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
         );
-
-        await CloseActiveDialogAsync(Page);
     }
 }

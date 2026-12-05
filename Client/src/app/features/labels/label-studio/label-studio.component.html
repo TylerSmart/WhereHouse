@@ -1,55 +1,71 @@
-<div class="label-generator-container no-print">
-  <!-- Modal Header -->
-  <div class="modal-header">
-    <div class="header-title">
-      <mat-icon class="header-icon">print</mat-icon>
-      <h2>Barcode & QR Label Generator</h2>
+<section class="workspace-page label-studio-page">
+  <header class="page-header no-print">
+    <div class="header-titles">
+      <div class="title-row">
+        <span class="page-icon-badge" aria-hidden="true">
+          <mat-icon>qr_code_2</mat-icon>
+        </span>
+        <h1 class="page-title">Label &amp; Barcode Studio</h1>
+        <span class="count-pill">{{ queueCountLabel() }}</span>
+      </div>
+      <p class="page-subtitle">
+        Compose Avery sheet or thermal sticker batches for containers, items, and unassigned QR
+        tags.
+      </p>
     </div>
-    <button mat-icon-button (click)="close()" aria-label="Close dialog">
-      <mat-icon>close</mat-icon>
-    </button>
-  </div>
 
-  <div class="generator-body">
-    <!-- LEFT PANEL: Controls & Queue -->
-    <div class="controls-panel">
+    <div class="header-actions">
+      <button
+        type="button"
+        mat-flat-button
+        color="primary"
+        [disabled]="printQueue().length === 0"
+        (click)="triggerPrint()"
+      >
+        <mat-icon>print</mat-icon>
+        <span>Print {{ queueCountLabel() }}</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="studio-grid">
+    <!-- Left Controls Panel (Hidden when printing) -->
+    <aside class="controls-panel no-print">
       <mat-tab-group animationDuration="150ms">
-        <!-- Source 1: Pick Entities -->
         <mat-tab label="Add Items & Containers">
           <div class="tab-pane">
-            <mat-form-field appearance="outline">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>Add Container / Location</mat-label>
               <mat-select
                 [ngModel]="selectedLocationId()"
                 (ngModelChange)="addLocationToQueue($event)"
               >
-                @for (loc of data.availableLocations; track loc.id) {
-                  <mat-option [value]="loc.id"> {{ loc.shortCode }} — {{ loc.name }} </mat-option>
+                @for (loc of availableLocations(); track loc.id) {
+                  <mat-option [value]="loc.id">{{ loc.shortCode }} — {{ loc.name }}</mat-option>
                 }
               </mat-select>
             </mat-form-field>
 
-            <mat-form-field appearance="outline">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>Add Cataloged Item</mat-label>
               <mat-select [ngModel]="selectedItemId()" (ngModelChange)="addItemToQueue($event)">
-                @for (itm of data.availableItems; track itm.id) {
-                  <mat-option [value]="itm.id"> {{ itm.shortCode }} — {{ itm.name }} </mat-option>
+                @for (itm of availableItems(); track itm.id) {
+                  <mat-option [value]="itm.id">{{ itm.shortCode }} — {{ itm.name }}</mat-option>
                 }
               </mat-select>
             </mat-form-field>
           </div>
         </mat-tab>
 
-        <!-- Source 2: Mint Blank QR Batch -->
         <mat-tab label="Mint Blank QR Batch">
           <div class="tab-pane">
             <p class="tab-info">
               Pre-print numbered unassigned QR stickers (e.g. <code>QR-0001</code>) on Avery sheets
-              or thermal rolls. Stick them on bins ahead of time and scan to bind later!
+              or thermal rolls. Stick them on bins ahead of time and scan to bind later.
             </p>
 
             <div class="inline-fields">
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Sticker Count</mat-label>
                 <input
                   matInput
@@ -61,7 +77,7 @@
                 />
               </mat-form-field>
 
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Label Note</mat-label>
                 <input
                   matInput
@@ -73,6 +89,7 @@
             </div>
 
             <button
+              type="button"
               mat-flat-button
               color="primary"
               [disabled]="isMinting() || batchCount() < 1"
@@ -83,7 +100,7 @@
               } @else {
                 <mat-icon>add_circle</mat-icon>
               }
-              Generate & Queue Stickers
+              <span>Generate &amp; Queue Stickers</span>
             </button>
           </div>
         </mat-tab>
@@ -91,10 +108,9 @@
 
       <mat-divider></mat-divider>
 
-      <!-- Preset & Layout Settings -->
       <div class="settings-group">
-        <h4>Format & Layout</h4>
-        <mat-form-field appearance="outline">
+        <h2>Format &amp; Layout</h2>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Label Format Preset</mat-label>
           <mat-select [ngModel]="selectedPresetId()" (ngModelChange)="selectedPresetId.set($event)">
             @for (preset of presets; track preset.id) {
@@ -106,12 +122,11 @@
         </mat-form-field>
         <span class="preset-desc">{{ currentPreset().description }}</span>
 
-        <!-- Offset Controls for Partial Sheet Reuse -->
         @if (currentPreset().category === 'sheet') {
           <div class="offset-controls">
-            <span class="offset-label"> Reuse Partial Sheet (Start Offset): </span>
+            <span class="offset-label">Reuse Partial Sheet (Start Offset)</span>
             <div class="inline-fields">
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Start Row</mat-label>
                 <input
                   matInput
@@ -122,7 +137,7 @@
                   (ngModelChange)="startRow.set($event)"
                 />
               </mat-form-field>
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Start Column</mat-label>
                 <input
                   matInput
@@ -137,7 +152,6 @@
           </div>
         }
 
-        <!-- Content Toggles -->
         <div class="toggles-group">
           <mat-checkbox [ngModel]="encodeFullUrl()" (ngModelChange)="encodeFullUrl.set($event)">
             Encode Deep Link URL (<code>/scan/{{ '{' }}code{{ '}' }}</code
@@ -154,29 +168,39 @@
 
       <mat-divider></mat-divider>
 
-      <!-- Queue Management -->
       <div class="queue-header">
-        <h4>Print Queue ({{ printQueue().length }} labels)</h4>
+        <h2>Print Queue ({{ queueCountLabel() }})</h2>
         @if (printQueue().length > 0) {
-          <button mat-button color="warn" (click)="clearQueue()">Clear All</button>
+          <button type="button" mat-button color="warn" (click)="clearQueue()">Clear All</button>
         }
       </div>
 
-      <div class="queue-list">
-        @for (item of printQueue(); track $index) {
-          <div class="queue-item-row">
-            <span class="q-code">{{ item.code }}</span>
-            <span class="q-title">{{ item.title }}</span>
-            <button mat-icon-button (click)="removeFromQueue($index)" aria-label="Remove label">
-              <mat-icon>delete</mat-icon>
-            </button>
-          </div>
-        }
-      </div>
+      @if (printQueue().length === 0) {
+        <p class="queue-empty-hint">
+          Queue locations, items, or blank QR stickers above to preview your sheet.
+        </p>
+      } @else {
+        <div class="queue-list">
+          @for (item of printQueue(); track $index) {
+            <div class="queue-item-row">
+              <span class="q-code">{{ item.code }}</span>
+              <span class="q-title">{{ item.title }}</span>
+              <button
+                type="button"
+                mat-icon-button
+                (click)="removeFromQueue($index)"
+                aria-label="Remove label"
+              >
+                <mat-icon>delete</mat-icon>
+              </button>
+            </div>
+          }
+        </div>
+      }
 
-      <!-- Print Trigger Button -->
-      <div class="modal-footer">
+      <div class="studio-footer">
         <button
+          type="button"
           mat-flat-button
           color="primary"
           class="print-action-btn"
@@ -184,15 +208,16 @@
           (click)="triggerPrint()"
         >
           <mat-icon>print</mat-icon>
-          Print {{ printQueue().length }} Label{{ printQueue().length === 1 ? '' : 's' }}
+          <span>Print {{ queueCountLabel() }}</span>
         </button>
       </div>
-    </div>
+    </aside>
 
-    <!-- RIGHT PANEL: Live Print Preview -->
+    <!-- Right Panel: Live Paper Sheet Preview -->
     <div class="preview-panel">
-      <div class="preview-toolbar">
-        <span class="preview-title"> Live Layout Preview ({{ currentPreset().name }}) </span>
+      <div class="preview-toolbar no-print">
+        <span class="preview-title">Live Layout Preview ({{ currentPreset().name }})</span>
+        <span class="preview-meta">Physical white-paper calibration</span>
       </div>
 
       <div class="preview-canvas-wrapper">
@@ -203,18 +228,16 @@
           [style.--label-width]="currentPreset().widthInches + 'in'"
           [style.--label-height]="currentPreset().heightInches + 'in'"
         >
-          <!-- Blank Spacer Cells (Offset) -->
           @for (spacer of spacerArray(); track $index) {
             <div class="label-cell spacer-cell">
               <span class="spacer-text">Skipped (Used)</span>
             </div>
           }
 
-          <!-- Queued Labels -->
           @for (item of printQueue(); track $index) {
             <div class="label-cell active-label">
               <div class="qr-col">
-                <img [src]="getQrDataUrl(item.code)" alt="QR" class="qr-img" />
+                <img [src]="getQrDataUrl(item.code)" alt="QR code" class="qr-img" />
               </div>
               <div class="info-col">
                 <div class="code-badge-row">
@@ -237,4 +260,4 @@
       </div>
     </div>
   </div>
-</div>
+</section>

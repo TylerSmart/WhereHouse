@@ -141,7 +141,7 @@ public class CheckoutsAndLoadoutsE2ETests : WhereHouseE2ETestBase
     }
 
     [TestMethod]
-    [Timeout(DefaultTestTimeoutMs)]
+    [Timeout(DefaultTestTimeoutMs, CooperativeCancellation = true)]
     public async Task Checkouts_ProjectCart_BatchCheckout()
     {
         var suffix = Guid.NewGuid().ToString("N")[..6];
@@ -230,7 +230,7 @@ public class CheckoutsAndLoadoutsE2ETests : WhereHouseE2ETestBase
     }
 
     [TestMethod]
-    [Timeout(DefaultTestTimeoutMs)]
+    [Timeout(DefaultTestTimeoutMs, CooperativeCancellation = true)]
     public async Task Checkouts_LoadoutTemplates_CreateDeployAndReturn()
     {
         var suffix = Guid.NewGuid().ToString("N")[..6];
@@ -268,7 +268,10 @@ public class CheckoutsAndLoadoutsE2ETests : WhereHouseE2ETestBase
         await Expect(workspace).ToBeVisibleAsync();
 
         // Click New Loadout Template
-        var newTemplateBtn = workspace.Locator("button", new() { HasText = "New Loadout Template" });
+        var newTemplateBtn = workspace.Locator(
+            "button",
+            new() { HasText = "New Loadout Template" }
+        );
         await newTemplateBtn.ClickAsync();
 
         // Fill loadout name
@@ -340,7 +343,10 @@ public class CheckoutsAndLoadoutsE2ETests : WhereHouseE2ETestBase
         // Navigate back to Inventory location and confirm returned
         await Page.GotoAsync($"{Fixture.RootUri}/?nodeId={loc.Id}");
         await Page.WaitForSelectorAsync(".top-bar");
-        await Expect(Page.Locator(".item-card", new() { HasText = item1.Name }).Locator(".checkout-status-banner"))
+        await Expect(
+                Page.Locator(".item-card", new() { HasText = item1.Name })
+                    .Locator(".checkout-status-banner")
+            )
             .ToBeHiddenAsync();
     }
 }

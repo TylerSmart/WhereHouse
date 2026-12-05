@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DispositionReasons,
   ItemConditions,
@@ -15,16 +17,12 @@ import {
   GraveyardSummaryDto,
 } from '../../../core/models/lifecycle.models';
 import { LifecycleService } from '../../../core/services/lifecycle/lifecycle.service';
-import {
-  DeclutterGraveyardDialogComponent,
-  DeclutterGraveyardDialogData,
-} from './declutter-graveyard-dialog.component';
+import { DeclutterWorkspaceComponent } from './declutter-workspace.component';
 
-describe('DeclutterGraveyardDialogComponent', () => {
-  let component: DeclutterGraveyardDialogComponent;
-  let fixture: ComponentFixture<DeclutterGraveyardDialogComponent>;
+describe('DeclutterWorkspaceComponent', () => {
+  let component: DeclutterWorkspaceComponent;
+  let fixture: ComponentFixture<DeclutterWorkspaceComponent>;
   let mockLifecycleService: Partial<LifecycleService>;
-  let mockDialogRef: Partial<MatDialogRef<DeclutterGraveyardDialogComponent>>;
   let mockSnackBar: Partial<MatSnackBar>;
   let mockDialog: Partial<MatDialog>;
 
@@ -127,10 +125,6 @@ describe('DeclutterGraveyardDialogComponent', () => {
     ],
   };
 
-  const dialogData: DeclutterGraveyardDialogData = {
-    initialTab: 'staged',
-  };
-
   beforeEach(async () => {
     mockLifecycleService = {
       getStagedItems: vi.fn().mockReturnValue(of(mockStagedSummary)),
@@ -143,7 +137,6 @@ describe('DeclutterGraveyardDialogComponent', () => {
       touchItem: vi.fn().mockReturnValue(of(mockItem)),
       restoreArchivedItem: vi.fn().mockReturnValue(of(mockItem)),
     };
-    mockDialogRef = { close: vi.fn() };
     mockSnackBar = { open: vi.fn() };
     mockDialog = {
       open: vi.fn().mockReturnValue({
@@ -152,25 +145,33 @@ describe('DeclutterGraveyardDialogComponent', () => {
     };
 
     await TestBed.configureTestingModule({
-      imports: [DeclutterGraveyardDialogComponent],
+      imports: [DeclutterWorkspaceComponent],
       providers: [
-        { provide: MAT_DIALOG_DATA, useValue: dialogData },
-        { provide: MatDialogRef, useValue: mockDialogRef },
         { provide: LifecycleService, useValue: mockLifecycleService },
         { provide: MatSnackBar, useValue: mockSnackBar },
         { provide: MatDialog, useValue: mockDialog },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: {
+                get: vi.fn().mockReturnValue(null),
+              },
+            },
+          },
+        },
       ],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(DeclutterGraveyardDialogComponent);
+    fixture = TestBed.createComponent(DeclutterWorkspaceComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });
 
-  it('creates and loads staged items on init', () => {
+  it('creates and loads staged items on init once', () => {
     expect(component).toBeTruthy();
     expect(component.activeTab()).toBe('staged');
-    expect(mockLifecycleService.getStagedItems).toHaveBeenCalled();
+    expect(mockLifecycleService.getStagedItems).toHaveBeenCalledTimes(1);
     expect(component.stagedSummary()).toEqual(mockStagedSummary);
   });
 

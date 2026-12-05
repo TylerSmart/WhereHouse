@@ -869,10 +869,7 @@
                             </button>
                             <mat-menu #itemMenu="matMenu">
                               @if (item.status === ItemStatuses.InPlace) {
-                                <button
-                                  mat-menu-item
-                                  (click)="openCheckoutReturnDialog(item, $event)"
-                                >
+                                <button mat-menu-item (click)="openCheckoutReturnDialog(item)">
                                   <mat-icon>outbox</mat-icon>
                                   <span>Check Out / Loan...</span>
                                 </button>
@@ -881,10 +878,7 @@
                                   <mat-icon>move_to_inbox</mat-icon>
                                   <span>Return to Home Bin</span>
                                 </button>
-                                <button
-                                  mat-menu-item
-                                  (click)="openCheckoutReturnDialog(item, $event)"
-                                >
+                                <button mat-menu-item (click)="openCheckoutReturnDialog(item)">
                                   <mat-icon>outbox</mat-icon>
                                   <span>Loan / Return Details...</span>
                                 </button>

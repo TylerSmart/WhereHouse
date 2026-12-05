@@ -5,14 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatChipsModule } from '@angular/material/chips';
-import {
-  MAT_DIALOG_DATA,
-  MatDialog,
-  MatDialogActions,
-  MatDialogContent,
-  MatDialogRef,
-  MatDialogTitle,
-} from '@angular/material/dialog';
+import { MatDialog } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -22,6 +15,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { ActivatedRoute } from '@angular/router';
 import {
   DISPOSITION_REASON_LABELS,
   DispositionReason,
@@ -36,23 +30,20 @@ import {
   GraveyardSummaryDto,
 } from '../../../core/models/lifecycle.models';
 import { LifecycleService } from '../../../core/services/lifecycle/lifecycle.service';
+import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
 import {
   StageArchiveDialogComponent,
   StageArchiveDialogData,
-} from '../stage-archive-dialog/stage-archive-dialog.component';
+} from '../../dashboard/stage-archive-dialog/stage-archive-dialog.component';
 
-export interface DeclutterGraveyardDialogData {
-  initialTab?: 'staged' | 'dust' | 'graveyard';
-}
+export type DeclutterTab = 'staged' | 'dust' | 'graveyard';
 
+/** Dedicated workspace for sell/donate staging, dust collector insights, and graveyard archives. */
 @Component({
   imports: [
     FormsModule,
     DatePipe,
     CurrencyPipe,
-    MatDialogTitle,
-    MatDialogContent,
-    MatDialogActions,
     MatButtonModule,
     MatIconModule,
     MatFormFieldModule,
@@ -66,23 +57,21 @@ export interface DeclutterGraveyardDialogData {
     MatTooltipModule,
     MatProgressSpinnerModule,
   ],
-  selector: 'app-declutter-graveyard-dialog',
-  templateUrl: './declutter-graveyard-dialog.component.html',
-  styleUrl: './declutter-graveyard-dialog.component.scss',
+  selector: 'app-declutter-workspace',
+  templateUrl: './declutter-workspace.component.html',
+  styleUrl: './declutter-workspace.component.scss',
 })
-export class DeclutterGraveyardDialogComponent implements OnInit {
-  protected readonly data = inject<DeclutterGraveyardDialogData>(MAT_DIALOG_DATA, {
-    optional: true,
-  });
-  protected readonly dialogRef = inject(MatDialogRef<DeclutterGraveyardDialogComponent>);
+export class DeclutterWorkspaceComponent implements OnInit {
   private readonly lifecycleService = inject(LifecycleService);
+  private readonly shellCoordinator = inject(ShellCoordinatorService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly route = inject(ActivatedRoute);
 
   readonly ItemStatuses = ItemStatuses;
   readonly DispositionReasons = DispositionReasons;
 
-  readonly activeTab = signal<'staged' | 'dust' | 'graveyard'>('staged');
+  readonly activeTab = signal<DeclutterTab>('staged');
   readonly isLoading = signal<boolean>(false);
   readonly isActionInProgress = signal<boolean>(false);
 
@@ -123,13 +112,14 @@ export class DeclutterGraveyardDialogComponent implements OnInit {
   ];
 
   ngOnInit(): void {
-    if (this.data?.initialTab) {
-      this.activeTab.set(this.data.initialTab);
+    const initialTab = this.route.snapshot.queryParamMap.get('tab');
+    if (initialTab === 'dust' || initialTab === 'graveyard' || initialTab === 'staged') {
+      this.activeTab.set(initialTab);
     }
     this.loadActiveTabData();
   }
 
-  switchTab(tab: 'staged' | 'dust' | 'graveyard'): void {
+  switchTab(tab: DeclutterTab): void {
     this.activeTab.set(tab);
     this.loadActiveTabData();
   }
@@ -200,6 +190,7 @@ export class DeclutterGraveyardDialogComponent implements OnInit {
           this.snackBar.open(`Archived ${res.processedCount} item(s) to Graveyard.`, 'Close', {
             duration: 3000,
           });
+          this.shellCoordinator.requestRefresh();
           this.loadStaged();
         },
         error: (err) => {
@@ -223,6 +214,7 @@ export class DeclutterGraveyardDialogComponent implements OnInit {
         this.snackBar.open(`Unstaged ${res.processedCount} item(s) back In Place.`, 'Close', {
           duration: 3000,
         });
+        this.shellCoordinator.requestRefresh();
         this.loadStaged();
       },
       error: (err) => {
@@ -238,6 +230,7 @@ export class DeclutterGraveyardDialogComponent implements OnInit {
     this.lifecycleService.unstageItem(item.id).subscribe({
       next: (updated) => {
         this.snackBar.open(`Unstaged ${updated.name}`, 'Close', { duration: 3000 });
+        this.shellCoordinator.requestRefresh();
         this.loadStaged();
       },
       error: (err) =>
@@ -273,6 +266,7 @@ export class DeclutterGraveyardDialogComponent implements OnInit {
       .subscribe({
         next: (updated) => {
           this.snackBar.open(`Staged to Sell: ${updated.name}`, 'Close', { duration: 3000 });
+          this.shellCoordinator.requestRefresh();
           this.loadDust();
         },
         error: (err) =>
@@ -291,6 +285,7 @@ export class DeclutterGraveyardDialogComponent implements OnInit {
       .subscribe({
         next: (updated) => {
           this.snackBar.open(`Staged to Donate: ${updated.name}`, 'Close', { duration: 3000 });
+          this.shellCoordinator.requestRefresh();
           this.loadDust();
         },
         error: (err) =>
@@ -351,6 +346,7 @@ export class DeclutterGraveyardDialogComponent implements OnInit {
         this.snackBar.open(`Restored ${updated.name} to Home Bin!`, 'Close', {
           duration: 3000,
         });
+        this.shellCoordinator.requestRefresh();
         this.loadGraveyard();
       },
       error: (err) => {
@@ -371,6 +367,7 @@ export class DeclutterGraveyardDialogComponent implements OnInit {
 
     dialogRef.afterClosed().subscribe((changed) => {
       if (changed) {
+        this.shellCoordinator.requestRefresh();
         this.loadActiveTabData();
       }
     });

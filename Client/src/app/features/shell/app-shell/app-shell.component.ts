@@ -1,6 +1,7 @@
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -16,13 +17,14 @@ import {
 } from '@angular/router';
 import { filter } from 'rxjs';
 import { APP_BRAND_MARK_SRC, APP_NAME } from '../../../app.branding';
-import { LocationNodeTypes } from '../../../core/models/location.models';
+import { LocationNodeType, LocationNodeTypes } from '../../../core/models/location.models';
 import { AccountService } from '../../../core/services/account/account.service';
 import { AuthService } from '../../../core/services/auth/auth.service';
 import { CheckoutLoadoutService } from '../../../core/services/checkout-loadout/checkout-loadout.service';
 import { PwaService } from '../../../core/services/pwa/pwa.service';
 import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
 import { ThemeMode, ThemeService } from '../../../core/services/theme/theme.service';
+import { CategoryManagerDialogComponent } from '../../dashboard/category-manager-dialog/category-manager-dialog.component';
 
 const THEME_ICONS: Record<ThemeMode, string> = {
   light: 'light_mode',
@@ -67,6 +69,7 @@ export class AppShellComponent implements OnInit {
   protected readonly themeService = inject(ThemeService);
   protected readonly shellCoordinator = inject(ShellCoordinatorService);
   private readonly checkoutLoadoutService = inject(CheckoutLoadoutService);
+  private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
@@ -102,7 +105,7 @@ export class AppShellComponent implements OnInit {
   onGlobalKeydown(event: KeyboardEvent): void {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
-      this.shellCoordinator.openSmartSearch('');
+      this.triggerSmartSearch();
     }
   }
 
@@ -117,16 +120,51 @@ export class AppShellComponent implements OnInit {
     }
   }
 
-  openLoadoutsRoute(tab: 'loadouts' | 'cart' | 'loans' = 'loadouts'): void {
-    this.router.navigate(['/loadouts'], { queryParams: { tab } });
+  triggerSmartSearch(): void {
+    this.runOnInventory(() => this.shellCoordinator.openSmartSearch(''));
   }
 
-  openActionCenterRoute(tab: 'alerts' | 'maintenance' | 'channels' | 'history' = 'alerts'): void {
-    this.router.navigate(['/action-center'], { queryParams: { tab } });
+  triggerScanner(): void {
+    this.runOnInventory(() => this.shellCoordinator.openScanner());
+  }
+
+  triggerRapidIntake(): void {
+    const locId = this.shellCoordinator.activeLocationId() ?? undefined;
+    this.runOnInventory(() => this.shellCoordinator.openRapidIntake(locId));
+  }
+
+  triggerCreateItem(): void {
+    this.runOnInventory(() => this.shellCoordinator.openCreateItem());
+  }
+
+  triggerCreateLocation(nodeType: LocationNodeType): void {
+    this.runOnInventory(() => this.shellCoordinator.openCreateLocation(nodeType));
+  }
+
+  openCategoryManager(): void {
+    const ref = this.dialog.open(CategoryManagerDialogComponent, {
+      width: '680px',
+      maxWidth: '95vw',
+    });
+
+    ref.afterClosed().subscribe(() => {
+      this.shellCoordinator.requestRefresh();
+    });
   }
 
   onLogout(): void {
     this.authService.logout();
+  }
+
+  private runOnInventory(action: () => void): void {
+    if (this.isInventoryRoute()) {
+      action();
+      return;
+    }
+
+    this.router.navigate(['/dashboard']).then(() => {
+      setTimeout(() => action(), 0);
+    });
   }
 
   private syncRouteState(): void {

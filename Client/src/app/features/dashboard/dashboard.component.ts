@@ -36,6 +36,7 @@ import { ItemService } from '../../core/services/item/item.service';
 import { LocationService } from '../../core/services/location/location.service';
 import { LifecycleService } from '../../core/services/lifecycle/lifecycle.service';
 import { ShellCoordinatorService } from '../../core/services/shell/shell-coordinator.service';
+import { LabelQueueService } from '../../core/services/qrcode/label-queue.service';
 import { CategoryManagerDialogComponent } from './category-manager-dialog/category-manager-dialog.component';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { ItemAttachmentsDialogComponent } from './item-attachments-dialog/item-attachments-dialog.component';
@@ -60,19 +61,13 @@ import {
   ScannerDialogAction,
   ScannerDialogComponent,
 } from './scanner-dialog/scanner-dialog.component';
-import { LabelGeneratorDialogComponent } from './label-generator-dialog/label-generator-dialog.component';
 import {
   SmartSearchDialogComponent,
   SmartSearchResultAction,
 } from './smart-search-dialog/smart-search-dialog.component';
 import { RapidIntakeDialogComponent } from './rapid-intake-dialog/rapid-intake-dialog.component';
-import { ImportExportDialogComponent } from './import-export-dialog/import-export-dialog.component';
 import { CheckoutLoadoutService } from '../../core/services/checkout-loadout/checkout-loadout.service';
 import { CheckoutReturnDialogComponent } from './checkout-return-dialog/checkout-return-dialog.component';
-import {
-  DeclutterGraveyardDialogComponent,
-  DeclutterGraveyardDialogData,
-} from './declutter-graveyard-dialog/declutter-graveyard-dialog.component';
 import {
   StageArchiveDialogComponent,
   StageArchiveDialogData,
@@ -81,10 +76,6 @@ import {
   MaintenanceDialogComponent,
   MaintenanceDialogData,
 } from './maintenance-dialog/maintenance-dialog.component';
-import {
-  InsuranceExportDialogComponent,
-  InsuranceExportDialogData,
-} from './insurance-export-dialog/insurance-export-dialog.component';
 import { ActionCenterOverviewDto } from '../../core/models/action-center.models';
 import { ActionCenterService } from '../../core/services/action-center/action-center.service';
 
@@ -123,6 +114,7 @@ export class DashboardComponent implements OnInit {
   protected readonly checkoutLoadoutService = inject(CheckoutLoadoutService);
   private readonly actionCenterService = inject(ActionCenterService);
   private readonly shellCoordinator = inject(ShellCoordinatorService);
+  private readonly labelQueueService = inject(LabelQueueService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly cartCount = computed(() => this.checkoutLoadoutService.cartItems().length);
@@ -755,16 +747,7 @@ export class DashboardComponent implements OnInit {
   }
 
   openImportExportDialog(): void {
-    const dialogRef = this.dialog.open(ImportExportDialogComponent, {
-      width: '820px',
-      maxWidth: '96vw',
-    });
-
-    dialogRef.afterClosed().subscribe((res) => {
-      if (res?.imported) {
-        this.refreshAll();
-      }
-    });
+    this.router.navigate(['/vault'], { queryParams: { tab: 'portability' } });
   }
 
   adjustItemQuantity(item: ItemDto, change: number, event: MouseEvent): void {
@@ -1023,16 +1006,10 @@ export class DashboardComponent implements OnInit {
   }
 
   openLabelGeneratorDialog(preselectedLabels?: PrintableLabelItem[]): void {
-    this.dialog.open(LabelGeneratorDialogComponent, {
-      width: '860px',
-      maxWidth: '95vw',
-      maxHeight: '90vh',
-      data: {
-        availableLocations: this.allNodes(),
-        availableItems: this.items(),
-        preselectedLabels,
-      },
-    });
+    if (preselectedLabels && preselectedLabels.length > 0) {
+      this.labelQueueService.enqueueLabels(preselectedLabels);
+    }
+    this.router.navigate(['/labels']);
   }
 
   printLocationLabel(loc: LocationNodeDto): void {
@@ -1061,15 +1038,8 @@ export class DashboardComponent implements OnInit {
   }
 
   openDeclutterGraveyardDialog(initialTab?: 'staged' | 'dust' | 'graveyard'): void {
-    const dialogRef = this.dialog.open(DeclutterGraveyardDialogComponent, {
-      width: '900px',
-      maxWidth: '96vw',
-      maxHeight: '90vh',
-      data: { initialTab } as DeclutterGraveyardDialogData,
-    });
-
-    dialogRef.afterClosed().subscribe(() => {
-      this.refreshAll();
+    this.router.navigate(['/declutter'], {
+      queryParams: initialTab ? { tab: initialTab } : undefined,
     });
   }
 
@@ -1125,17 +1095,7 @@ export class DashboardComponent implements OnInit {
   }
 
   openInsuranceExportDialog(): void {
-    this.dialog.open<InsuranceExportDialogComponent, InsuranceExportDialogData>(
-      InsuranceExportDialogComponent,
-      {
-        data: {
-          availableLocations: this.allNodes(),
-          availableCategories: this.categories(),
-        },
-        width: '940px',
-        maxWidth: '96vw',
-      },
-    );
+    this.router.navigate(['/vault'], { queryParams: { tab: 'insurance' } });
   }
 
   openActionCenterDialog(

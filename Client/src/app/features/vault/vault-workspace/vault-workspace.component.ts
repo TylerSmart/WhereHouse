@@ -1,23 +1,27 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { CurrencyPipe } from '@angular/common';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatChipsModule } from '@angular/material/chips';
-import {
-  MatDialogActions,
-  MatDialogContent,
-  MatDialogRef,
-  MatDialogTitle,
-} from '@angular/material/dialog';
+import { MatDialog } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { ActivatedRoute } from '@angular/router';
+import { CategoryDto } from '../../../core/models/category.models';
+import {
+  InsuranceClaimFilterParams,
+  InsuranceClaimPreviewDto,
+} from '../../../core/models/insurance.models';
 import {
   CsvImportRequest,
   ImportResultDto,
@@ -27,11 +31,15 @@ import {
   PortabilityEntityType,
   PortabilityEntityTypes,
 } from '../../../core/models/intake-portability.models';
+import { LocationNodeDto } from '../../../core/models/location.models';
+import { CategoryService } from '../../../core/services/category/category.service';
+import { InsuranceService } from '../../../core/services/insurance/insurance.service';
 import { IntakePortabilityService } from '../../../core/services/intake-portability/intake-portability.service';
+import { LocationService } from '../../../core/services/location/location.service';
+import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
+import { CategoryManagerDialogComponent } from '../../dashboard/category-manager-dialog/category-manager-dialog.component';
 
-export interface ImportExportDialogResult {
-  imported: boolean;
-}
+export type VaultSection = 'insurance' | 'portability';
 
 interface TargetFieldDef {
   key: string;
@@ -72,42 +80,61 @@ const CATEGORY_TARGET_FIELDS: TargetFieldDef[] = [
   { key: 'Icon', label: 'Icon' },
 ];
 
+/** Dedicated workspace for Insurance Claim Valuations and Data Portability (CSV & JSON). */
 @Component({
   imports: [
     FormsModule,
-    MatDialogTitle,
-    MatDialogContent,
-    MatDialogActions,
-    MatTabsModule,
+    CurrencyPipe,
     MatFormFieldModule,
     MatInputModule,
-    MatSelectModule,
     MatButtonModule,
     MatIconModule,
+    MatSelectModule,
     MatCheckboxModule,
     MatChipsModule,
     MatDividerModule,
-    MatProgressBarModule,
+    MatTabsModule,
     MatTooltipModule,
+    MatProgressBarModule,
+    MatProgressSpinnerModule,
   ],
-  selector: 'app-import-export-dialog',
-  templateUrl: './import-export-dialog.component.html',
-  styleUrl: './import-export-dialog.component.scss',
+  selector: 'app-vault-workspace',
+  templateUrl: './vault-workspace.component.html',
+  styleUrl: './vault-workspace.component.scss',
 })
-export class ImportExportDialogComponent {
-  protected readonly dialogRef =
-    inject<MatDialogRef<ImportExportDialogComponent, ImportExportDialogResult>>(MatDialogRef);
+export class VaultWorkspaceComponent implements OnInit {
+  private readonly insuranceService = inject(InsuranceService);
   private readonly intakeService = inject(IntakePortabilityService);
+  private readonly locationService = inject(LocationService);
+  private readonly categoryService = inject(CategoryService);
+  private readonly shellCoordinator = inject(ShellCoordinatorService);
+  private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly PortabilityEntityTypes = PortabilityEntityTypes;
   protected readonly ImportRowActions = ImportRowActions;
 
-  // State
+  readonly activeSection = signal<VaultSection>('insurance');
+  readonly availableLocations = signal<LocationNodeDto[]>([]);
+  readonly availableCategories = signal<CategoryDto[]>([]);
+
+  // Insurance Vault State
+  protected readonly loading = signal<boolean>(false);
+  protected readonly exporting = signal<boolean>(false);
+  protected readonly preview = signal<InsuranceClaimPreviewDto | null>(null);
+
+  protected selectedLocationId: string | null = null;
+  protected selectedCategoryId: string | null = null;
+  protected minValue: number | null = null;
+  protected includeSubtree = true;
+  protected includeArchived = false;
+  protected includeAttachments = true;
+
+  // Data Portability State
   protected readonly isLoading = signal<boolean>(false);
   protected readonly hasImported = signal<boolean>(false);
-
-  // Import configuration
   protected readonly importFormat = signal<'csv' | 'json'>('csv');
   protected readonly selectedEntityType = signal<PortabilityEntityType>(
     PortabilityEntityTypes.Items,
@@ -117,8 +144,6 @@ export class ImportExportDialogComponent {
   protected readonly rawContent = signal<string>('');
   protected readonly detectedHeaders = signal<string[]>([]);
   protected readonly columnMapping = signal<Record<string, string>>({});
-
-  // Preview Result
   protected readonly previewResult = signal<ImportResultDto | null>(null);
 
   protected readonly activeTargetFields = computed(() => {
@@ -138,6 +163,102 @@ export class ImportExportDialogComponent {
     const res = this.previewResult();
     return res !== null && res.dryRun && res.errorCount === 0 && res.totalRowsProcessed > 0;
   });
+
+  ngOnInit(): void {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const tab = params.get('tab');
+      if (tab === 'portability') {
+        this.activeSection.set('portability');
+      } else if (tab === 'insurance') {
+        this.activeSection.set('insurance');
+      }
+    });
+
+    this.loadReferenceData();
+    this.loadPreview();
+  }
+
+  setSection(section: VaultSection): void {
+    this.activeSection.set(section);
+  }
+
+  openCategoryManager(): void {
+    const ref = this.dialog.open(CategoryManagerDialogComponent, {
+      width: '95vw',
+      maxWidth: '720px',
+    });
+
+    ref.afterClosed().subscribe(() => {
+      this.categoryService.getCategories().subscribe({
+        next: (cats) => this.availableCategories.set(cats),
+      });
+      this.shellCoordinator.requestRefresh();
+    });
+  }
+
+  loadPreview(): void {
+    this.loading.set(true);
+
+    const params: InsuranceClaimFilterParams = {
+      locationId: this.selectedLocationId,
+      includeSubtree: this.includeSubtree,
+      categoryId: this.selectedCategoryId,
+      minValue: this.minValue,
+      includeArchived: this.includeArchived,
+      includeAttachments: this.includeAttachments,
+    };
+
+    this.insuranceService.getPreview(params).subscribe({
+      next: (res) => {
+        this.preview.set(res);
+        this.loading.set(false);
+      },
+      error: (err) => {
+        this.loading.set(false);
+        this.snackBar.open(err?.error?.detail || 'Failed to load claim preview.', 'Close', {
+          duration: 4000,
+        });
+      },
+    });
+  }
+
+  downloadZip(): void {
+    this.exporting.set(true);
+
+    const params: InsuranceClaimFilterParams = {
+      locationId: this.selectedLocationId,
+      includeSubtree: this.includeSubtree,
+      categoryId: this.selectedCategoryId,
+      minValue: this.minValue,
+      includeArchived: this.includeArchived,
+      includeAttachments: this.includeAttachments,
+    };
+
+    this.insuranceService.exportZip(params).subscribe({
+      next: (blob) => {
+        this.exporting.set(false);
+        const blobUrl = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.download = `WhereHouse_Insurance_Claim_${new Date().toISOString().slice(0, 10)}.zip`;
+        link.click();
+        window.URL.revokeObjectURL(blobUrl);
+        this.snackBar.open('Insurance claim ZIP downloaded successfully!', 'Close', {
+          duration: 3500,
+        });
+      },
+      error: (err) => {
+        this.exporting.set(false);
+        this.snackBar.open(
+          err?.error?.detail || 'Failed to export insurance claim package.',
+          'Close',
+          {
+            duration: 4000,
+          },
+        );
+      },
+    });
+  }
 
   onFormatChange(format: 'csv' | 'json'): void {
     this.importFormat.set(format);
@@ -177,41 +298,6 @@ export class ImportExportDialogComponent {
       }
     };
     reader.readAsText(file);
-  }
-
-  private parseCsvHeaders(csv: string): void {
-    const firstLine = csv.split(/\r\n|\n|\r/)[0];
-    if (!firstLine) {
-      this.detectedHeaders.set([]);
-      return;
-    }
-
-    // Split headers on comma handling quotes
-    const headers = firstLine
-      .split(',')
-      .map((h) => h.replace(/^["']|["']$/g, '').trim())
-      .filter((h) => h.length > 0);
-
-    this.detectedHeaders.set(headers);
-    this.autoMatchColumns(headers);
-  }
-
-  private autoMatchColumns(headers: string[]): void {
-    const mapping: Record<string, string> = {};
-    const targets = this.activeTargetFields();
-
-    for (const target of targets) {
-      const normalizedTarget = target.key.toLowerCase().replace(/[^a-z]/g, '');
-      const match = headers.find((h) => {
-        const normHeader = h.toLowerCase().replace(/[^a-z]/g, '');
-        return normHeader === normalizedTarget;
-      });
-      if (match) {
-        mapping[target.key] = match;
-      }
-    }
-
-    this.columnMapping.set(mapping);
   }
 
   onMapColumn(targetKey: string, csvHeader: string): void {
@@ -280,6 +366,79 @@ export class ImportExportDialogComponent {
     this.executeImport(false);
   }
 
+  getActionLabel(action: ImportRowAction): string {
+    switch (action) {
+      case ImportRowActions.Create:
+        return 'Create';
+      case ImportRowActions.Update:
+        return 'Update';
+      case ImportRowActions.Skip:
+        return 'Skip';
+      case ImportRowActions.Error:
+        return 'Error';
+      default:
+        return 'Unknown';
+    }
+  }
+
+  getActionClass(action: ImportRowAction): string {
+    switch (action) {
+      case ImportRowActions.Create:
+        return 'action-create';
+      case ImportRowActions.Update:
+        return 'action-update';
+      case ImportRowActions.Skip:
+        return 'action-skip';
+      case ImportRowActions.Error:
+        return 'action-error';
+      default:
+        return '';
+    }
+  }
+
+  private loadReferenceData(): void {
+    this.locationService.getLocations().subscribe({
+      next: (locs) => this.availableLocations.set(locs),
+    });
+    this.categoryService.getCategories().subscribe({
+      next: (cats) => this.availableCategories.set(cats),
+    });
+  }
+
+  private parseCsvHeaders(csv: string): void {
+    const firstLine = csv.split(/\r\n|\n|\r/)[0];
+    if (!firstLine) {
+      this.detectedHeaders.set([]);
+      return;
+    }
+
+    const headers = firstLine
+      .split(',')
+      .map((h) => h.replace(/^["']|["']$/g, '').trim())
+      .filter((h) => h.length > 0);
+
+    this.detectedHeaders.set(headers);
+    this.autoMatchColumns(headers);
+  }
+
+  private autoMatchColumns(headers: string[]): void {
+    const mapping: Record<string, string> = {};
+    const targets = this.activeTargetFields();
+
+    for (const target of targets) {
+      const normalizedTarget = target.key.toLowerCase().replace(/[^a-z]/g, '');
+      const match = headers.find((h) => {
+        const normHeader = h.toLowerCase().replace(/[^a-z]/g, '');
+        return normHeader === normalizedTarget;
+      });
+      if (match) {
+        mapping[target.key] = match;
+      }
+    }
+
+    this.columnMapping.set(mapping);
+  }
+
   private executeImport(dryRun: boolean): void {
     const content = this.rawContent().trim();
     if (!content) {
@@ -321,25 +480,25 @@ export class ImportExportDialogComponent {
 
     if (!dryRun) {
       this.hasImported.set(true);
+      this.shellCoordinator.requestRefresh();
+      this.loadPreview();
       this.snackBar.open(
         `Import committed: ${res.createdCount} created, ${res.updatedCount} updated.`,
         'OK',
         { duration: 4000 },
       );
+    } else if (res.errorCount > 0) {
+      this.snackBar.open(
+        `Dry run completed with ${res.errorCount} error(s). Review table below.`,
+        'Dismiss',
+        { duration: 4000 },
+      );
     } else {
-      if (res.errorCount > 0) {
-        this.snackBar.open(
-          `Dry run completed with ${res.errorCount} error(s). Review table below.`,
-          'Dismiss',
-          { duration: 4000 },
-        );
-      } else {
-        this.snackBar.open(
-          `Dry run valid: ${res.createdCount} to create, ${res.updatedCount} to update.`,
-          'Ready to Commit',
-          { duration: 3000 },
-        );
-      }
+      this.snackBar.open(
+        `Dry run valid: ${res.createdCount} to create, ${res.updatedCount} to update.`,
+        'Ready to Commit',
+        { duration: 3000 },
+      );
     }
   }
 
@@ -359,39 +518,5 @@ export class ImportExportDialogComponent {
     a.click();
     document.body.removeChild(a);
     window.URL.revokeObjectURL(url);
-  }
-
-  getActionLabel(action: ImportRowAction): string {
-    switch (action) {
-      case ImportRowActions.Create:
-        return 'Create';
-      case ImportRowActions.Update:
-        return 'Update';
-      case ImportRowActions.Skip:
-        return 'Skip';
-      case ImportRowActions.Error:
-        return 'Error';
-      default:
-        return 'Unknown';
-    }
-  }
-
-  getActionClass(action: ImportRowAction): string {
-    switch (action) {
-      case ImportRowActions.Create:
-        return 'action-create';
-      case ImportRowActions.Update:
-        return 'action-update';
-      case ImportRowActions.Skip:
-        return 'action-skip';
-      case ImportRowActions.Error:
-        return 'action-error';
-      default:
-        return '';
-    }
-  }
-
-  onClose(): void {
-    this.dialogRef.close({ imported: this.hasImported() });
   }
 }

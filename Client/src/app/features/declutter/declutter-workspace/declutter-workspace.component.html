@@ -1,21 +1,22 @@
-<h2 mat-dialog-title class="dialog-header">
-  <div class="header-content">
-    <mat-icon class="header-icon">recycling</mat-icon>
-    <div class="header-text">
-      <span class="dialog-title-text">Declutter Staging, Dust Collectors & Graveyard</span>
-      <span class="dialog-subtitle-text"
-        >Manage sell/donate staging, identify idle assets, and review archived items.</span
-      >
+<section class="workspace-page declutter-page">
+  <header class="page-header">
+    <div class="header-titles">
+      <div class="title-row">
+        <span class="page-icon-badge" aria-hidden="true">
+          <mat-icon>recycling</mat-icon>
+        </span>
+        <h1 class="page-title">Declutter &amp; Lifecycle Graveyard</h1>
+      </div>
+      <p class="page-subtitle">
+        Manage sell and donate staging, surface idle dust collectors, and review archived assets.
+      </p>
     </div>
-  </div>
-</h2>
+  </header>
 
-<mat-dialog-content class="dialog-content">
-  <!-- NAVIGATION TABS -->
-  <div class="tab-bar">
+  <nav class="tab-bar" aria-label="Declutter workspace views">
     <button
       type="button"
-      class="tab-btn"
+      class="tab-pill tab-btn"
       [class.active]="activeTab() === 'staged'"
       (click)="switchTab('staged')"
     >
@@ -25,7 +26,7 @@
 
     <button
       type="button"
-      class="tab-btn"
+      class="tab-pill tab-btn"
       [class.active]="activeTab() === 'dust'"
       (click)="switchTab('dust')"
     >
@@ -35,18 +36,15 @@
 
     <button
       type="button"
-      class="tab-btn"
+      class="tab-pill tab-btn"
       [class.active]="activeTab() === 'graveyard'"
       (click)="switchTab('graveyard')"
     >
       <mat-icon>inventory_2</mat-icon>
       <span>Graveyard Archive ({{ graveyardSummary()?.totalArchivedCount ?? 0 }})</span>
     </button>
-  </div>
+  </nav>
 
-  <!-- ========================================== -->
-  <!-- TAB 1: DECLUTTER STAGING                   -->
-  <!-- ========================================== -->
   @if (activeTab() === 'staged') {
     <div class="tab-panel staged-panel">
       @if (isLoading()) {
@@ -55,7 +53,6 @@
           <span>Loading staged items...</span>
         </div>
       } @else if (stagedSummary(); as summary) {
-        <!-- Metrics Summary Cards -->
         <div class="metrics-grid">
           <div class="metric-card">
             <span class="metric-label">Total Staged</span>
@@ -80,7 +77,6 @@
           </div>
         </div>
 
-        <!-- Filter Chips & Selection Actions -->
         <div class="action-toolbar">
           <div class="filter-chips">
             <mat-chip-set>
@@ -122,7 +118,6 @@
           }
         </div>
 
-        <!-- Bulk Actions Bar -->
         @if (selectedStagedIds().size > 0) {
           <div class="bulk-actions-bar">
             <span class="bulk-count"
@@ -174,15 +169,16 @@
           </div>
         }
 
-        <!-- Staged Items List -->
         @if (summary.items.length === 0) {
-          <div class="empty-state">
-            <mat-icon class="empty-icon">sell</mat-icon>
-            <p>No items currently staged to sell or donate.</p>
-            <span class="empty-hint"
-              >Use "Stage to Sell / Donate" on any item card or from the Dust Collectors tab to
-              begin decluttering.</span
-            >
+          <div class="empty-state-card">
+            <div class="empty-icon-wrap" aria-hidden="true">
+              <mat-icon>sell</mat-icon>
+            </div>
+            <h2>No items staged for decluttering</h2>
+            <p>
+              Use "Stage to Sell / Donate" on any item card or from the Dust Collectors tab to begin
+              decluttering.
+            </p>
           </div>
         } @else {
           <div class="items-list">
@@ -191,6 +187,7 @@
                 <mat-checkbox
                   [checked]="selectedStagedIds().has(item.id)"
                   (change)="toggleStagedSelection(item.id)"
+                  [attr.aria-label]="'Select ' + item.name"
                 />
                 <div class="item-info-col">
                   <div class="item-header-line">
@@ -241,6 +238,7 @@
                     mat-icon-button
                     type="button"
                     matTooltip="Keep item In Place"
+                    [attr.aria-label]="'Keep ' + item.name + ' in place'"
                     (click)="quickUnstage(item)"
                   >
                     <mat-icon>undo</mat-icon>
@@ -254,9 +252,6 @@
     </div>
   }
 
-  <!-- ========================================== -->
-  <!-- TAB 2: DUST COLLECTOR INSIGHTS             -->
-  <!-- ========================================== -->
   @if (activeTab() === 'dust') {
     <div class="tab-panel dust-panel">
       @if (isLoading()) {
@@ -265,7 +260,6 @@
           <span>Analyzing untouched inventory...</span>
         </div>
       } @else if (dustInsights(); as insights) {
-        <!-- Threshold Filter Chips -->
         <div class="threshold-toolbar">
           <div class="threshold-chips">
             <span class="toolbar-label">Untouched for:</span>
@@ -301,14 +295,13 @@
           </div>
         </div>
 
-        <!-- Grouped by Location / Container Accordions -->
         @if (insights.locationGroups.length === 0) {
-          <div class="empty-state">
-            <mat-icon class="empty-icon">check_circle</mat-icon>
-            <p>No dust collectors found for this threshold!</p>
-            <span class="empty-hint"
-              >All active items in your home have been touched or audited recently.</span
-            >
+          <div class="empty-state-card">
+            <div class="empty-icon-wrap" aria-hidden="true">
+              <mat-icon>check_circle</mat-icon>
+            </div>
+            <h2>No dust collectors for this threshold</h2>
+            <p>All active items in your home have been touched or audited recently.</p>
           </div>
         } @else {
           <mat-accordion multi class="location-accordions">
@@ -385,6 +378,7 @@
                           mat-icon-button
                           type="button"
                           matTooltip="Still using (reset untouched timer)"
+                          [attr.aria-label]="'Still using ' + entry.item.name"
                           (click)="quickTouch(entry.item)"
                         >
                           <mat-icon>touch_app</mat-icon>
@@ -401,9 +395,6 @@
     </div>
   }
 
-  <!-- ========================================== -->
-  <!-- TAB 3: GRAVEYARD ARCHIVE                   -->
-  <!-- ========================================== -->
   @if (activeTab() === 'graveyard') {
     <div class="tab-panel graveyard-panel">
       @if (isLoading()) {
@@ -412,7 +403,6 @@
           <span>Loading Graveyard archive...</span>
         </div>
       } @else if (graveyardSummary(); as gy) {
-        <!-- Overall Graveyard Metrics -->
         <div class="metrics-grid">
           <div class="metric-card">
             <span class="metric-label">Total Archived</span>
@@ -435,7 +425,6 @@
           </div>
         </div>
 
-        <!-- Graveyard Search & Reason Filter -->
         <div class="gy-filter-bar">
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-field">
             <mat-icon matPrefix>search</mat-icon>
@@ -490,11 +479,13 @@
           </div>
         </div>
 
-        <!-- Graveyard Items List -->
         @if (gy.items.length === 0) {
-          <div class="empty-state">
-            <mat-icon class="empty-icon">inventory_2</mat-icon>
-            <p>No archived items match this filter.</p>
+          <div class="empty-state-card">
+            <div class="empty-icon-wrap" aria-hidden="true">
+              <mat-icon>inventory_2</mat-icon>
+            </div>
+            <h2>No archived items match this filter</h2>
+            <p>Adjust your search query or disposition reason filter to see historical records.</p>
           </div>
         } @else {
           <div class="items-list">
@@ -552,8 +543,4 @@
       }
     </div>
   }
-</mat-dialog-content>
-
-<mat-dialog-actions align="end" class="dialog-actions">
-  <button mat-button type="button" (click)="dialogRef.close()">Close</button>
-</mat-dialog-actions>
+</section>

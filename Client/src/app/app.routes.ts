@@ -44,6 +44,27 @@ export const routes: Routes = [
             (m) => m.ActionCenterWorkspaceComponent,
           ),
       },
+      {
+        path: 'labels',
+        loadComponent: () =>
+          import('./features/labels/label-studio/label-studio.component').then(
+            (m) => m.LabelStudioComponent,
+          ),
+      },
+      {
+        path: 'declutter',
+        loadComponent: () =>
+          import('./features/declutter/declutter-workspace/declutter-workspace.component').then(
+            (m) => m.DeclutterWorkspaceComponent,
+          ),
+      },
+      {
+        path: 'vault',
+        loadComponent: () =>
+          import('./features/vault/vault-workspace/vault-workspace.component').then(
+            (m) => m.VaultWorkspaceComponent,
+          ),
+      },
     ],
   },
   {
