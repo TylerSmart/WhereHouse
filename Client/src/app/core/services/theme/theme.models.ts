@@ -1,3 +1,5 @@
+import { APP_FONT_SAMPLES } from '../../../app.branding';
+
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type ResolvedTheme = 'light' | 'dark';
 
@@ -321,35 +323,35 @@ export const FONT_OPTIONS: readonly FontOption[] = [
     label: 'Roboto',
     category: 'Sans-Serif',
     fontFamily: "'Roboto', sans-serif",
-    previewSample: 'Garage > West Rack > Shelf 2 > BIN-014',
+    previewSample: APP_FONT_SAMPLES.roboto,
   },
   {
     id: 'roboto-mono',
     label: 'Roboto Mono',
     category: 'Monospace',
     fontFamily: "'Roboto Mono', monospace",
-    previewSample: 'BIN-042 · ITM-1049 · QTY 24',
+    previewSample: APP_FONT_SAMPLES['roboto-mono'],
   },
   {
     id: 'caveat',
     label: 'Caveat',
     category: 'Handwriting',
     fontFamily: "'Caveat', cursive",
-    previewSample: 'Holiday Storage & Camping Gear',
+    previewSample: APP_FONT_SAMPLES.caveat,
   },
   {
     id: 'share-tech',
     label: 'Share Tech',
     category: 'Geometric',
     fontFamily: "'Share Tech', sans-serif",
-    previewSample: 'LOC-005 // SHELF 03 // VERIFIED',
+    previewSample: APP_FONT_SAMPLES['share-tech'],
   },
   {
     id: 'pacifico',
     label: 'Pacifico',
     category: 'Script',
     fontFamily: "'Pacifico', cursive",
-    previewSample: 'Workshop & Household Inventory',
+    previewSample: APP_FONT_SAMPLES.pacifico,
   },
 ];
 

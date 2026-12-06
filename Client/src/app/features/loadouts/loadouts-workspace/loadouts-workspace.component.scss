@@ -225,6 +225,12 @@
   overflow: hidden;
 }
 
+.pick-list-panel ::ng-deep .mat-expansion-panel-header {
+  height: auto !important;
+  min-height: 48px;
+  padding-block: 0.5rem;
+}
+
 .pick-list-title {
   display: inline-flex;
   align-items: center;
@@ -526,7 +532,15 @@
     padding: 16px;
   }
 
-  .summary-actions,
+  .summary-actions {
+    width: 100%;
+    justify-content: space-between;
+
+    button[mat-flat-button] {
+      flex: 1;
+    }
+  }
+
   .cart-actions-bar,
   .loan-actions {
     width: 100%;

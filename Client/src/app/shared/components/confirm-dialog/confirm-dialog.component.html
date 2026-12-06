@@ -1,14 +1,12 @@
 <div class="confirm-dialog-container">
   <div class="dialog-header">
-    <div class="title-wrap">
-      <span
-        class="dialog-icon-badge"
-        [class.is-destructive]="data.isDestructive"
-        aria-hidden="true"
-      >
+    <div class="header-title-group">
+      <div class="header-icon-badge" [class.is-destructive]="data.isDestructive" aria-hidden="true">
         <mat-icon>{{ data.isDestructive ? 'warning' : 'help_outline' }}</mat-icon>
-      </span>
-      <h2 mat-dialog-title class="dialog-title">{{ data.title }}</h2>
+      </div>
+      <div class="header-titles">
+        <h2 mat-dialog-title class="dialog-title">{{ data.title }}</h2>
+      </div>
     </div>
     <button
       mat-icon-button
@@ -33,7 +31,7 @@
       mat-flat-button
       type="button"
       [color]="data.isDestructive ? 'warn' : 'primary'"
-      [class.destructive-confirm-btn]="data.isDestructive"
+      [class.btn-destructive]="data.isDestructive"
       (click)="dialogRef.close(true)"
     >
       {{ data.confirmText || 'Confirm' }}

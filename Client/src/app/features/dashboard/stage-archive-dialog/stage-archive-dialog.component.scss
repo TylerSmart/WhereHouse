@@ -8,11 +8,12 @@
 
 .mode-toggle-group {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
 
 .mode-btn {
-  flex: 1;
+  flex: 1 1 120px;
   display: inline-flex;
   align-items: center;
   justify-content: center;

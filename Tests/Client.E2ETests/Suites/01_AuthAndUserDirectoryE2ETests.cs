@@ -1,5 +1,6 @@
 using System;
 using System.Net.Http.Json;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Microsoft.Playwright;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -66,8 +67,11 @@ public class AuthAndUserDirectoryE2ETests : WhereHouseE2ETestBase
         await form.Locator("input[formControlName='confirmPassword']").FillAsync("Different123!");
         await form.Locator("input[formControlName='confirmPassword']").BlurAsync();
 
-        // Submit button should be disabled due to mismatch validator
-        await Expect(form.Locator(".submit-btn")).ToBeDisabledAsync();
+        // Password mismatch error should be shown and submitting should remain on /login
+        await Expect(form.Locator("mat-error", new() { HasText = "Passwords do not match" }))
+            .ToBeVisibleAsync();
+        await form.Locator(".submit-btn").ClickAsync();
+        await Expect(Page).ToHaveURLAsync(new Regex(".*/login.*"));
     }
 
     [TestMethod]

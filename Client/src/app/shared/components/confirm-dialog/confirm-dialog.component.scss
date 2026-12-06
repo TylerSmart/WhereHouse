@@ -2,14 +2,15 @@
   display: block;
 }
 
+.confirm-dialog-container {
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+}
+
 .confirm-message {
   margin: 0;
   font-size: 0.94rem;
   line-height: 1.5;
   color: var(--mat-sys-on-surface-variant);
-}
-
-.destructive-confirm-btn {
-  --mat-button-filled-container-color: var(--mat-sys-error);
-  --mat-button-filled-label-text-color: var(--mat-sys-on-error);
 }

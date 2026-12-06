@@ -74,7 +74,7 @@
 
 .summary-banner {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
   gap: 0.65rem;
   padding: 1rem 1.25rem;
   background-color: var(--mat-sys-surface-container);
@@ -569,5 +569,16 @@
   .mapper-row {
     flex-direction: column;
     align-items: stretch;
+  }
+}
+
+@media (max-width: 600px) {
+  .portability-card {
+    padding: 0.75rem 1rem 1rem;
+  }
+
+  .portability-card ::ng-deep .mat-mdc-tab {
+    padding-inline: 10px !important;
+    min-width: 0 !important;
   }
 }

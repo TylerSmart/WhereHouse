@@ -12,7 +12,7 @@
 
 .kpi-bar {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
   gap: 10px;
 }
 
@@ -157,7 +157,7 @@
 
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
   gap: 14px;
 }
 
@@ -426,6 +426,11 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
+}
+
+.chan-info {
+  min-width: 0;
+  flex: 1 1 200px;
 }
 
 .delivery-row {

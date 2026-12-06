@@ -324,7 +324,7 @@
                 color="primary"
                 type="submit"
                 class="submit-btn"
-                [disabled]="authService.isLoading() || isProcessingOAuth() || registerForm.invalid"
+                [disabled]="authService.isLoading() || isProcessingOAuth()"
               >
                 @if (authService.isLoading()) {
                   <mat-spinner diameter="18" class="btn-spinner"></mat-spinner>

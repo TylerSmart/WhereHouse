@@ -16,7 +16,7 @@ import {
   RouterOutlet,
 } from '@angular/router';
 import { filter } from 'rxjs';
-import { APP_BRAND_MARK_SRC, APP_NAME } from '../../../app.branding';
+import { APP_BRAND_ICON, APP_BRAND_MARK_SRC, APP_NAME } from '../../../app.branding';
 import { LocationNodeType, LocationNodeTypes } from '../../../core/models/location.models';
 import { AccountService } from '../../../core/services/account/account.service';
 import { AuthService } from '../../../core/services/auth/auth.service';
@@ -60,6 +60,7 @@ const THEME_LABELS: Record<ThemeMode, string> = {
 })
 export class AppShellComponent implements OnInit {
   protected readonly appName = APP_NAME;
+  protected readonly brandIcon = APP_BRAND_ICON;
   protected readonly brandMarkSrc = APP_BRAND_MARK_SRC;
   protected readonly LocationNodeTypes = LocationNodeTypes;
 
@@ -76,6 +77,8 @@ export class AppShellComponent implements OnInit {
 
   readonly isFullWidth = signal<boolean>(false);
   readonly isInventoryRoute = signal<boolean>(true);
+  protected readonly isRemountingOutlet = signal<boolean>(false);
+  private remountTimerId: ReturnType<typeof setTimeout> | null = null;
   private wasMobileViewport = typeof window !== 'undefined' ? window.innerWidth <= 768 : false;
 
   readonly cartCount = computed(() => this.checkoutLoadoutService.cartItems().length);
@@ -92,6 +95,21 @@ export class AppShellComponent implements OnInit {
       .subscribe(() => {
         this.syncRouteState();
       });
+
+    this.authService.backendRecovered$
+      ?.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((bootedWhileOffline) => {
+        if (bootedWhileOffline && this.dialog.openDialogs.length === 0) {
+          this.remountActiveView();
+        }
+      });
+
+    this.destroyRef.onDestroy(() => {
+      if (this.remountTimerId !== null) {
+        clearTimeout(this.remountTimerId);
+        this.remountTimerId = null;
+      }
+    });
   }
 
   ngOnInit(): void {
@@ -150,6 +168,17 @@ export class AppShellComponent implements OnInit {
 
   onLogout(): void {
     this.authService.logout();
+  }
+
+  private remountActiveView(): void {
+    if (this.remountTimerId !== null) {
+      clearTimeout(this.remountTimerId);
+    }
+    this.isRemountingOutlet.set(true);
+    this.remountTimerId = setTimeout(() => {
+      this.remountTimerId = null;
+      this.isRemountingOutlet.set(false);
+    }, 0);
   }
 
   private runOnInventory(action: () => void): void {

@@ -1,7 +1,7 @@
 .scanner-modal-container {
   display: flex;
   flex-direction: column;
-  max-height: 90vh;
+  max-height: 90dvh;
   min-width: 0;
   max-width: 100%;
   width: 100%;
@@ -118,6 +118,7 @@
     background: color-mix(in srgb, var(--mat-sys-error) 10%, transparent);
     display: flex;
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     gap: 16px;
 
@@ -141,6 +142,7 @@
   &.notfound-card {
     display: flex;
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     gap: 16px;
 
@@ -519,8 +521,9 @@
 
     .log-entry-row {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 12px;
+      gap: 8px 12px;
       padding: 8px 12px;
       border-bottom: 1px solid var(--mat-sys-outline-variant, #f1f5f9);
       font-size: 0.85rem;
@@ -594,6 +597,11 @@
 }
 
 @media (max-width: 600px) {
+  ::ng-deep .mat-mdc-tab {
+    padding-inline: 10px !important;
+    min-width: 0 !important;
+  }
+
   .tab-content {
     padding: 12px;
     gap: 12px;

@@ -150,7 +150,7 @@
                 </button>
                 <button
                   mat-stroked-button
-                  class="banner-secondary-btn"
+                  class="banner-secondary-btn compact-btn"
                   (click)="openRapidIntakeDialog(active.id)"
                   matTooltip="Rapid intake into this location"
                 >
@@ -159,7 +159,7 @@
                 </button>
                 <button
                   mat-button
-                  class="banner-secondary-btn"
+                  class="banner-secondary-btn compact-btn"
                   (click)="openLocationAttachmentsDialog(active)"
                   matTooltip="Manage cover photo and files"
                 >
@@ -168,7 +168,7 @@
                 </button>
                 <button
                   mat-button
-                  class="banner-secondary-btn"
+                  class="banner-secondary-btn compact-btn"
                   (click)="openMoveDialog(active)"
                   matTooltip="Move container/location"
                 >
@@ -177,7 +177,7 @@
                 </button>
                 <button
                   mat-button
-                  class="banner-secondary-btn"
+                  class="banner-secondary-btn compact-btn"
                   (click)="openEditDialog(active)"
                   matTooltip="Edit details"
                 >
@@ -186,7 +186,7 @@
                 </button>
                 <button
                   mat-button
-                  class="banner-secondary-btn"
+                  class="banner-secondary-btn compact-btn"
                   (click)="printLocationLabel(active)"
                   matTooltip="Print QR Label for this location"
                 >
@@ -599,7 +599,11 @@
                               <span class="btn-label">Move</span>
                             </button>
                             <mat-divider></mat-divider>
-                            <button mat-menu-item (click)="deleteNode(node)">
+                            <button
+                              mat-menu-item
+                              class="destructive-menu-item"
+                              (click)="deleteNode(node)"
+                            >
                               <mat-icon color="warn">delete</mat-icon>
                               <span>Delete</span>
                             </button>
@@ -949,7 +953,11 @@
                                 <span>Archive to Graveyard...</span>
                               </button>
                               <mat-divider></mat-divider>
-                              <button mat-menu-item (click)="deleteItem(item)">
+                              <button
+                                mat-menu-item
+                                class="destructive-menu-item"
+                                (click)="deleteItem(item)"
+                              >
                                 <mat-icon color="warn">delete</mat-icon>
                                 <span>Delete</span>
                               </button>
@@ -1105,7 +1113,7 @@
                             <div class="stepper-controls">
                               <button
                                 mat-icon-button
-                                class="step-btn"
+                                class="step-btn compact-icon-btn"
                                 (click)="adjustItemQuantity(item, -1, $event)"
                                 [disabled]="item.currentQuantity <= 0"
                                 aria-label="Decrease quantity"
@@ -1118,7 +1126,7 @@
                               </span>
                               <button
                                 mat-icon-button
-                                class="step-btn"
+                                class="step-btn compact-icon-btn"
                                 (click)="adjustItemQuantity(item, 1, $event)"
                                 aria-label="Increase quantity"
                               >
@@ -1168,7 +1176,7 @@
                             @if (item.status === ItemStatuses.InPlace) {
                               <button
                                 mat-icon-button
-                                class="mini-action-btn"
+                                class="mini-action-btn compact-icon-btn"
                                 matTooltip="Check Out / Loan..."
                                 (click)="openCheckoutReturnDialog(item, $event)"
                               >
@@ -1177,7 +1185,7 @@
                             } @else {
                               <button
                                 mat-icon-button
-                                class="mini-action-btn return-btn"
+                                class="mini-action-btn compact-icon-btn return-btn"
                                 matTooltip="Return to Home Bin"
                                 (click)="quickReturnItem(item, $event)"
                               >
@@ -1186,7 +1194,7 @@
                             }
                             <button
                               mat-icon-button
-                              class="mini-action-btn"
+                              class="mini-action-btn compact-icon-btn"
                               [matTooltip]="
                                 checkoutLoadoutService.isInCart(item.id)
                                   ? 'In Project Cart'
@@ -1320,7 +1328,7 @@
                               @if (item.status === ItemStatuses.InPlace) {
                                 <button
                                   mat-icon-button
-                                  class="table-action-btn"
+                                  class="table-action-btn compact-icon-btn"
                                   (click)="openCheckoutReturnDialog(item, $event)"
                                   matTooltip="Check Out / Loan..."
                                   aria-label="Check out or loan"
@@ -1330,7 +1338,7 @@
                               } @else {
                                 <button
                                   mat-icon-button
-                                  class="table-action-btn return-btn"
+                                  class="table-action-btn compact-icon-btn return-btn"
                                   (click)="quickReturnItem(item, $event)"
                                   matTooltip="Return to Home Bin"
                                   aria-label="Return to home bin"
@@ -1340,7 +1348,7 @@
                               }
                               <button
                                 mat-icon-button
-                                class="table-action-btn"
+                                class="table-action-btn compact-icon-btn"
                                 (click)="addToCart(item, $event)"
                                 [matTooltip]="
                                   checkoutLoadoutService.isInCart(item.id)
@@ -1361,7 +1369,7 @@
                               </button>
                               <button
                                 mat-icon-button
-                                class="table-action-btn"
+                                class="table-action-btn compact-icon-btn"
                                 (click)="openEditItemDialog(item)"
                                 matTooltip="Edit"
                                 aria-label="Edit item"
@@ -1370,7 +1378,7 @@
                               </button>
                               <button
                                 mat-icon-button
-                                class="table-action-btn"
+                                class="table-action-btn compact-icon-btn"
                                 (click)="printItemLabel(item)"
                                 matTooltip="Print QR Label"
                                 aria-label="Print label"

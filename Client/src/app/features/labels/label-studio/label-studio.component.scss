@@ -352,6 +352,11 @@
 }
 
 @media (max-width: 600px) {
+  .controls-panel ::ng-deep .mat-mdc-tab {
+    padding-inline: 10px !important;
+    min-width: 0 !important;
+  }
+
   .preview-canvas-wrapper {
     padding: 0.75rem;
     justify-content: flex-start;

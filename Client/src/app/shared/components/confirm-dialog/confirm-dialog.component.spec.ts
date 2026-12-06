@@ -39,19 +39,24 @@ describe('ConfirmDialogComponent', () => {
   });
 
   it('should close with true on confirm', () => {
-    const confirmButton = fixture.nativeElement.querySelector(
-      'mat-dialog-actions button:last-child',
-    ) as HTMLButtonElement;
+    const buttons = fixture.nativeElement.querySelectorAll('mat-dialog-actions button');
+    const confirmButton = buttons[1] as HTMLButtonElement;
     confirmButton.click();
 
     expect(mockDialogRef.close).toHaveBeenCalledWith(true);
   });
 
   it('should close with false on cancel', () => {
-    const cancelButton = fixture.nativeElement.querySelector(
-      'mat-dialog-actions button:first-child',
-    ) as HTMLButtonElement;
+    const buttons = fixture.nativeElement.querySelectorAll('mat-dialog-actions button');
+    const cancelButton = buttons[0] as HTMLButtonElement;
     cancelButton.click();
+
+    expect(mockDialogRef.close).toHaveBeenCalledWith(false);
+  });
+
+  it('should close with false on header close button', () => {
+    const closeBtn = fixture.nativeElement.querySelector('.close-btn') as HTMLButtonElement;
+    closeBtn.click();
 
     expect(mockDialogRef.close).toHaveBeenCalledWith(false);
   });

@@ -3,30 +3,30 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
-import { CategoryDto } from '../../core/models/category.models';
-import { ItemConditions, ItemDto, ItemStatuses, ItemTypes } from '../../core/models/item.models';
+import { CategoryDto } from '../../../core/models/category.models';
+import { ItemConditions, ItemDto, ItemStatuses, ItemTypes } from '../../../core/models/item.models';
 import {
   LocationNodeDto,
   LocationNodeTypes,
   LocationTreeNodeDto,
-} from '../../core/models/location.models';
-import { AccountService } from '../../core/services/account/account.service';
-import { AuthService } from '../../core/services/auth/auth.service';
-import { PwaService } from '../../core/services/pwa/pwa.service';
-import { CategoryService } from '../../core/services/category/category.service';
-import { ItemService } from '../../core/services/item/item.service';
-import { LocationService } from '../../core/services/location/location.service';
-import { ThemeService } from '../../core/services/theme/theme.service';
-import { CategoryManagerDialogComponent } from './category-manager-dialog/category-manager-dialog.component';
+} from '../../../core/models/location.models';
+import { AccountService } from '../../../core/services/account/account.service';
+import { AuthService } from '../../../core/services/auth/auth.service';
+import { PwaService } from '../../../core/services/pwa/pwa.service';
+import { CategoryService } from '../../../core/services/category/category.service';
+import { ItemService } from '../../../core/services/item/item.service';
+import { LocationService } from '../../../core/services/location/location.service';
+import { ThemeService } from '../../../core/services/theme/theme.service';
+import { CategoryManagerDialogComponent } from '../category-manager-dialog/category-manager-dialog.component';
 import { DashboardComponent } from './dashboard.component';
-import { ScannerDialogComponent } from './scanner-dialog/scanner-dialog.component';
-import { RapidIntakeDialogComponent } from './rapid-intake-dialog/rapid-intake-dialog.component';
-import { CheckoutLoadoutService } from '../../core/services/checkout-loadout/checkout-loadout.service';
-import { LifecycleService } from '../../core/services/lifecycle/lifecycle.service';
-import { StageArchiveDialogComponent } from './stage-archive-dialog/stage-archive-dialog.component';
-import { MaintenanceDialogComponent } from './maintenance-dialog/maintenance-dialog.component';
-import { ActionCenterService } from '../../core/services/action-center/action-center.service';
-import { LabelQueueService } from '../../core/services/qrcode/label-queue.service';
+import { ScannerDialogComponent } from '../scanner-dialog/scanner-dialog.component';
+import { RapidIntakeDialogComponent } from '../rapid-intake-dialog/rapid-intake-dialog.component';
+import { CheckoutLoadoutService } from '../../../core/services/checkout-loadout/checkout-loadout.service';
+import { LifecycleService } from '../../../core/services/lifecycle/lifecycle.service';
+import { StageArchiveDialogComponent } from '../stage-archive-dialog/stage-archive-dialog.component';
+import { MaintenanceDialogComponent } from '../maintenance-dialog/maintenance-dialog.component';
+import { ActionCenterService } from '../../../core/services/action-center/action-center.service';
+import { LabelQueueService } from '../../../core/services/qrcode/label-queue.service';
 
 describe('DashboardComponent', () => {
   let component: DashboardComponent;

@@ -184,8 +184,8 @@ export class VaultWorkspaceComponent implements OnInit {
 
   openCategoryManager(): void {
     const ref = this.dialog.open(CategoryManagerDialogComponent, {
-      width: '95vw',
-      maxWidth: '720px',
+      width: '680px',
+      maxWidth: '95vw',
     });
 
     ref.afterClosed().subscribe(() => {

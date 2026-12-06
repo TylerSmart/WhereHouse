@@ -16,14 +16,18 @@
         </button>
       }
 
-      <a class="brand" routerLink="/dashboard">
+      <a class="brand" routerLink="/dashboard" [attr.aria-label]="appName + ' home'">
         <span
           class="brand-badge"
           [class.has-svg-mark]="!!brandMarkSrc"
           [style.--brand-mark-url]="brandMarkSrc ? 'url(' + brandMarkSrc + ')' : null"
           aria-hidden="true"
         >
-          <img [src]="brandMarkSrc" alt="" class="brand-icon" width="20" height="20" />
+          @if (brandMarkSrc) {
+            <img [src]="brandMarkSrc" alt="" class="brand-icon" width="20" height="20" />
+          } @else {
+            <mat-icon class="brand-fallback-icon">{{ brandIcon }}</mat-icon>
+          }
         </span>
         <span class="brand-title">{{ appName }}</span>
       </a>
@@ -180,17 +184,38 @@
         <mat-icon>{{ themeIcon() }}</mat-icon>
       </button>
       <mat-menu #themeMenu="matMenu">
-        <button mat-menu-item (click)="themeService.setMode('light')">
-          <mat-icon>{{ themeService.mode() === 'light' ? 'check' : 'light_mode' }}</mat-icon>
+        <button
+          mat-menu-item
+          [class.active-menu-item]="themeService.mode() === 'light'"
+          (click)="themeService.setMode('light')"
+        >
+          <mat-icon>light_mode</mat-icon>
           <span>Light</span>
+          @if (themeService.mode() === 'light') {
+            <mat-icon class="menu-check-icon" aria-hidden="true">check</mat-icon>
+          }
         </button>
-        <button mat-menu-item (click)="themeService.setMode('dark')">
-          <mat-icon>{{ themeService.mode() === 'dark' ? 'check' : 'dark_mode' }}</mat-icon>
+        <button
+          mat-menu-item
+          [class.active-menu-item]="themeService.mode() === 'dark'"
+          (click)="themeService.setMode('dark')"
+        >
+          <mat-icon>dark_mode</mat-icon>
           <span>Dark</span>
+          @if (themeService.mode() === 'dark') {
+            <mat-icon class="menu-check-icon" aria-hidden="true">check</mat-icon>
+          }
         </button>
-        <button mat-menu-item (click)="themeService.setMode('system')">
-          <mat-icon>{{ themeService.mode() === 'system' ? 'check' : 'brightness_auto' }}</mat-icon>
+        <button
+          mat-menu-item
+          [class.active-menu-item]="themeService.mode() === 'system'"
+          (click)="themeService.setMode('system')"
+        >
+          <mat-icon>brightness_auto</mat-icon>
           <span>System</span>
+          @if (themeService.mode() === 'system') {
+            <mat-icon class="menu-check-icon" aria-hidden="true">check</mat-icon>
+          }
         </button>
         <mat-divider></mat-divider>
         <button mat-menu-item (click)="themeService.openThemeSettingsDialog()">
@@ -283,8 +308,10 @@
     </div>
   }
 
-  <main class="main-content" id="main-content" [class.full-width]="isFullWidth()">
-    <router-outlet />
+  <main class="main-content" id="main-content" tabindex="-1" [class.full-width]="isFullWidth()">
+    @if (!isRemountingOutlet()) {
+      <router-outlet />
+    }
   </main>
 
   <nav class="mobile-bottom-nav" aria-label="Mobile Primary Navigation">

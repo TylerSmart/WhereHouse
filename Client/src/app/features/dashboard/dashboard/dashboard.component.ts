@@ -16,7 +16,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { CategoryDto } from '../../core/models/category.models';
+import { CategoryDto } from '../../../core/models/category.models';
 import {
   ItemConditions,
   ItemDto,
@@ -24,60 +24,60 @@ import {
   ItemStatuses,
   ItemType,
   ItemTypes,
-} from '../../core/models/item.models';
+} from '../../../core/models/item.models';
 import {
   LocationNodeDto,
   LocationNodeType,
   LocationNodeTypes,
   LocationTreeNodeDto,
-} from '../../core/models/location.models';
-import { CategoryService } from '../../core/services/category/category.service';
-import { ItemService } from '../../core/services/item/item.service';
-import { LocationService } from '../../core/services/location/location.service';
-import { LifecycleService } from '../../core/services/lifecycle/lifecycle.service';
-import { ShellCoordinatorService } from '../../core/services/shell/shell-coordinator.service';
-import { LabelQueueService } from '../../core/services/qrcode/label-queue.service';
-import { CategoryManagerDialogComponent } from './category-manager-dialog/category-manager-dialog.component';
-import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
-import { ItemAttachmentsDialogComponent } from './item-attachments-dialog/item-attachments-dialog.component';
+} from '../../../core/models/location.models';
+import { CategoryService } from '../../../core/services/category/category.service';
+import { ItemService } from '../../../core/services/item/item.service';
+import { LocationService } from '../../../core/services/location/location.service';
+import { LifecycleService } from '../../../core/services/lifecycle/lifecycle.service';
+import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
+import { LabelQueueService } from '../../../core/services/qrcode/label-queue.service';
+import { CategoryManagerDialogComponent } from '../category-manager-dialog/category-manager-dialog.component';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { ItemAttachmentsDialogComponent } from '../item-attachments-dialog/item-attachments-dialog.component';
 import {
   ItemDialogComponent,
   ItemDialogData,
   ItemDialogResult,
-} from './item-dialog/item-dialog.component';
+} from '../item-dialog/item-dialog.component';
 import {
   LocationDialogComponent,
   LocationDialogData,
   LocationDialogResult,
-} from './location-dialog/location-dialog.component';
-import { LocationAttachmentsDialogComponent } from './location-attachments-dialog/location-attachments-dialog.component';
+} from '../location-dialog/location-dialog.component';
+import { LocationAttachmentsDialogComponent } from '../location-attachments-dialog/location-attachments-dialog.component';
 import {
   MoveLocationDialogComponent,
   MoveLocationDialogData,
-} from './move-location-dialog/move-location-dialog.component';
+} from '../move-location-dialog/move-location-dialog.component';
 import { ActivatedRoute, Router } from '@angular/router';
-import { PrintableLabelItem } from '../../core/models/qrcode.models';
+import { PrintableLabelItem } from '../../../core/models/qrcode.models';
 import {
   ScannerDialogAction,
   ScannerDialogComponent,
-} from './scanner-dialog/scanner-dialog.component';
+} from '../scanner-dialog/scanner-dialog.component';
 import {
   SmartSearchDialogComponent,
   SmartSearchResultAction,
-} from './smart-search-dialog/smart-search-dialog.component';
-import { RapidIntakeDialogComponent } from './rapid-intake-dialog/rapid-intake-dialog.component';
-import { CheckoutLoadoutService } from '../../core/services/checkout-loadout/checkout-loadout.service';
-import { CheckoutReturnDialogComponent } from './checkout-return-dialog/checkout-return-dialog.component';
+} from '../smart-search-dialog/smart-search-dialog.component';
+import { RapidIntakeDialogComponent } from '../rapid-intake-dialog/rapid-intake-dialog.component';
+import { CheckoutLoadoutService } from '../../../core/services/checkout-loadout/checkout-loadout.service';
+import { CheckoutReturnDialogComponent } from '../checkout-return-dialog/checkout-return-dialog.component';
 import {
   StageArchiveDialogComponent,
   StageArchiveDialogData,
-} from './stage-archive-dialog/stage-archive-dialog.component';
+} from '../stage-archive-dialog/stage-archive-dialog.component';
 import {
   MaintenanceDialogComponent,
   MaintenanceDialogData,
-} from './maintenance-dialog/maintenance-dialog.component';
-import { ActionCenterOverviewDto } from '../../core/models/action-center.models';
-import { ActionCenterService } from '../../core/services/action-center/action-center.service';
+} from '../maintenance-dialog/maintenance-dialog.component';
+import { ActionCenterOverviewDto } from '../../../core/models/action-center.models';
+import { ActionCenterService } from '../../../core/services/action-center/action-center.service';
 
 @Component({
   imports: [
@@ -448,6 +448,7 @@ export class DashboardComponent implements OnInit {
       LocationDialogResult
     >(LocationDialogComponent, {
       width: '560px',
+      maxWidth: '95vw',
       data: {
         parentId: parent?.id ?? null,
         parentName: parent?.name ?? null,
@@ -484,6 +485,7 @@ export class DashboardComponent implements OnInit {
       LocationDialogResult
     >(LocationDialogComponent, {
       width: '560px',
+      maxWidth: '95vw',
       data: {
         node,
       },
@@ -519,6 +521,7 @@ export class DashboardComponent implements OnInit {
 
     const dialogRef = this.dialog.open(MoveLocationDialogComponent, {
       width: '500px',
+      maxWidth: '95vw',
       data: {
         node,
         availableTargets,
@@ -548,6 +551,8 @@ export class DashboardComponent implements OnInit {
 
   deleteNode(node: LocationNodeDto): void {
     const confirmRef = this.dialog.open(ConfirmDialogComponent, {
+      width: '420px',
+      maxWidth: '95vw',
       data: {
         title: `Delete ${node.nodeType === LocationNodeTypes.MovableContainer ? 'Container' : 'Location'}`,
         message: `Are you sure you want to delete "${node.name}" (${node.shortCode})? This action cannot be undone.`,
@@ -612,6 +617,7 @@ export class DashboardComponent implements OnInit {
       ItemDialogComponent,
       {
         width: '720px',
+        maxWidth: '95vw',
         data: {
           availableLocations: this.allNodes(),
           availableCategories: this.categories(),
@@ -647,6 +653,7 @@ export class DashboardComponent implements OnInit {
       ItemDialogComponent,
       {
         width: '720px',
+        maxWidth: '95vw',
         data: {
           item,
           availableLocations: this.allNodes(),
@@ -681,6 +688,7 @@ export class DashboardComponent implements OnInit {
       ItemDialogComponent,
       {
         width: '720px',
+        maxWidth: '95vw',
         data: {
           cloneFromItem: item,
           availableLocations: this.allNodes(),
@@ -773,6 +781,8 @@ export class DashboardComponent implements OnInit {
 
   deleteItem(item: ItemDto): void {
     const confirmRef = this.dialog.open(ConfirmDialogComponent, {
+      width: '420px',
+      maxWidth: '95vw',
       data: {
         title: 'Delete Item',
         message: `Are you sure you want to delete "${item.name}" (${item.shortCode})? This action cannot be undone.`,
@@ -923,6 +933,7 @@ export class DashboardComponent implements OnInit {
     >(SmartSearchDialogComponent, {
       width: '760px',
       maxWidth: '95vw',
+      panelClass: 'search-dialog-panel',
       data: {
         availableLocations: this.allNodes(),
         availableCategories: this.categories(),

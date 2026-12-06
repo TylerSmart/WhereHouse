@@ -237,6 +237,12 @@
   gap: 0.65rem;
 }
 
+.location-accordions ::ng-deep .mat-expansion-panel-header {
+  height: auto !important;
+  min-height: 48px;
+  padding-block: 0.5rem;
+}
+
 .group-title {
   display: flex;
   align-items: center;
@@ -257,6 +263,7 @@
 .group-desc {
   display: flex;
   justify-content: flex-end;
+  flex-shrink: 0;
   gap: 1rem;
 }
 
@@ -358,5 +365,11 @@
   .dust-actions {
     width: 100%;
     justify-content: flex-end;
+  }
+}
+
+@media (max-width: 420px) {
+  .metrics-grid {
+    grid-template-columns: 1fr;
   }
 }
