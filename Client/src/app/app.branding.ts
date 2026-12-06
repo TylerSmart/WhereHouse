@@ -8,9 +8,9 @@
 export const APP_NAME = 'WhereHouse';
 export const APP_STORAGE_PREFIX = 'where-house';
 export const APP_BRAND_ICON = 'layers';
-export const APP_BRAND_MARK_SRC = 'branding/mark-color-dark.svg';
-export const APP_BRAND_MARK_LIGHT_SRC = 'branding/mark-color-light.svg';
-export const APP_BRAND_MARK_BG = '#162e36';
+export const APP_BRAND_MARK_SRC: string | null = 'branding/mark-current-color.svg';
+export const APP_BRAND_MARK_LIGHT_SRC: string | null = 'branding/mark-mono-black.svg';
+export const APP_BRAND_MARK_BG = '#121418';
 export const APP_LOGIN_SUBTITLE = 'Sign in to manage your household & workshop inventory';
 
 export const APP_PREVIEW_HEADING = 'WhereHouse Inventory';

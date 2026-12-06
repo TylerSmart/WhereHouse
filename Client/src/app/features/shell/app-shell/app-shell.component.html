@@ -17,8 +17,13 @@
       }
 
       <a class="brand" routerLink="/dashboard">
-        <span class="brand-badge has-svg-mark" aria-hidden="true">
-          <img [src]="brandMarkSrc" alt="" width="20" height="20" />
+        <span
+          class="brand-badge"
+          [class.has-svg-mark]="!!brandMarkSrc"
+          [style.--brand-mark-url]="brandMarkSrc ? 'url(' + brandMarkSrc + ')' : null"
+          aria-hidden="true"
+        >
+          <img [src]="brandMarkSrc" alt="" class="brand-icon" width="20" height="20" />
         </span>
         <span class="brand-title">{{ appName }}</span>
       </a>
