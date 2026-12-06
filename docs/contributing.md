@@ -71,7 +71,7 @@ Feature requests are tracked as GitHub issues. When suggesting an enhancement, p
 
 ### Setting Up Local Infrastructure
 
-For local development, Microsoft SQL Server runs in Docker on port `14333` while the .NET API and Angular client run natively on your host machine.
+For local development, Microsoft SQL Server runs in Docker on port `14430` while the .NET API and Angular client run natively on your host machine.
 
 Run the setup script from the repository root:
 
@@ -84,20 +84,20 @@ This starts the SQL Server container (defined in `docker-compose.yml`) and ensur
 ### Running the Backend (API)
 
 ```powershell
-dotnet run --project WhereHouse.API
+dotnet run --project API/App.API.csproj
 ```
 
-The API will start at `https://localhost:7080` / `http://localhost:5000` (or the ports configured in `launchSettings.json`). OpenAPI / Scalar documentation is accessible at `/scalar/v1`.
+The API will start at `http://localhost:5325` (or `https://localhost:7839` / `http://localhost:5325` when using the `https` profile in `API/Properties/launchSettings.json`). OpenAPI / Scalar documentation is accessible at `http://localhost:5325/api/scalar`.
 
 ### Running the Frontend (Angular)
 
 ```powershell
-cd WhereHouse.Client
+cd Client
 npm install
 npm start
 ```
 
-The Angular dev server will start at `http://localhost:4200/` with hot-reload enabled.
+The Angular dev server will start at `http://localhost:4505/` with hot-reload enabled (proxying `/api` to `http://localhost:5325`).
 
 ---
 
@@ -114,21 +114,25 @@ dotnet tool restore
 All commands below should be executed from the repository root:
 
 - **Add a new migration**:
+
   ```powershell
   dotnet ef migrations add <MigrationName> --project WhereHouse.Data --startup-project WhereHouse.API
   ```
 
 - **Apply pending migrations**:
+
   ```powershell
   dotnet ef database update --project WhereHouse.Data --startup-project WhereHouse.API
   ```
 
 - **List applied migrations**:
+
   ```powershell
   dotnet ef migrations list --project WhereHouse.Data --startup-project WhereHouse.API
   ```
 
 - **Revert the last migration**:
+
   ```powershell
   dotnet ef database update <PreviousMigrationName> --project WhereHouse.Data --startup-project WhereHouse.API
   dotnet ef migrations remove --project WhereHouse.Data --startup-project WhereHouse.API
@@ -164,6 +168,7 @@ We maintain consistent formatting via automated tooling:
 Ensure all test suites pass before submitting a pull request:
 
 - **Backend Unit & Integration Tests**:
+
   ```powershell
   dotnet test
   ```
@@ -190,4 +195,4 @@ Ensure all test suites pass before submitting a pull request:
 
 ---
 
-*Thank you for contributing to WhereHouse!*
+_Thank you for contributing to WhereHouse!_

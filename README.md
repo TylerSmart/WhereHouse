@@ -91,7 +91,7 @@ services:
 
 ## Local Development
 
-1. **Start Local SQL Server (`localhost,14333`):**
+1. **Start Local SQL Server (`localhost,14430`):**
    ```powershell
    .\scripts\ensure-local-infra.ps1
    ```

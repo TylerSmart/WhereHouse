@@ -19,7 +19,7 @@ public sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbConte
 
         var connectionString =
             DataServiceCollectionExtensions.ResolveConfiguredConnectionString(configuration)
-            ?? "Server=localhost,14333;Database=WhereHouse;User Id=sa;Password=WhereHouse_Local_Dev_1;TrustServerCertificate=True;Encrypt=True;Application Name=WhereHouse;";
+            ?? "Server=localhost,14430;Database=WhereHouse;User Id=sa;Password=WhereHouse_Local_Dev_1;TrustServerCertificate=True;Encrypt=True;Application Name=WhereHouse;";
 
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlServer(connectionString)
