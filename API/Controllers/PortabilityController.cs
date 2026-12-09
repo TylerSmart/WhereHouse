@@ -1,8 +1,10 @@
 using System.Security.Claims;
 using System.Text;
+using App.API.Http;
 using App.Core.Portability;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace App.API.Controllers;
 
@@ -21,6 +23,7 @@ public sealed class PortabilityController(IDataPortabilityService portabilitySer
             : throw new UnauthorizedAccessException();
 
     [HttpGet("export/json")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(WhereHouseExportBundleDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> ExportJson(CancellationToken cancellationToken = default)
     {
@@ -32,6 +35,7 @@ public sealed class PortabilityController(IDataPortabilityService portabilitySer
     }
 
     [HttpGet("export/csv")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [Produces("text/csv")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
     public async Task<IActionResult> ExportCsv(
@@ -53,6 +57,8 @@ public sealed class PortabilityController(IDataPortabilityService portabilitySer
     }
 
     [HttpPost("import/json")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
+    [RequestSizeLimit(25 * 1024 * 1024)]
     [ProducesResponseType(typeof(ImportResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ImportJson(
@@ -69,6 +75,8 @@ public sealed class PortabilityController(IDataPortabilityService portabilitySer
     }
 
     [HttpPost("import/csv")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
+    [RequestSizeLimit(25 * 1024 * 1024)]
     [ProducesResponseType(typeof(ImportResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ImportCsv(

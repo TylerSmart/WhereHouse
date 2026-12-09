@@ -1,8 +1,10 @@
 using System.Security.Claims;
+using App.API.Http;
 using App.Core.Exceptions;
 using App.Core.QrCodes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace App.API.Controllers;
 
@@ -35,6 +37,7 @@ public sealed class QrCodesController(IQrCodeService qrCodeService) : Controller
     }
 
     [HttpPost("batch")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(IReadOnlyList<QrCodeDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> GenerateBatch(

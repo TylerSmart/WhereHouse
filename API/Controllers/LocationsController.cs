@@ -1,8 +1,10 @@
 using System.Security.Claims;
+using App.API.Http;
 using App.Core.Exceptions;
 using App.Core.Locations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace App.API.Controllers;
 
@@ -252,6 +254,8 @@ public sealed class LocationsController(ILocationService locationService) : Cont
     }
 
     [HttpPost("{id:guid}/cover-photo")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
+    [RequestSizeLimit(15 * 1024 * 1024)]
     [ProducesResponseType(typeof(LocationNodeDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]

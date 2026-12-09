@@ -2,6 +2,20 @@
 
 ## Core WhereHouse Domain Invariants (`docs/prd.md`)
 
+## 1. Core Identity & Platform Entities (`App.Data.Entities`)
+
+- **`User` (`IAuditable`):**
+  - Stores local credentials (`Email`, `NormalizedEmail`, `Username`, `NormalizedUsername`, `PasswordHash`), `IsAdmin` privilege flag (granted automatically to the first registered user), and optional external OIDC identity (`ExternalProvider`, `ExternalSubjectId`).
+  - Persists user-level UI preferences in `ThemeSettings` (JSON up to 4000 chars) via `AccountController` (`/api/account/theme`).
+- **`UserInvite` (`IAuditable`):**
+  - Stores single-use, expiring, SHA-256 hashed invitation tokens (`inv_...` prefix, `TokenPrefix`, `TokenHash`, optional `Email`/`NormalizedEmail`, `ExpiresAt`, `RedeemedAt`, `RedeemedByUserId`, `RevokedAt`) created by Admin users via `/api/account/invites`.
+  - Controls account onboarding when `Authentication:Registration:Mode` is `FirstUserOnly` (Production default) or `InviteOnly`.
+- **`PersonalAccessToken` (`IAuditable`):**
+  - Stores SHA-256 hashed API/MCP tokens (`wh_pat_...` / `pat_...` prefix, `TokenPrefix`, `TokenHash`, `ExpiresAt`, `RevokedAt`, `LastUsedAt`) scoped to `UserId`.
+  - Authenticated by `PersonalAccessTokenAuthenticationHandler` for `/api/mcp` Streamable HTTP MCP endpoints.
+
+## 2. Core WhereHouse Domain Invariants (`docs/prd.md`)
+
 - **Nested Location Tree (`LocationNode`):**
   - Self-referencing hierarchy (`ParentId`).
   - Nodes are either **Fixed Locations** (Room, Closet, Rack, Shelf) or **Movable Containers** (Bin, Tote, Toolbox).

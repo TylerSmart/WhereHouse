@@ -391,7 +391,19 @@ public sealed class ItemService(AppDbContext dbContext, IFileStorageService file
             }
         }
 
-        if (request.IsPrivate && item.OwnerId != userId)
+        var nextSharedJson = SerializeSharedUserIds(request.SharedWithUserIds, request.IsPrivate);
+        if (
+            item.OwnerId != Guid.Empty
+            && item.OwnerId != userId
+            && (item.IsPrivate != request.IsPrivate || item.SharedWithUserIdsJson != nextSharedJson)
+        )
+        {
+            throw new ForbiddenException(
+                "Only the owner can change item privacy or sharing settings."
+            );
+        }
+
+        if (request.IsPrivate && item.OwnerId == Guid.Empty)
         {
             item.OwnerId = userId;
         }

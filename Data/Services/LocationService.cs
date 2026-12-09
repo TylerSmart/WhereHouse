@@ -350,7 +350,16 @@ public sealed class LocationService(AppDbContext dbContext, IFileStorageService 
             return null;
         }
 
-        if (request.IsPrivate && trackedNode.OwnerId != userId)
+        if (
+            trackedNode.OwnerId != Guid.Empty
+            && trackedNode.OwnerId != userId
+            && trackedNode.IsPrivate != request.IsPrivate
+        )
+        {
+            throw new ForbiddenException("Only the owner can change location privacy settings.");
+        }
+
+        if (request.IsPrivate && trackedNode.OwnerId == Guid.Empty)
         {
             trackedNode.OwnerId = userId;
         }

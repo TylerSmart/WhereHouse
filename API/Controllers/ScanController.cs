@@ -1,8 +1,10 @@
 using System.Security.Claims;
+using App.API.Http;
 using App.Core.Exceptions;
 using App.Core.QrCodes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace App.API.Controllers;
 
@@ -58,6 +60,7 @@ public sealed class ScanController(IScanService scanService) : ControllerBase
     }
 
     [HttpPost("bulk-move-audit")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(BulkScanAuditResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -75,6 +78,18 @@ public sealed class ScanController(IScanService scanService) : ControllerBase
                     Status = StatusCodes.Status400BadRequest,
                     Title = "Invalid Bulk Audit Request",
                     Detail = "At least one scanned code must be provided.",
+                }
+            );
+        }
+
+        if (request.ScannedCodes.Count > 500)
+        {
+            return BadRequest(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = "Invalid Bulk Audit Request",
+                    Detail = "A maximum of 500 scanned codes can be audited per batch.",
                 }
             );
         }

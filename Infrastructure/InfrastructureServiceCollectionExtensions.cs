@@ -30,7 +30,11 @@ public static class InfrastructureServiceCollectionExtensions
         );
         services.AddSingleton<IFileStorageService, LocalDiskFileStorageService>();
 
-        services.AddHttpClient<INotificationDispatcher, NotificationDispatcher>();
+        services
+            .AddHttpClient<INotificationDispatcher, NotificationDispatcher>()
+            .ConfigurePrimaryHttpMessageHandler(() =>
+                new HttpClientHandler { AllowAutoRedirect = false }
+            );
 
         return services;
     }

@@ -6,6 +6,7 @@ namespace App.Infrastructure.Storage;
 public sealed class LocalDiskFileStorageService : IFileStorageService
 {
     private readonly string _rootPath;
+    private readonly string _rootPrefix;
 
     public LocalDiskFileStorageService(IOptions<FileStorageOptions> options)
     {
@@ -14,6 +15,11 @@ public sealed class LocalDiskFileStorageService : IFileStorageService
         _rootPath = Path.GetFullPath(
             string.IsNullOrWhiteSpace(configured) ? "App_Data/uploads" : configured
         );
+        _rootPrefix =
+            _rootPath.EndsWith(Path.DirectorySeparatorChar)
+            || _rootPath.EndsWith(Path.AltDirectorySeparatorChar)
+                ? _rootPath
+                : _rootPath + Path.DirectorySeparatorChar;
     }
 
     public async Task<StoredFileResult> SaveFileAsync(
@@ -93,7 +99,7 @@ public sealed class LocalDiskFileStorageService : IFileStorageService
         var normalizedRelative = storageRelativePath.Replace('\\', '/').TrimStart('/');
         var combined = Path.GetFullPath(Path.Combine(_rootPath, normalizedRelative));
 
-        if (!combined.StartsWith(_rootPath, StringComparison.OrdinalIgnoreCase))
+        if (!combined.StartsWith(_rootPrefix, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException("Path traversal attempt detected.");
         }

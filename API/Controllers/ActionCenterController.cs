@@ -1,8 +1,10 @@
 using System.Security.Claims;
+using App.API.Http;
 using App.Core.ActionCenter;
 using App.Core.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace App.API.Controllers;
 
@@ -203,6 +205,7 @@ public sealed class ActionCenterController(IActionCenterService actionCenterServ
     }
 
     [HttpPost("channels/{channelId:guid}/test")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(NotificationDeliveryLogDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -241,6 +244,7 @@ public sealed class ActionCenterController(IActionCenterService actionCenterServ
     }
 
     [HttpPost("digest/send")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(NotificationDispatchResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -305,6 +309,13 @@ public sealed class ActionCenterController(IActionCenterService actionCenterServ
     }
 
     [HttpPost("digest/process-scheduled")]
+    [Authorize(
+        Policy = App.API
+            .Authentication
+            .AuthenticationServiceCollectionExtensions
+            .AdminAuthorizationPolicy
+    )]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(NotificationDispatchResultDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> ProcessScheduledNotifications(
         [FromQuery] DateTimeOffset? asOfUtc = null,

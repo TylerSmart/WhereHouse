@@ -1,8 +1,10 @@
 using System.Security.Claims;
+using App.API.Http;
 using App.Core.Attachments;
 using App.Core.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace App.API.Controllers;
 
@@ -70,6 +72,7 @@ public sealed class AttachmentsController(IAttachmentService attachmentService) 
     }
 
     [HttpPost]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(ItemAttachmentDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]

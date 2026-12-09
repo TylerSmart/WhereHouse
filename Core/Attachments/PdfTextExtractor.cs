@@ -7,6 +7,8 @@ namespace App.Core.Attachments;
 public static partial class PdfTextExtractor
 {
     public const int MaxExtractedTextLength = 32000;
+    public const int MaxDecompressedStreamBytes = 16 * 1024 * 1024;
+    public const long MaxTotalDecompressedBytes = 64L * 1024 * 1024;
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex WhitespaceRegex();
@@ -88,6 +90,7 @@ public static partial class PdfTextExtractor
         var endstreamMarker = Encoding.ASCII.GetBytes("endstream");
 
         var index = 0;
+        long totalDecompressed = 0;
         while (index < bytes.Length)
         {
             var streamStart = FindSequence(bytes, streamMarker, index);
@@ -118,9 +121,23 @@ public static partial class PdfTextExtractor
                 var streamBytes = new byte[length];
                 Buffer.BlockCopy(bytes, contentStart, streamBytes, 0, length);
 
-                // Attempt zlib / deflate decompression
-                var decompressed = TryDecompress(streamBytes);
-                streams.Add(decompressed ?? streamBytes);
+                var remainingBudget = MaxTotalDecompressedBytes - totalDecompressed;
+                if (remainingBudget <= 0)
+                {
+                    break;
+                }
+
+                var maxForStream = (int)Math.Min(MaxDecompressedStreamBytes, remainingBudget);
+                var decompressed = TryDecompress(streamBytes, maxForStream);
+                if (decompressed is not null)
+                {
+                    totalDecompressed += decompressed.Length;
+                    streams.Add(decompressed);
+                }
+                else
+                {
+                    streams.Add(streamBytes);
+                }
             }
 
             index = streamEnd + endstreamMarker.Length;
@@ -129,9 +146,9 @@ public static partial class PdfTextExtractor
         return streams;
     }
 
-    private static byte[]? TryDecompress(byte[] compressedBytes)
+    private static byte[]? TryDecompress(byte[] compressedBytes, int maxOutputBytes)
     {
-        if (compressedBytes.Length < 2)
+        if (compressedBytes.Length < 2 || maxOutputBytes <= 0)
         {
             return null;
         }
@@ -141,9 +158,7 @@ public static partial class PdfTextExtractor
         {
             using var msInput = new MemoryStream(compressedBytes);
             using var zlib = new ZLibStream(msInput, CompressionMode.Decompress);
-            using var msOutput = new MemoryStream();
-            zlib.CopyTo(msOutput);
-            return msOutput.ToArray();
+            return CopyBounded(zlib, maxOutputBytes);
         }
         catch
         {
@@ -157,15 +172,39 @@ public static partial class PdfTextExtractor
                     compressedBytes.Length - offset
                 );
                 using var deflate = new DeflateStream(msInput, CompressionMode.Decompress);
-                using var msOutput = new MemoryStream();
-                deflate.CopyTo(msOutput);
-                return msOutput.ToArray();
+                return CopyBounded(deflate, maxOutputBytes);
             }
             catch
             {
                 return null;
             }
         }
+    }
+
+    private static byte[]? CopyBounded(Stream source, int maxBytes)
+    {
+        using var msOutput = new MemoryStream();
+        var buffer = new byte[8192];
+        var total = 0;
+
+        while (true)
+        {
+            var read = source.Read(buffer, 0, buffer.Length);
+            if (read <= 0)
+            {
+                break;
+            }
+
+            total += read;
+            if (total > maxBytes)
+            {
+                return null;
+            }
+
+            msOutput.Write(buffer, 0, read);
+        }
+
+        return msOutput.ToArray();
     }
 
     private static string ExtractTextFromStream(byte[] streamBytes)

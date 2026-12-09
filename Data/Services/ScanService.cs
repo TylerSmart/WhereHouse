@@ -243,6 +243,13 @@ public sealed class ScanService(
     )
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (request.ScannedCodes.Count > 500)
+        {
+            throw new ArgumentException(
+                "A maximum of 500 scanned codes can be audited per batch.",
+                nameof(request)
+            );
+        }
 
         var destLocation = await locationService.GetLocationNodeByIdAsync(
             userId,
@@ -337,9 +344,9 @@ public sealed class ScanService(
                             code,
                             BulkAuditOutcomeType.SkippedPrivate,
                             "Skipped: Private location.",
-                            loc.Id,
-                            loc.Name,
-                            loc.ShortCode
+                            null,
+                            "Private Location",
+                            null
                         )
                     );
                     continue;
@@ -443,9 +450,9 @@ public sealed class ScanService(
                             code,
                             BulkAuditOutcomeType.SkippedPrivate,
                             "Skipped: Private item.",
-                            item.Id,
-                            item.Name,
-                            item.ShortCode
+                            null,
+                            "Private Item",
+                            null
                         )
                     );
                     continue;

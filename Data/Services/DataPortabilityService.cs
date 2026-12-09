@@ -335,6 +335,32 @@ public sealed class DataPortabilityService(AppDbContext dbContext) : IDataPortab
             );
         }
 
+        var recordCount =
+            (bundle.Categories?.Count ?? 0)
+            + (bundle.Locations?.Count ?? 0)
+            + (bundle.Items?.Count ?? 0);
+        if (recordCount > 10_000)
+        {
+            return new ImportResultDto(
+                request.DryRun,
+                recordCount,
+                0,
+                0,
+                0,
+                1,
+                [
+                    new ImportRowPreviewDto(
+                        1,
+                        "Bundle",
+                        "",
+                        "",
+                        ImportRowAction.Error,
+                        "Import bundle exceeds maximum of 10,000 records."
+                    ),
+                ]
+            );
+        }
+
         var previews = new List<ImportRowPreviewDto>();
         var totalRows = 0;
         var createdCount = 0;
@@ -527,6 +553,26 @@ public sealed class DataPortabilityService(AppDbContext dbContext) : IDataPortab
 
                 if (request.UpdateExisting)
                 {
+                    if (
+                        existingLoc.OwnerId != Guid.Empty
+                        && existingLoc.OwnerId != userId
+                        && existingLoc.IsPrivate != loc.IsPrivate
+                    )
+                    {
+                        errorCount++;
+                        previews.Add(
+                            new ImportRowPreviewDto(
+                                rowNum++,
+                                "Location",
+                                code,
+                                loc.Name,
+                                ImportRowAction.Error,
+                                "Only the location owner can change its privacy setting."
+                            )
+                        );
+                        continue;
+                    }
+
                     updatedCount++;
                     previews.Add(
                         new ImportRowPreviewDto(
@@ -687,6 +733,26 @@ public sealed class DataPortabilityService(AppDbContext dbContext) : IDataPortab
 
                 if (request.UpdateExisting)
                 {
+                    if (
+                        existingItem.OwnerId != Guid.Empty
+                        && existingItem.OwnerId != userId
+                        && existingItem.IsPrivate != item.IsPrivate
+                    )
+                    {
+                        errorCount++;
+                        previews.Add(
+                            new ImportRowPreviewDto(
+                                rowNum++,
+                                "Item",
+                                itemCode,
+                                item.Name,
+                                ImportRowAction.Error,
+                                "Only the item owner can change its privacy setting."
+                            )
+                        );
+                        continue;
+                    }
+
                     updatedCount++;
                     previews.Add(
                         new ImportRowPreviewDto(
@@ -932,6 +998,28 @@ public sealed class DataPortabilityService(AppDbContext dbContext) : IDataPortab
 
         var header = rows[0];
         var dataRows = rows.Skip(1).ToList();
+
+        if (dataRows.Count > 10_000)
+        {
+            return new ImportResultDto(
+                request.DryRun,
+                dataRows.Count,
+                0,
+                0,
+                0,
+                1,
+                [
+                    new ImportRowPreviewDto(
+                        1,
+                        "CSV",
+                        "",
+                        "",
+                        ImportRowAction.Error,
+                        "CSV import exceeds maximum of 10,000 data rows."
+                    ),
+                ]
+            );
+        }
 
         // Build header index lookup with optional ColumnMapping
         var headerIndexMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);

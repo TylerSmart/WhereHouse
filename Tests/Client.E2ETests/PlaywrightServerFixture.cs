@@ -25,10 +25,14 @@ public sealed class PlaywrightServerFixture : IAsyncDisposable
         _factory?.Services
         ?? throw new InvalidOperationException("E2E server factory is not initialized.");
 
-    public static async Task<PlaywrightServerFixture> StartAsync()
+    public static Task<PlaywrightServerFixture> StartAsync() => StartAsync(extraArguments: null);
+
+    public static async Task<PlaywrightServerFixture> StartAsync(
+        IReadOnlyList<string>? extraArguments
+    )
     {
         var fixture = new PlaywrightServerFixture();
-        await fixture.InitializeAsync();
+        await fixture.InitializeAsync(extraArguments);
         return fixture;
     }
 
@@ -62,7 +66,7 @@ public sealed class PlaywrightServerFixture : IAsyncDisposable
         }
     }
 
-    private async Task InitializeAsync()
+    private async Task InitializeAsync(IReadOnlyList<string>? extraArguments = null)
     {
         Directory.CreateDirectory(_storageRoot);
 
@@ -76,7 +80,13 @@ public sealed class PlaywrightServerFixture : IAsyncDisposable
             );
         }
 
-        _factory = new E2EWebApplicationFactory(_databaseName, _storageRoot, webRootPath, this);
+        _factory = new E2EWebApplicationFactory(
+            _databaseName,
+            _storageRoot,
+            webRootPath,
+            this,
+            extraArguments
+        );
         _testClient = _factory.CreateClient();
 
         var kestrelBuilder = WebApplication.CreateBuilder();
@@ -206,7 +216,8 @@ public sealed class PlaywrightServerFixture : IAsyncDisposable
         string databaseName,
         string storageRoot,
         string webRootPath,
-        PlaywrightServerFixture owner
+        PlaywrightServerFixture owner,
+        IReadOnlyList<string>? extraArguments
     ) : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -222,9 +233,30 @@ public sealed class PlaywrightServerFixture : IAsyncDisposable
             );
             builder.UseSetting("Authentication:Jwt:Issuer", "WhereHouse");
             builder.UseSetting("Authentication:Jwt:Audience", "WhereHouse");
+            builder.UseSetting("Authentication:Registration:Mode", "Open");
+            builder.UseSetting("Authentication:Registration:GrantAdminOnOpenRegistration", "true");
+            builder.UseSetting("RateLimiting:AuthPermitLimit", "1000");
+            builder.UseSetting("RateLimiting:AuthReadPermitLimit", "1000");
+            builder.UseSetting("RateLimiting:SensitiveWritePermitLimit", "1000");
+            builder.UseSetting("RateLimiting:GlobalApiPermitLimit", "5000");
             builder.UseSetting("Authentication:Oidc:Enabled", "false");
             builder.UseSetting("FileStorage:RootPath", storageRoot);
             builder.UseSetting("Storage:UploadsPath", storageRoot);
+
+            if (extraArguments is { Count: > 0 })
+            {
+                foreach (var arg in extraArguments)
+                {
+                    var cleaned = arg.TrimStart('-');
+                    var eqIndex = cleaned.IndexOf('=');
+                    if (eqIndex > 0)
+                    {
+                        var key = cleaned[..eqIndex];
+                        var value = cleaned[(eqIndex + 1)..].Trim('"');
+                        builder.UseSetting(key, value);
+                    }
+                }
+            }
 
             builder.ConfigureLogging(logging =>
             {

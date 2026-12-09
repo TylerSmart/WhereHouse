@@ -352,7 +352,7 @@ public sealed class SearchService(AppDbContext dbContext) : ISearchService
 
         foreach (var itm in matchedItems)
         {
-            var dto = MapItemToDto(itm, locationMap);
+            var dto = MapItemToDto(itm, locationMap, userId, accessibleLocationIds);
 
             if (itm.Status == ItemStatus.Archived)
             {
@@ -490,7 +490,9 @@ public sealed class SearchService(AppDbContext dbContext) : ISearchService
 
     private static ItemDto MapItemToDto(
         InventoryItem item,
-        IReadOnlyDictionary<Guid, LocationNode> locationMap
+        IReadOnlyDictionary<Guid, LocationNode> locationMap,
+        Guid userId,
+        IReadOnlySet<Guid> accessibleLocationIds
     )
     {
         var aliases = (item.Aliases ?? "")
@@ -512,7 +514,10 @@ public sealed class SearchService(AppDbContext dbContext) : ISearchService
             && item.MinQuantity.HasValue
             && item.CurrentQuantity <= item.MinQuantity.Value;
 
-        var (isIncompleteKit, warnings) = CalculateKitStatus(item, locationMap);
+        var accessibleChildren = item
+            .ChildItems.Where(c => IsChildItemAccessible(c, userId, accessibleLocationIds))
+            .ToList();
+        var (isIncompleteKit, warnings) = CalculateKitStatus(item, accessibleChildren);
 
         var primaryPhoto =
             item.Attachments.FirstOrDefault(a => a.IsPrimaryPhoto)?.Id
@@ -563,7 +568,8 @@ public sealed class SearchService(AppDbContext dbContext) : ISearchService
                     v.Value
                 ))
                 .ToList(),
-            item.ChildItems.Select(c =>
+            accessibleChildren
+                .Select(c =>
                 {
                     var childLowStock =
                         c.ItemType == ItemType.Quantity
@@ -618,19 +624,50 @@ public sealed class SearchService(AppDbContext dbContext) : ISearchService
         );
     }
 
-    private static (bool IsIncomplete, IReadOnlyList<string> Warnings) CalculateKitStatus(
-        InventoryItem item,
-        IReadOnlyDictionary<Guid, LocationNode> locationMap
+    private static bool IsChildItemAccessible(
+        InventoryItem child,
+        Guid userId,
+        IReadOnlySet<Guid> accessibleLocationIds
     )
     {
-        if (item.ItemType != ItemType.Kit || item.ChildItems.Count == 0)
+        if (child.IsPrivate && child.OwnerId != userId)
+        {
+            var isShared =
+                !string.IsNullOrWhiteSpace(child.SharedWithUserIdsJson)
+                && child.SharedWithUserIdsJson.Contains(
+                    userId.ToString(),
+                    StringComparison.OrdinalIgnoreCase
+                );
+            if (!isShared)
+            {
+                return false;
+            }
+        }
+
+        if (
+            child.HomeLocationId.HasValue
+            && !accessibleLocationIds.Contains(child.HomeLocationId.Value)
+        )
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private static (bool IsIncomplete, IReadOnlyList<string> Warnings) CalculateKitStatus(
+        InventoryItem item,
+        IReadOnlyList<InventoryItem> accessibleChildren
+    )
+    {
+        if (item.ItemType != ItemType.Kit || accessibleChildren.Count == 0)
         {
             return (false, Array.Empty<string>());
         }
 
         var warnings = new List<string>();
 
-        foreach (var child in item.ChildItems)
+        foreach (var child in accessibleChildren)
         {
             if (child.Condition == ItemCondition.Broken)
             {

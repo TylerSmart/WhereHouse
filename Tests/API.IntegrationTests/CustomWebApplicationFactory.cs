@@ -24,6 +24,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
         );
         builder.UseSetting("Authentication:Jwt:Issuer", "WhereHouse");
         builder.UseSetting("Authentication:Jwt:Audience", "WhereHouse");
+        builder.UseSetting("Authentication:Registration:Mode", "Open");
         builder.UseSetting("Authentication:Oidc:Enabled", "true");
         builder.UseSetting("Authentication:Oidc:ProviderName", "TestOIDC");
         builder.UseSetting("FileStorage:RootPath", _storageRoot);
