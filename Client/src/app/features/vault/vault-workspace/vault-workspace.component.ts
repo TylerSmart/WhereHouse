@@ -37,6 +37,7 @@ import { InsuranceService } from '../../../core/services/insurance/insurance.ser
 import { IntakePortabilityService } from '../../../core/services/intake-portability/intake-portability.service';
 import { LocationService } from '../../../core/services/location/location.service';
 import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
+import { AuthService } from '../../../core/services/auth/auth.service';
 import { CategoryManagerDialogComponent } from '../../dashboard/category-manager-dialog/category-manager-dialog.component';
 
 export type VaultSection = 'insurance' | 'portability';
@@ -112,6 +113,9 @@ export class VaultWorkspaceComponent implements OnInit {
   private readonly snackBar = inject(MatSnackBar);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly authService = inject(AuthService);
+
+  readonly isAdmin = computed(() => Boolean(this.authService.currentUser()?.isAdmin));
 
   protected readonly PortabilityEntityTypes = PortabilityEntityTypes;
   protected readonly ImportRowActions = ImportRowActions;

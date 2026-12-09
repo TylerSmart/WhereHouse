@@ -112,6 +112,18 @@ public sealed class ActionCenterController(IActionCenterService actionCenterServ
                 }
             );
         }
+        catch (ForbiddenException ex)
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status403Forbidden,
+                    Title = "Forbidden",
+                    Detail = ex.Message,
+                }
+            );
+        }
     }
 
     [HttpPut("channels/{channelId:guid}")]

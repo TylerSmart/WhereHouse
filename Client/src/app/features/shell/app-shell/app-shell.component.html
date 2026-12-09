@@ -253,21 +253,23 @@
         @if (authService.currentUser()?.isAdmin) {
           <button
             mat-menu-item
-            data-testid="user-invites-menu-item"
-            (click)="accountService.openAccountSettingsDialog('invites')"
+            data-testid="users-menu-item"
+            (click)="accountService.openAccountSettingsDialog('users')"
           >
-            <mat-icon>person_add</mat-icon>
-            <span>User Invites</span>
+            <mat-icon>group</mat-icon>
+            <span>Users</span>
           </button>
         }
         <button mat-menu-item (click)="accountService.openAccountSettingsDialog()">
           <mat-icon>manage_accounts</mat-icon>
           <span>Account Settings</span>
         </button>
-        <button mat-menu-item (click)="openCategoryManager()">
-          <mat-icon>folder_special</mat-icon>
-          <span>Manage Categories</span>
-        </button>
+        @if (authService.currentUser()?.isAdmin) {
+          <button mat-menu-item (click)="openCategoryManager()">
+            <mat-icon>folder_special</mat-icon>
+            <span>Manage Categories</span>
+          </button>
+        }
         @if (pwaService.canShowInstallOption()) {
           <button
             mat-menu-item
@@ -410,10 +412,12 @@
         <mat-icon>verified_user</mat-icon>
         <span>Vault &amp; Portability</span>
       </a>
-      <button mat-menu-item (click)="openCategoryManager()">
-        <mat-icon>folder_special</mat-icon>
-        <span>Manage Categories</span>
-      </button>
+      @if (authService.currentUser()?.isAdmin) {
+        <button mat-menu-item (click)="openCategoryManager()">
+          <mat-icon>folder_special</mat-icon>
+          <span>Manage Categories</span>
+        </button>
+      }
     </mat-menu>
   </nav>
 </div>

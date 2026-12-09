@@ -338,6 +338,8 @@ describe('DashboardComponent', () => {
         id: 'u-1',
         email: 'alice@example.com',
         username: 'alice',
+        isAdmin: true,
+        role: 'Admin',
       }),
       isBackendUnreachable: vi.fn().mockReturnValue(false),
       isRetryingConnection: vi.fn().mockReturnValue(false),

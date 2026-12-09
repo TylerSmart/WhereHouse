@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { ActionCenterService } from '../../../core/services/action-center/action-center.service';
+import { AuthService } from '../../../core/services/auth/auth.service';
 import { CheckoutLoadoutService } from '../../../core/services/checkout-loadout/checkout-loadout.service';
 import { ItemService } from '../../../core/services/item/item.service';
 import { MaintenanceService } from '../../../core/services/maintenance/maintenance.service';
@@ -69,6 +70,18 @@ describe('ActionCenterWorkspaceComponent', () => {
       imports: [ActionCenterWorkspaceComponent],
       providers: [
         provideRouter([]),
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: () => ({
+              id: 'u1',
+              email: 'u1@example.com',
+              username: 'u1',
+              isAdmin: true,
+              role: 'Admin',
+            }),
+          },
+        },
         { provide: ActionCenterService, useValue: mockActionCenterService },
         { provide: MaintenanceService, useValue: mockMaintenanceService },
         { provide: ItemService, useValue: mockItemService },

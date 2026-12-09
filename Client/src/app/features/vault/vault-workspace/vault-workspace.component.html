@@ -13,12 +13,14 @@
       </p>
     </div>
 
-    <div class="header-actions">
-      <button type="button" mat-stroked-button (click)="openCategoryManager()">
-        <mat-icon>category</mat-icon>
-        <span>Manage Categories &amp; Templates</span>
-      </button>
-    </div>
+    @if (isAdmin()) {
+      <div class="header-actions">
+        <button type="button" mat-stroked-button (click)="openCategoryManager()">
+          <mat-icon>category</mat-icon>
+          <span>Manage Categories &amp; Templates</span>
+        </button>
+      </div>
+    }
   </header>
 
   <nav class="section-tabs" aria-label="Vault sections">

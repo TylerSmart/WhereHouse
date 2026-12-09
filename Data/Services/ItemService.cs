@@ -1,3 +1,4 @@
+using App.Core.Authentication;
 using App.Core.Exceptions;
 using App.Core.Items;
 using App.Core.QrCodes;
@@ -639,6 +640,26 @@ public sealed class ItemService(AppDbContext dbContext, IFileStorageService file
         if (!IsItemAccessible(item, userId, allLocations))
         {
             throw new ForbiddenException();
+        }
+
+        var caller = await dbContext
+            .Users.AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(u => new { u.IsAdmin, u.Role })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var isAdmin =
+            caller is not null
+            && (
+                caller.IsAdmin
+                || string.Equals(caller.Role, AppRoles.Admin, StringComparison.OrdinalIgnoreCase)
+            );
+
+        if (!isAdmin && item.OwnerId != userId)
+        {
+            throw new ForbiddenException(
+                "Only an administrator or the item's owner can permanently delete an inventory item."
+            );
         }
 
         var hasChildren = await dbContext.InventoryItems.AnyAsync(

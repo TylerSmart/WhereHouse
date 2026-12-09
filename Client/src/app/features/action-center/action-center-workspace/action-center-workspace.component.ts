@@ -37,6 +37,7 @@ import {
   MaintenanceSummaryDto,
 } from '../../../core/models/maintenance.models';
 import { ActionCenterService } from '../../../core/services/action-center/action-center.service';
+import { AuthService } from '../../../core/services/auth/auth.service';
 import { CheckoutLoadoutService } from '../../../core/services/checkout-loadout/checkout-loadout.service';
 import { ItemService } from '../../../core/services/item/item.service';
 import { MaintenanceService } from '../../../core/services/maintenance/maintenance.service';
@@ -86,6 +87,9 @@ export class ActionCenterWorkspaceComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly authService = inject(AuthService);
+
+  readonly isAdmin = computed(() => Boolean(this.authService.currentUser()?.isAdmin));
 
   protected readonly NotificationChannelTypes = NotificationChannelTypes;
   protected readonly NOTIFICATION_CHANNEL_LABELS = NOTIFICATION_CHANNEL_LABELS;

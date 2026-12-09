@@ -36,6 +36,7 @@ import { ItemService } from '../../../core/services/item/item.service';
 import { LocationService } from '../../../core/services/location/location.service';
 import { LifecycleService } from '../../../core/services/lifecycle/lifecycle.service';
 import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
+import { AuthService } from '../../../core/services/auth/auth.service';
 import { LabelQueueService } from '../../../core/services/qrcode/label-queue.service';
 import { CategoryManagerDialogComponent } from '../category-manager-dialog/category-manager-dialog.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
@@ -115,7 +116,11 @@ export class DashboardComponent implements OnInit {
   private readonly actionCenterService = inject(ActionCenterService);
   private readonly shellCoordinator = inject(ShellCoordinatorService);
   private readonly labelQueueService = inject(LabelQueueService);
+  private readonly authService = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
+
+  readonly isAdmin = computed(() => Boolean(this.authService.currentUser()?.isAdmin));
+  readonly currentUserId = computed(() => this.authService.currentUser()?.id ?? null);
 
   readonly cartCount = computed(() => this.checkoutLoadoutService.cartItems().length);
   readonly actionCenterOverview = signal<ActionCenterOverviewDto | null>(null);

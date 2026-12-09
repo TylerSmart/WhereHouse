@@ -1,5 +1,6 @@
 using System.Text;
 using App.Core.ActionCenter;
+using App.Core.Authentication;
 using App.Core.Exceptions;
 using App.Core.Items;
 using App.Core.Maintenance;
@@ -337,6 +338,13 @@ public sealed class ActionCenterService(
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        if (request.IsSharedHouseholdChannel && !await IsUserAdminAsync(userId, cancellationToken))
+        {
+            throw new ForbiddenException(
+                "Administrator privileges are required to create shared household notification channels."
+            );
+        }
+
         ValidateChannelConfiguration(
             request.Name,
             request.ChannelType,
@@ -405,10 +413,18 @@ public sealed class ActionCenterService(
             return null;
         }
 
-        if (channel.OwnerId != userId)
+        var isAdmin = await IsUserAdminAsync(userId, cancellationToken);
+        if (channel.IsSharedHouseholdChannel ? !isAdmin : channel.OwnerId != userId)
         {
             throw new ForbiddenException(
                 "You do not have permission to modify this notification channel."
+            );
+        }
+
+        if (request.IsSharedHouseholdChannel && !channel.IsSharedHouseholdChannel && !isAdmin)
+        {
+            throw new ForbiddenException(
+                "Administrator privileges are required to configure shared household notification channels."
             );
         }
 
@@ -487,7 +503,8 @@ public sealed class ActionCenterService(
             return false;
         }
 
-        if (channel.OwnerId != userId)
+        var isAdmin = await IsUserAdminAsync(userId, cancellationToken);
+        if (channel.IsSharedHouseholdChannel ? !isAdmin : channel.OwnerId != userId)
         {
             throw new ForbiddenException(
                 "You do not have permission to delete this notification channel."
@@ -1516,5 +1533,20 @@ public sealed class ActionCenterService(
         }
 
         return true;
+    }
+
+    private async Task<bool> IsUserAdminAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var user = await dbContext
+            .Users.AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(u => new { u.IsAdmin, u.Role })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return user is not null
+            && (
+                user.IsAdmin
+                || string.Equals(user.Role, AppRoles.Admin, StringComparison.OrdinalIgnoreCase)
+            );
     }
 }

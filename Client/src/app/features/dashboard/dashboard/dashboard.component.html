@@ -193,14 +193,16 @@
                   <mat-icon>print</mat-icon>
                   <span class="btn-label">Label</span>
                 </button>
-                <button
-                  mat-icon-button
-                  (click)="deleteNode(active)"
-                  matTooltip="Delete"
-                  color="warn"
-                >
-                  <mat-icon>delete</mat-icon>
-                </button>
+                @if (isAdmin()) {
+                  <button
+                    mat-icon-button
+                    (click)="deleteNode(active)"
+                    matTooltip="Delete"
+                    color="warn"
+                  >
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                }
               </div>
             </div>
 
@@ -598,15 +600,17 @@
                               <mat-icon>drive_file_move</mat-icon>
                               <span class="btn-label">Move</span>
                             </button>
-                            <mat-divider></mat-divider>
-                            <button
-                              mat-menu-item
-                              class="destructive-menu-item"
-                              (click)="deleteNode(node)"
-                            >
-                              <mat-icon color="warn">delete</mat-icon>
-                              <span>Delete</span>
-                            </button>
+                            @if (isAdmin()) {
+                              <mat-divider></mat-divider>
+                              <button
+                                mat-menu-item
+                                class="destructive-menu-item"
+                                (click)="deleteNode(node)"
+                              >
+                                <mat-icon color="warn">delete</mat-icon>
+                                <span>Delete</span>
+                              </button>
+                            }
                           </mat-menu>
                         </div>
                       </div>
@@ -952,15 +956,17 @@
                                 <mat-icon>inventory_2</mat-icon>
                                 <span>Archive to Graveyard...</span>
                               </button>
-                              <mat-divider></mat-divider>
-                              <button
-                                mat-menu-item
-                                class="destructive-menu-item"
-                                (click)="deleteItem(item)"
-                              >
-                                <mat-icon color="warn">delete</mat-icon>
-                                <span>Delete</span>
-                              </button>
+                              @if (isAdmin() || item.ownerId === currentUserId()) {
+                                <mat-divider></mat-divider>
+                                <button
+                                  mat-menu-item
+                                  class="destructive-menu-item"
+                                  (click)="deleteItem(item)"
+                                >
+                                  <mat-icon color="warn">delete</mat-icon>
+                                  <span>Delete</span>
+                                </button>
+                              }
                             </mat-menu>
                           </div>
                         </div>

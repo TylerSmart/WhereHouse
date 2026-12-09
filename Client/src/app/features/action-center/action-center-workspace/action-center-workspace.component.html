@@ -804,9 +804,11 @@
               </mat-select>
             </mat-form-field>
 
-            <mat-checkbox [(ngModel)]="newIsSharedHouseholdChannel">
-              Shared Household Channel (Strips secret gift items)
-            </mat-checkbox>
+            @if (isAdmin()) {
+              <mat-checkbox [(ngModel)]="newIsSharedHouseholdChannel">
+                Shared Household Channel (Strips secret gift items)
+              </mat-checkbox>
+            }
 
             @if (
               newChannelType === NotificationChannelTypes.Ntfy ||
@@ -873,18 +875,24 @@
                   <mat-icon>bolt</mat-icon>
                   <span>Test</span>
                 </button>
-                <mat-slide-toggle [checked]="c.isEnabled" (change)="toggleChannelEnabled(c)">
+                <mat-slide-toggle
+                  [checked]="c.isEnabled"
+                  [disabled]="c.isSharedHouseholdChannel && !isAdmin()"
+                  (change)="toggleChannelEnabled(c)"
+                >
                   Enabled
                 </mat-slide-toggle>
-                <button
-                  mat-icon-button
-                  color="warn"
-                  type="button"
-                  (click)="deleteChannel(c.id)"
-                  aria-label="Delete channel"
-                >
-                  <mat-icon>delete</mat-icon>
-                </button>
+                @if (!c.isSharedHouseholdChannel || isAdmin()) {
+                  <button
+                    mat-icon-button
+                    color="warn"
+                    type="button"
+                    (click)="deleteChannel(c.id)"
+                    aria-label="Delete channel"
+                  >
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                }
               </div>
             </article>
           }

@@ -15,6 +15,7 @@ import {
   WhereHouseExportBundleDto,
 } from '../../../core/models/intake-portability.models';
 import { CategoryService } from '../../../core/services/category/category.service';
+import { AuthService } from '../../../core/services/auth/auth.service';
 import { InsuranceService } from '../../../core/services/insurance/insurance.service';
 import { IntakePortabilityService } from '../../../core/services/intake-portability/intake-portability.service';
 import { LocationService } from '../../../core/services/location/location.service';
@@ -110,6 +111,18 @@ describe('VaultWorkspaceComponent', () => {
         { provide: IntakePortabilityService, useValue: mockIntakeService },
         { provide: LocationService, useValue: mockLocationService },
         { provide: CategoryService, useValue: mockCategoryService },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: () => ({
+              id: 'u1',
+              email: 'u1@example.com',
+              username: 'u1',
+              isAdmin: true,
+              role: 'Admin',
+            }),
+          },
+        },
         { provide: MatSnackBar, useValue: mockSnackBar },
         { provide: MatDialog, useValue: mockDialog },
         {

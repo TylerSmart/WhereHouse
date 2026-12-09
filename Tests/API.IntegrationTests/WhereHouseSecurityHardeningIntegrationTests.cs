@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using App.Core.ActionCenter;
 using App.Core.Authentication;
+using App.Core.Categories;
 using App.Core.Items;
 using App.Core.Locations;
 using App.Core.Portability;
@@ -152,5 +154,205 @@ public sealed class WhereHouseSecurityHardeningIntegrationTests
         Assert.IsNull(entry.EntityId);
         Assert.AreEqual("Private Item", entry.EntityName);
         Assert.IsNull(entry.EntityShortCode);
+    }
+
+    [TestMethod]
+    public async Task NonAdminIsBlockedFromAdminResources_AndUserDeletionReassignsHouseholdOwnership()
+    {
+        using var factory = new AppWebApplicationFactory().WithWebHostBuilder(builder =>
+            builder.UseSetting("Authentication:Registration:Mode", "Open")
+        );
+
+        using var adminClient = factory.CreateClient();
+        var adminReg = await adminClient.PostAsJsonAsync(
+            "/api/auth/register",
+            new RegisterRequest("rbadmin@example.com", "rbadmin", "Password123!")
+        );
+        adminReg.EnsureSuccessStatusCode();
+        var adminAuth = await adminReg.Content.ReadFromJsonAsync<AuthResponse>();
+        Assert.IsNotNull(adminAuth);
+        Assert.IsTrue(adminAuth.IsAdmin);
+        Assert.AreEqual(AppRoles.Admin, adminAuth.Role);
+        adminClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            adminAuth.Token
+        );
+
+        using var memberClient = factory.CreateClient();
+        var memberReg = await memberClient.PostAsJsonAsync(
+            "/api/auth/register",
+            new RegisterRequest("rbmember@example.com", "rbmember", "Password123!")
+        );
+        memberReg.EnsureSuccessStatusCode();
+        var memberAuth = await memberReg.Content.ReadFromJsonAsync<AuthResponse>();
+        Assert.IsNotNull(memberAuth);
+        Assert.IsFalse(memberAuth.IsAdmin);
+        Assert.AreEqual(AppRoles.User, memberAuth.Role);
+        memberClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            memberAuth.Token
+        );
+
+        // Admin creates a location, public item, category, and shared notification channel
+        var adminLocResp = await adminClient.PostAsJsonAsync(
+            "/api/locations",
+            new CreateLocationNodeRequest("Main Garage", LocationNodeType.FixedLocation)
+        );
+        adminLocResp.EnsureSuccessStatusCode();
+        var adminLoc = await adminLocResp.Content.ReadFromJsonAsync<LocationNodeDto>();
+        Assert.IsNotNull(adminLoc);
+
+        var adminCatResp = await adminClient.PostAsJsonAsync(
+            "/api/categories",
+            new CreateCategoryRequest("Tools")
+        );
+        adminCatResp.EnsureSuccessStatusCode();
+        var adminCat = await adminCatResp.Content.ReadFromJsonAsync<CategoryDto>();
+        Assert.IsNotNull(adminCat);
+
+        var adminItemResp = await adminClient.PostAsJsonAsync(
+            "/api/items",
+            new CreateItemRequest(
+                "Table Saw",
+                ItemType.Unique,
+                HomeLocationId: adminLoc.Id,
+                CategoryId: adminCat.Id
+            )
+        );
+        adminItemResp.EnsureSuccessStatusCode();
+        var adminItem = await adminItemResp.Content.ReadFromJsonAsync<ItemDto>();
+        Assert.IsNotNull(adminItem);
+
+        var sharedChannelResp = await adminClient.PostAsJsonAsync(
+            "/api/action-center/channels",
+            new CreateNotificationChannelRequest(
+                "Household Alerts",
+                NotificationChannelType.Ntfy,
+                IsEnabled: true,
+                IsSharedHouseholdChannel: true,
+                EndpointUrl: "https://ntfy.sh/wh-household-test"
+            )
+        );
+        sharedChannelResp.EnsureSuccessStatusCode();
+        var sharedChannel =
+            await sharedChannelResp.Content.ReadFromJsonAsync<NotificationChannelDto>();
+        Assert.IsNotNull(sharedChannel);
+
+        // Member is blocked from deleting locations, mutating categories, deleting admin's item,
+        // or creating/deleting shared household notification channels
+        Assert.AreEqual(
+            HttpStatusCode.Forbidden,
+            (await memberClient.DeleteAsync($"/api/locations/{adminLoc.Id}")).StatusCode
+        );
+        Assert.AreEqual(
+            HttpStatusCode.Forbidden,
+            (
+                await memberClient.PostAsJsonAsync(
+                    "/api/categories",
+                    new CreateCategoryRequest("Member Category")
+                )
+            ).StatusCode
+        );
+        Assert.AreEqual(
+            HttpStatusCode.Forbidden,
+            (
+                await memberClient.PutAsJsonAsync(
+                    $"/api/categories/{adminCat.Id}",
+                    new UpdateCategoryRequest("Renamed Tools")
+                )
+            ).StatusCode
+        );
+        Assert.AreEqual(
+            HttpStatusCode.Forbidden,
+            (await memberClient.DeleteAsync($"/api/categories/{adminCat.Id}")).StatusCode
+        );
+        Assert.AreEqual(
+            HttpStatusCode.Forbidden,
+            (await memberClient.DeleteAsync($"/api/items/{adminItem.Id}")).StatusCode
+        );
+        Assert.AreEqual(
+            HttpStatusCode.Forbidden,
+            (
+                await memberClient.PostAsJsonAsync(
+                    "/api/action-center/channels",
+                    new CreateNotificationChannelRequest(
+                        "Unauthorized Shared",
+                        NotificationChannelType.Ntfy,
+                        IsEnabled: true,
+                        IsSharedHouseholdChannel: true,
+                        EndpointUrl: "https://ntfy.sh/wh-unauth"
+                    )
+                )
+            ).StatusCode
+        );
+        Assert.AreEqual(
+            HttpStatusCode.Forbidden,
+            (
+                await memberClient.DeleteAsync($"/api/action-center/channels/{sharedChannel.Id}")
+            ).StatusCode
+        );
+
+        // Member CAN create and delete their own item and their own personal channel
+        var memberLocResp = await memberClient.PostAsJsonAsync(
+            "/api/locations",
+            new CreateLocationNodeRequest("Member Shed", LocationNodeType.FixedLocation)
+        );
+        memberLocResp.EnsureSuccessStatusCode();
+        var memberLoc = await memberLocResp.Content.ReadFromJsonAsync<LocationNodeDto>();
+        Assert.IsNotNull(memberLoc);
+
+        var memberOwnItemResp = await memberClient.PostAsJsonAsync(
+            "/api/items",
+            new CreateItemRequest(
+                "Member Disposable Draft",
+                ItemType.Unique,
+                HomeLocationId: memberLoc.Id
+            )
+        );
+        memberOwnItemResp.EnsureSuccessStatusCode();
+        var memberOwnItem = await memberOwnItemResp.Content.ReadFromJsonAsync<ItemDto>();
+        Assert.IsNotNull(memberOwnItem);
+
+        var memberOwnDeleteResp = await memberClient.DeleteAsync($"/api/items/{memberOwnItem.Id}");
+        Assert.AreEqual(HttpStatusCode.NoContent, memberOwnDeleteResp.StatusCode);
+
+        // Member creates a surviving item in their location before Admin removes them
+        var survivingItemResp = await memberClient.PostAsJsonAsync(
+            "/api/items",
+            new CreateItemRequest("Household Drill", ItemType.Unique, HomeLocationId: memberLoc.Id)
+        );
+        survivingItemResp.EnsureSuccessStatusCode();
+        var survivingItem = await survivingItemResp.Content.ReadFromJsonAsync<ItemDto>();
+        Assert.IsNotNull(survivingItem);
+
+        // Admin deletes member; owned location and item are reassigned cleanly to admin
+        var deleteMemberResp = await adminClient.DeleteAsync($"/api/account/users/{memberAuth.Id}");
+        Assert.AreEqual(HttpStatusCode.NoContent, deleteMemberResp.StatusCode);
+
+        var reassignedLoc = await adminClient.GetFromJsonAsync<LocationNodeDto>(
+            $"/api/locations/{memberLoc.Id}"
+        );
+        Assert.IsNotNull(reassignedLoc);
+        Assert.AreEqual(adminAuth.Id, reassignedLoc.OwnerId);
+
+        var reassignedItem = await adminClient.GetFromJsonAsync<ItemDto>(
+            $"/api/items/{survivingItem.Id}"
+        );
+        Assert.IsNotNull(reassignedItem);
+        Assert.AreEqual(adminAuth.Id, reassignedItem.OwnerId);
+
+        // Admin can delete non-private item, category, and location
+        Assert.AreEqual(
+            HttpStatusCode.NoContent,
+            (await adminClient.DeleteAsync($"/api/items/{adminItem.Id}")).StatusCode
+        );
+        Assert.AreEqual(
+            HttpStatusCode.NoContent,
+            (await adminClient.DeleteAsync($"/api/categories/{adminCat.Id}")).StatusCode
+        );
+        Assert.AreEqual(
+            HttpStatusCode.NoContent,
+            (await adminClient.DeleteAsync($"/api/locations/{adminLoc.Id}")).StatusCode
+        );
     }
 }
