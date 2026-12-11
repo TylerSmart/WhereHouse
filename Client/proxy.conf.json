@@ -3,6 +3,14 @@
     "target": "http://localhost:5325",
     "secure": false,
     "changeOrigin": true,
+    "xfwd": true,
+    "logLevel": "silent"
+  },
+  "/.well-known": {
+    "target": "http://localhost:5325",
+    "secure": false,
+    "changeOrigin": true,
+    "xfwd": true,
     "logLevel": "silent"
   },
   "/HealthCheck.svc": {

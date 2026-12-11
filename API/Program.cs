@@ -346,6 +346,8 @@ app.MapPost("/api/_lenser/ingest", () => Results.Accepted())
     .RequireRateLimiting(RateLimitPolicies.TelemetryIngest)
     .ExcludeFromDescription();
 
+app.MapMcpOAuthDiscoveryEndpoints();
+
 app.MapMcp("/api/mcp")
     .RequireAuthorization(
         App.API.Authentication.AuthenticationServiceCollectionExtensions.McpAuthorizationPolicy
