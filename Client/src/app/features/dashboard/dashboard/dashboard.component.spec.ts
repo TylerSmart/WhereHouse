@@ -276,8 +276,11 @@ describe('DashboardComponent', () => {
     canShowInstallOption: ReturnType<typeof vi.fn>;
     updateAvailable: ReturnType<typeof vi.fn>;
     isApplyingUpdate: ReturnType<typeof vi.fn>;
+    canCheckForUpdate: ReturnType<typeof vi.fn>;
+    isCheckingForUpdate: ReturnType<typeof vi.fn>;
     promptInstall: ReturnType<typeof vi.fn>;
     applyUpdate: ReturnType<typeof vi.fn>;
+    checkForUpdateManually: ReturnType<typeof vi.fn>;
   };
 
   let mockDialog: {
@@ -355,8 +358,11 @@ describe('DashboardComponent', () => {
       canShowInstallOption: vi.fn().mockReturnValue(false),
       updateAvailable: vi.fn().mockReturnValue(false),
       isApplyingUpdate: vi.fn().mockReturnValue(false),
+      canCheckForUpdate: vi.fn().mockReturnValue(false),
+      isCheckingForUpdate: vi.fn().mockReturnValue(false),
       promptInstall: vi.fn(),
       applyUpdate: vi.fn(),
+      checkForUpdateManually: vi.fn(),
     };
 
     mockDialog = {

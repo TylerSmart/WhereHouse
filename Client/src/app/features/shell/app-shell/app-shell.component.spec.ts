@@ -26,6 +26,8 @@ describe('AppShellComponent', () => {
   const mockCanShowInstallOption = signal<boolean>(false);
   const mockUpdateAvailable = signal<boolean>(false);
   const mockIsApplyingUpdate = signal<boolean>(false);
+  const mockCanCheckForUpdate = signal<boolean>(false);
+  const mockIsCheckingForUpdate = signal<boolean>(false);
 
   const mockAuthService = {
     currentUser: () => ({ id: 'u1', username: 'warehouse_pro', email: 'pro@wherehouse.local' }),
@@ -54,8 +56,11 @@ describe('AppShellComponent', () => {
     canShowInstallOption: mockCanShowInstallOption.asReadonly(),
     updateAvailable: mockUpdateAvailable.asReadonly(),
     isApplyingUpdate: mockIsApplyingUpdate.asReadonly(),
+    canCheckForUpdate: mockCanCheckForUpdate.asReadonly(),
+    isCheckingForUpdate: mockIsCheckingForUpdate.asReadonly(),
     promptInstall: vi.fn(),
     applyUpdate: vi.fn(),
+    checkForUpdateManually: vi.fn(),
     setAppBadge: vi.fn().mockResolvedValue(undefined),
     clearAppBadge: vi.fn().mockResolvedValue(undefined),
   };
@@ -68,8 +73,16 @@ describe('AppShellComponent', () => {
     mockIsBackendUnreachable.set(false);
     mockIsRetryingConnection.set(false);
     mockCartItems.set([]);
+    mockCanShowInstallOption.set(false);
+    mockUpdateAvailable.set(false);
+    mockIsApplyingUpdate.set(false);
+    mockCanCheckForUpdate.set(false);
+    mockIsCheckingForUpdate.set(false);
     mockAuthService.logout.mockClear();
     mockAuthService.retryConnectionNow.mockClear();
+    mockPwaService.promptInstall.mockClear();
+    mockPwaService.applyUpdate.mockClear();
+    mockPwaService.checkForUpdateManually.mockClear();
 
     await TestBed.configureTestingModule({
       imports: [AppShellComponent],
@@ -169,5 +182,50 @@ describe('AppShellComponent', () => {
     fixture.detectChanges();
 
     expect(mainEl?.classList.contains('full-width')).toBe(false);
+  });
+
+  it('shows Check for Updates in user menu when installed without an update and swaps to Update App when ready', () => {
+    mockCanCheckForUpdate.set(true);
+    mockUpdateAvailable.set(false);
+    fixture.detectChanges();
+
+    const userMenuBtn = fixture.nativeElement.querySelector(
+      'button.user-profile-btn',
+    ) as HTMLButtonElement;
+    userMenuBtn.click();
+    fixture.detectChanges();
+
+    const checkBtn = document.querySelector(
+      '[data-testid="pwa-check-update-menu-item"]',
+    ) as HTMLButtonElement | null;
+    expect(checkBtn).toBeTruthy();
+    expect(checkBtn?.disabled).toBe(false);
+    expect(checkBtn?.textContent).toContain('Check for Updates');
+    expect(document.querySelector('[data-testid="pwa-update-menu-item"]')).toBeNull();
+
+    checkBtn?.click();
+    expect(mockPwaService.checkForUpdateManually).toHaveBeenCalledTimes(1);
+
+    mockIsCheckingForUpdate.set(true);
+    fixture.detectChanges();
+    userMenuBtn.click();
+    fixture.detectChanges();
+
+    const checkingBtn = document.querySelector(
+      '[data-testid="pwa-check-update-menu-item"]',
+    ) as HTMLButtonElement | null;
+    expect(checkingBtn?.disabled).toBe(true);
+    expect(checkingBtn?.textContent).toContain('Checking for Updates...');
+
+    (document.querySelector('.cdk-overlay-backdrop') as HTMLElement | null)?.click();
+    fixture.detectChanges();
+
+    mockUpdateAvailable.set(true);
+    fixture.detectChanges();
+    userMenuBtn.click();
+    fixture.detectChanges();
+
+    expect(document.querySelector('[data-testid="pwa-check-update-menu-item"]')).toBeNull();
+    expect(document.querySelector('[data-testid="pwa-update-menu-item"]')).toBeTruthy();
   });
 });
