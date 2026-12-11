@@ -56,6 +56,8 @@ describe('AppShellComponent', () => {
     isApplyingUpdate: mockIsApplyingUpdate.asReadonly(),
     promptInstall: vi.fn(),
     applyUpdate: vi.fn(),
+    setAppBadge: vi.fn().mockResolvedValue(undefined),
+    clearAppBadge: vi.fn().mockResolvedValue(undefined),
   };
 
   const mockDialog = {
@@ -96,6 +98,28 @@ describe('AppShellComponent', () => {
     expect(profileBtn).toBeTruthy();
     expect(profileBtn?.querySelector('mat-icon')?.textContent?.trim()).toBe('account_circle');
     expect(profileBtn?.textContent).toContain('warehouse_pro');
+    expect(mockPwaService.setAppBadge).toHaveBeenCalledWith(0);
+  });
+
+  it('syncs PWA app badge when Action Center alert count updates', () => {
+    mockPwaService.setAppBadge.mockClear();
+    shellCoordinator.actionCenterOverview.set({
+      totalAlertsCount: 3,
+      outOfPlaceCount: 1,
+      activeLoansCount: 0,
+      overdueLoansCount: 0,
+      maintenanceDueCount: 1,
+      maintenanceOverdueCount: 0,
+      expiringCoverageCount: 0,
+      lowStockCount: 1,
+      outOfPlaceItems: [],
+      externalLoans: [],
+      dueMaintenanceSchedules: [],
+      expiringCoverages: [],
+      lowStockItems: [],
+    });
+    fixture.detectChanges();
+    expect(mockPwaService.setAppBadge).toHaveBeenCalledWith(3);
   });
 
   it('should open Smart Search via Ctrl+K global shortcut', () => {

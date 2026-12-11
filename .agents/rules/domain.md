@@ -31,3 +31,6 @@
 - **"Secret / Gift Mode" Privacy (`IsPrivate`):**
   - Items or Containers marked `IsPrivate = true` are strictly visible **only** to their `OwnerId` (and explicitly shared users).
   - Every query (search, bin contents, item counts, QR scan, dashboard widgets) **must** filter out private records when queried by other household users.
+- **Notifications (`Ntfy`, `SlackWebhook`, `Pushover`, `SmtpEmail`, `DiscordWebhook`, & PWA Web Push):**
+  - Shared household notification channels must use non-private (`userId: null`) overviews so private items never leak.
+  - PWA Web Push digests and scheduled alerts via `IPushNotificationService` are strictly scoped per `userId` via `SendToUserAsync` using that user's own `GetOverviewInternalAsync(userId, ...)`.

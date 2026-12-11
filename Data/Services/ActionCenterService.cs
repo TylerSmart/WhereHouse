@@ -4,6 +4,7 @@ using App.Core.Authentication;
 using App.Core.Exceptions;
 using App.Core.Items;
 using App.Core.Maintenance;
+using App.Core.Push;
 using App.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,7 +12,8 @@ namespace App.Data.Services;
 
 public sealed class ActionCenterService(
     AppDbContext dbContext,
-    INotificationDispatcher notificationDispatcher
+    INotificationDispatcher notificationDispatcher,
+    IPushNotificationService? pushNotificationService = null
 ) : IActionCenterService
 {
     public async Task<ActionCenterOverviewDto> GetOverviewAsync(
@@ -631,8 +633,23 @@ public sealed class ActionCenterService(
                 .ToListAsync(cancellationToken);
         }
 
+        var now = DateTimeOffset.UtcNow;
+        var subject = $"WhereHouse — Household Digest ({now:MMM d, yyyy})";
+
         if (targets.Count == 0)
         {
+            if (!request.ChannelId.HasValue)
+            {
+                await TrySendUserPushDigestAsync(
+                    userId,
+                    request.CoverageWindowDays,
+                    $"WhereHouse — Your Digest ({now:MMM d, yyyy})",
+                    "wherehouse-digest",
+                    onlyWhenAlertsExist: false,
+                    cancellationToken
+                );
+            }
+
             return new NotificationDispatchResultDto(
                 0,
                 0,
@@ -643,8 +660,6 @@ public sealed class ActionCenterService(
             );
         }
 
-        var now = DateTimeOffset.UtcNow;
-        var subject = $"WhereHouse — Household Digest ({now:MMM d, yyyy})";
         var deliveries = new List<NotificationDeliveryLogDto>();
         var successCount = 0;
         var failureCount = 0;
@@ -725,6 +740,18 @@ public sealed class ActionCenterService(
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        if (!request.ChannelId.HasValue)
+        {
+            await TrySendUserPushDigestAsync(
+                userId,
+                request.CoverageWindowDays,
+                $"WhereHouse — Your Digest ({now:MMM d, yyyy})",
+                "wherehouse-digest",
+                onlyWhenAlertsExist: false,
+                cancellationToken
+            );
+        }
 
         return new NotificationDispatchResultDto(
             targets.Count,
@@ -883,6 +910,31 @@ public sealed class ActionCenterService(
         if (dispatchedCount > 0)
         {
             await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        if (pushNotificationService is not null)
+        {
+            var eligiblePushUserIds = await dbContext
+                .PushSubscriptions.AsNoTracking()
+                .Where(s =>
+                    s.IsEnabled
+                    && (!s.LastDeliveredAt.HasValue || s.LastDeliveredAt.Value <= cooldownCutoff)
+                )
+                .Select(s => s.UserId)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+
+            foreach (var pushUserId in eligiblePushUserIds)
+            {
+                await TrySendUserPushDigestAsync(
+                    pushUserId,
+                    30,
+                    $"WhereHouse Alerts ({utcNow:MMM d, yyyy})",
+                    "wherehouse-scheduled-alerts",
+                    onlyWhenAlertsExist: true,
+                    cancellationToken
+                );
+            }
         }
 
         return new NotificationDispatchResultDto(
@@ -1349,6 +1401,98 @@ public sealed class ActionCenterService(
         return sb.ToString().TrimEnd();
     }
 
+    private async Task TrySendUserPushDigestAsync(
+        Guid userId,
+        int coverageWindowDays,
+        string subject,
+        string tag,
+        bool onlyWhenAlertsExist,
+        CancellationToken cancellationToken
+    )
+    {
+        if (pushNotificationService is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var overview = await GetOverviewInternalAsync(
+                userId,
+                coverageWindowDays,
+                cancellationToken
+            );
+
+            if (onlyWhenAlertsExist && overview.TotalAlertsCount <= 0)
+            {
+                return;
+            }
+
+            var body = BuildPushSummaryBody(overview);
+            await pushNotificationService.SendToUserAsync(
+                userId,
+                new PushNotificationMessage(
+                    Title: subject,
+                    Body: TruncateForPush(body, 220),
+                    Url: "/action-center",
+                    Tag: tag,
+                    Urgency: PushNotificationUrgency.Normal
+                ),
+                cancellationToken
+            );
+        }
+        catch
+        {
+            // Push notification failures must not fail channel digests or scheduled runs
+        }
+    }
+
+    private static string BuildPushSummaryBody(ActionCenterOverviewDto overview)
+    {
+        if (overview.TotalAlertsCount <= 0)
+        {
+            return "All clear — 0 active Action Center alerts.";
+        }
+
+        var parts = new List<string>();
+        if (overview.OverdueLoansCount > 0)
+        {
+            parts.Add($"{overview.OverdueLoansCount} overdue loans");
+        }
+        if (overview.MaintenanceDueCount > 0)
+        {
+            parts.Add($"{overview.MaintenanceDueCount} maintenance due");
+        }
+        if (overview.ExpiringCoverageCount > 0)
+        {
+            parts.Add($"{overview.ExpiringCoverageCount} expiring coverages");
+        }
+        if (overview.LowStockCount > 0)
+        {
+            parts.Add($"{overview.LowStockCount} low stock");
+        }
+        if (overview.OutOfPlaceCount > 0)
+        {
+            parts.Add($"{overview.OutOfPlaceCount} out of place");
+        }
+
+        return parts.Count > 0
+            ? $"{overview.TotalAlertsCount} active alerts: {string.Join(" · ", parts)}"
+            : $"{overview.TotalAlertsCount} active Action Center alerts.";
+    }
+
+    private static string TruncateForPush(string? value, int maxLength)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return string.Empty;
+        }
+
+        return value.Length <= maxLength
+            ? value
+            : string.Concat(value.AsSpan(0, maxLength - 3), "...");
+    }
+
     private static void ValidateChannelConfiguration(
         string name,
         NotificationChannelType type,
@@ -1367,6 +1511,7 @@ public sealed class ActionCenterService(
         {
             case NotificationChannelType.Ntfy:
             case NotificationChannelType.SlackWebhook:
+            case NotificationChannelType.DiscordWebhook:
                 if (string.IsNullOrWhiteSpace(endpointUrl))
                 {
                     throw new ArgumentException(

@@ -250,4 +250,50 @@ public class ActionCenterAndAlertsE2ETests : WhereHouseE2ETestBase
         var snackbar = Page.Locator("mat-snack-bar-container, .mdc-snackbar");
         await Expect(snackbar).ToContainTextAsync("Digest sent!");
     }
+
+    [TestMethod]
+    [Timeout(DefaultTestTimeoutMs, CooperativeCancellation = true)]
+    public async Task ActionCenter_ChannelsTab_CreatesDiscordWebhookAndOpensPwaPushSettings()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..6];
+        await AuthenticateAsync(Page, $"disc_user_{suffix}", $"disc_{suffix}@example.com");
+
+        await Page.GotoAsync($"{Fixture.RootUri}/action-center?tab=channels");
+        var workspace = Page.Locator(".workspace-page");
+        await Expect(workspace).ToBeVisibleAsync();
+
+        // 1. Verify PWA Web Push status card & open Account Settings -> Notifications tab
+        await Expect(workspace.GetByTestId("pwa-push-card")).ToBeVisibleAsync();
+        await workspace.GetByTestId("manage-pwa-push-btn").ClickAsync();
+        var accountDialog = Page.Locator("app-account-settings-dialog");
+        await Expect(accountDialog.Locator("app-push-notifications-panel")).ToBeVisibleAsync();
+        await accountDialog.GetByRole(AriaRole.Button, new() { Name = "Done" }).ClickAsync();
+        await Expect(accountDialog).Not.ToBeVisibleAsync();
+
+        // 2. Create and test a Discord Webhook channel
+        await workspace.GetByTestId("add-channel-btn").ClickAsync();
+        var formCard = workspace.Locator(".channel-form-card");
+        await Expect(formCard).ToBeVisibleAsync();
+
+        await formCard.Locator("input[matinput]").Nth(0).FillAsync("Workshop Discord");
+        await formCard.Locator("mat-select").ClickAsync();
+        await Page.Locator("mat-option").Filter(new() { HasText = "Discord Webhook" }).ClickAsync();
+        await formCard
+            .Locator("input[matinput]")
+            .Nth(1)
+            .FillAsync("mock://discord.mock.local/api/webhooks/1/tok");
+        await formCard.Locator("button", new() { HasText = "Save Channel" }).ClickAsync();
+
+        var chanCard = workspace
+            .Locator("article.channel-card")
+            .Filter(new() { HasText = "Workshop Discord" });
+        await Expect(chanCard).ToBeVisibleAsync();
+        await Expect(chanCard).ToContainTextAsync("Discord Webhook");
+        await chanCard.Locator("button", new() { HasText = "Test" }).ClickAsync();
+        await Expect(
+                Page.Locator("mat-snack-bar-container")
+                    .Filter(new() { HasText = "Simulated 200 OK" })
+            )
+            .ToBeVisibleAsync();
+    }
 }

@@ -1,12 +1,15 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using App.Core.ActionCenter;
 using App.Core.Authentication;
 using App.Core.Checkouts;
 using App.Core.Items;
 using App.Core.Locations;
 using App.Core.Maintenance;
+using App.Core.Push;
+using App.Infrastructure.Push;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace App.API.IntegrationTests;
@@ -454,6 +457,134 @@ public sealed class Phase09ActionCenterAndNotificationsIntegrationTests
         StringAssert.DoesNotMatch(
             digestResult.DigestBodyPreview,
             new System.Text.RegularExpressions.Regex("Secret Birthday Gift Watch")
+        );
+    }
+
+    [TestMethod]
+    public async Task DiscordWebhook_AndPrivacyScopedWebPush_EnforceStrictPrivacyIsolation()
+    {
+        // 1. User A (Admin) registers a DiscordWebhook channel & tests it
+        using var clientA = _factory.CreateClient();
+        await RegisterAndAuthenticateAsync(clientA, "discord-user-a@example.com", "discordUserA");
+
+        var chanResp = await clientA.PostAsJsonAsync(
+            "/api/action-center/channels",
+            new CreateNotificationChannelRequest(
+                "Workshop Discord",
+                ChannelType: NotificationChannelType.DiscordWebhook,
+                EndpointUrl: "https://discord.example.com/api/webhooks/1/tok",
+                IsSharedHouseholdChannel: false
+            )
+        );
+        Assert.AreEqual(HttpStatusCode.Created, chanResp.StatusCode);
+        var chan = await chanResp.Content.ReadFromJsonAsync<NotificationChannelDto>();
+        Assert.IsNotNull(chan);
+        Assert.AreEqual(NotificationChannelType.DiscordWebhook, chan.ChannelType);
+
+        var testResp = await clientA.PostAsync($"/api/action-center/channels/{chan.Id}/test", null);
+        Assert.AreEqual(HttpStatusCode.OK, testResp.StatusCode);
+        var testLog = await testResp.Content.ReadFromJsonAsync<NotificationDeliveryLogDto>();
+        Assert.IsNotNull(testLog);
+        Assert.IsTrue(testLog.Success);
+        StringAssert.Contains(testLog.ResponseSummary ?? "", "Simulated 200 OK");
+
+        // User A creates a PRIVATE expiring-coverage item triggering an alert ONLY for User A
+        var privResp = await clientA.PostAsJsonAsync(
+            "/api/items",
+            new CreateItemRequest(
+                "Private Diamond Ring",
+                PurchasePrice: 1200m,
+                ReturnWindowEndDate: DateTimeOffset.UtcNow.AddDays(3),
+                IsPrivate: true
+            )
+        );
+        Assert.AreEqual(HttpStatusCode.Created, privResp.StatusCode);
+
+        // User A subscribes Device A to PWA Web Push
+        var (p256dhA, authA) = GenerateSubscriberKeys();
+        var subAResp = await clientA.PostAsJsonAsync(
+            "/api/push/subscriptions",
+            new RegisterPushSubscriptionRequest(
+                "https://push.example.com/wherehouse-user-a",
+                p256dhA,
+                authA,
+                "User A Phone"
+            )
+        );
+        Assert.AreEqual(HttpStatusCode.OK, subAResp.StatusCode);
+
+        // 2. User B logs in with NO items/alerts of their own and subscribes Device B
+        using var clientB = _factory.CreateClient();
+        await RegisterAndAuthenticateAsync(clientB, "push-user-b@example.com", "pushUserB");
+        var (p256dhB, authB) = GenerateSubscriberKeys();
+        var subBResp = await clientB.PostAsJsonAsync(
+            "/api/push/subscriptions",
+            new RegisterPushSubscriptionRequest(
+                "https://push.example.com/wherehouse-user-b",
+                p256dhB,
+                authB,
+                "User B Phone"
+            )
+        );
+        Assert.AreEqual(HttpStatusCode.OK, subBResp.StatusCode);
+
+        // 3. Process scheduled notifications -> pushes to User A ONLY (User B has 0 alerts, must NOT receive User A's private alert)
+        var schedResp = await clientA.PostAsync(
+            "/api/action-center/digest/process-scheduled",
+            null
+        );
+        Assert.AreEqual(HttpStatusCode.OK, schedResp.StatusCode);
+
+        var subsA = await clientA.GetFromJsonAsync<List<PushSubscriptionDto>>(
+            "/api/push/subscriptions"
+        );
+        Assert.IsNotNull(subsA);
+        Assert.HasCount(1, subsA);
+        Assert.IsNotNull(subsA[0].LastDeliveredAt);
+        StringAssert.Contains(subsA[0].LastDeliveryStatus ?? "", "201");
+
+        var subsB = await clientB.GetFromJsonAsync<List<PushSubscriptionDto>>(
+            "/api/push/subscriptions"
+        );
+        Assert.IsNotNull(subsB);
+        Assert.HasCount(1, subsB);
+        Assert.IsNull(
+            subsB[0].LastDeliveredAt,
+            "User B must NOT receive a scheduled push when only User A has private alerts."
+        );
+
+        // 4. Manual SendDigestNow (without ChannelId) also delivers privacy-scoped push to User A only
+        var firstDeliveredA = subsA[0].LastDeliveredAt;
+        var manualDigestResp = await clientA.PostAsJsonAsync(
+            "/api/action-center/digest/send",
+            new SendNotificationDigestRequest(ChannelId: null, CoverageWindowDays: 30)
+        );
+        Assert.AreEqual(HttpStatusCode.OK, manualDigestResp.StatusCode);
+
+        var subsAAfterManual = await clientA.GetFromJsonAsync<List<PushSubscriptionDto>>(
+            "/api/push/subscriptions"
+        );
+        Assert.IsNotNull(subsAAfterManual);
+        Assert.IsTrue(subsAAfterManual[0].LastDeliveredAt >= firstDeliveredA);
+
+        var subsBAfterManual = await clientB.GetFromJsonAsync<List<PushSubscriptionDto>>(
+            "/api/push/subscriptions"
+        );
+        Assert.IsNotNull(subsBAfterManual);
+        Assert.IsNull(subsBAfterManual[0].LastDeliveredAt);
+    }
+
+    private static (string P256dh, string Auth) GenerateSubscriberKeys()
+    {
+        using var ecdh = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
+        var p = ecdh.ExportParameters(false);
+        var pub = new byte[65];
+        pub[0] = 0x04;
+        Buffer.BlockCopy(p.Q.X!, 0, pub, 33 - p.Q.X!.Length, p.Q.X!.Length);
+        Buffer.BlockCopy(p.Q.Y!, 0, pub, 65 - p.Q.Y!.Length, p.Q.Y!.Length);
+        return (
+            WebPushCrypto.Base64UrlEncode(pub),
+            WebPushCrypto.Base64UrlEncode(RandomNumberGenerator.GetBytes(16))
         );
     }
 }

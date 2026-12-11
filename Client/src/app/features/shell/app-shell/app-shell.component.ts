@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -109,6 +109,10 @@ export class AppShellComponent implements OnInit {
         clearTimeout(this.remountTimerId);
         this.remountTimerId = null;
       }
+    });
+
+    effect(() => {
+      void this.pwaService.setAppBadge(this.actionCenterAlertCount());
     });
   }
 

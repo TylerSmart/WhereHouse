@@ -39,6 +39,10 @@ public sealed class NotificationDispatcher(HttpClient httpClient) : INotificatio
                     command,
                     cancellationToken
                 ),
+                NotificationChannelType.DiscordWebhook => await DispatchDiscordAsync(
+                    command,
+                    cancellationToken
+                ),
                 NotificationChannelType.Pushover => await DispatchPushoverAsync(
                     command,
                     cancellationToken
@@ -139,6 +143,70 @@ public sealed class NotificationDispatcher(HttpClient httpClient) : INotificatio
             response.IsSuccessStatusCode,
             $"HTTP {(int)response.StatusCode} {response.ReasonPhrase}"
         );
+    }
+
+    private async Task<NotificationTransportOutcome> DispatchDiscordAsync(
+        NotificationDispatchCommand command,
+        CancellationToken cancellationToken
+    )
+    {
+        if (
+            string.IsNullOrWhiteSpace(command.EndpointUrl)
+            || !Uri.TryCreate(command.EndpointUrl, UriKind.Absolute, out var uri)
+        )
+        {
+            return new NotificationTransportOutcome(
+                false,
+                "Invalid or missing Discord webhook URL."
+            );
+        }
+
+        if (IsSimulatedEndpoint(uri))
+        {
+            return new NotificationTransportOutcome(
+                true,
+                $"Simulated 200 OK (DiscordWebhook -> {uri.Host})"
+            );
+        }
+
+        if (await ValidateWebhookTargetAsync(uri, cancellationToken) is { } ssrfError)
+        {
+            return new NotificationTransportOutcome(false, ssrfError);
+        }
+
+        var payload = new
+        {
+            username = "WhereHouse",
+            embeds = new[]
+            {
+                new
+                {
+                    title = Truncate(command.Subject, 256),
+                    description = Truncate(command.MessageBody, 4096),
+                    color = 0x3B82F6,
+                    footer = new { text = $"WhereHouse · {command.ChannelName}" },
+                    timestamp = DateTimeOffset.UtcNow.ToString("O"),
+                },
+            },
+        };
+
+        var response = await httpClient.PostAsJsonAsync(uri, payload, cancellationToken);
+        return new NotificationTransportOutcome(
+            response.IsSuccessStatusCode,
+            $"HTTP {(int)response.StatusCode} {response.ReasonPhrase}"
+        );
+    }
+
+    private static string Truncate(string? value, int maxLength)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return string.Empty;
+        }
+
+        return value.Length <= maxLength
+            ? value
+            : string.Concat(value.AsSpan(0, maxLength - 3), "...");
     }
 
     private async Task<NotificationTransportOutcome> DispatchPushoverAsync(
@@ -268,7 +336,10 @@ public sealed class NotificationDispatcher(HttpClient httpClient) : INotificatio
         return string.Equals(host, "mock.local", StringComparison.OrdinalIgnoreCase)
             || host.EndsWith(".mock.local", StringComparison.OrdinalIgnoreCase)
             || string.Equals(host, "example.com", StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith(".example.com", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(host, "example", StringComparison.OrdinalIgnoreCase)
             || host.EndsWith(".example", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(host, "invalid", StringComparison.OrdinalIgnoreCase)
             || host.EndsWith(".invalid", StringComparison.OrdinalIgnoreCase);
     }
 

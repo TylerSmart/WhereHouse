@@ -16,6 +16,7 @@ import { lenserInterceptor, provideLenser } from '@tylersmart/lenser-angular';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { AuthService } from './core/services/auth/auth.service';
+import { PushNotificationService } from './core/services/push-notification/push-notification.service';
 import { PwaService } from './core/services/pwa/pwa.service';
 import { ThemeService } from './core/services/theme/theme.service';
 
@@ -53,6 +54,7 @@ export const appConfig: ApplicationConfig = {
       );
       inject(PwaService);
       inject(ThemeService);
+      inject(PushNotificationService);
       return inject(AuthService).initAuth();
     }),
   ],

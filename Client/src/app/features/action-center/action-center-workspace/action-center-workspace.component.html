@@ -769,19 +769,50 @@
     <div class="channels-tab">
       <div class="m3-surface-card channels-header">
         <p class="desc-text">
-          Configure webhook and push providers (ntfy, Slack, Pushover, SMTP) for household digests
-          and real-time alerts.
+          Configure webhook and push providers (ntfy, Slack, Discord, Pushover, SMTP) for household
+          digests and real-time alerts.
         </p>
         <button
           mat-flat-button
           color="primary"
           type="button"
+          data-testid="add-channel-btn"
           (click)="channelFormOpen.set(!channelFormOpen())"
         >
           <mat-icon>{{ channelFormOpen() ? 'remove' : 'add' }}</mat-icon>
           <span>{{ channelFormOpen() ? 'Cancel' : 'Add Notification Channel' }}</span>
         </button>
       </div>
+
+      <article class="m3-surface-card channel-card" data-testid="pwa-push-card">
+        <div class="chan-info">
+          <div class="chan-title-row">
+            <span class="chan-name">PWA Web Push (This Device)</span>
+            <span class="chan-type-badge">
+              {{
+                pushService.isCurrentDeviceSubscribed()
+                  ? 'Subscribed'
+                  : enabledPushDeviceCount() + ' enabled'
+              }}
+            </span>
+          </div>
+          <span class="chan-sub">
+            Receive privacy-scoped browser &amp; mobile push alerts for your overdue loans,
+            maintenance, and digests.
+          </span>
+        </div>
+        <div class="chan-controls">
+          <button
+            mat-stroked-button
+            type="button"
+            data-testid="manage-pwa-push-btn"
+            (click)="openPushNotificationsSettings()"
+          >
+            <mat-icon>notifications_active</mat-icon>
+            <span>Manage PWA Push Devices</span>
+          </button>
+        </div>
+      </article>
 
       @if (channelFormOpen()) {
         <div class="m3-surface-card channel-form-card">
@@ -799,6 +830,9 @@
                 <mat-option [value]="NotificationChannelTypes.SlackWebhook"
                   >Slack Webhook</mat-option
                 >
+                <mat-option [value]="NotificationChannelTypes.DiscordWebhook"
+                  >Discord Webhook</mat-option
+                >
                 <mat-option [value]="NotificationChannelTypes.Pushover">Pushover</mat-option>
                 <mat-option [value]="NotificationChannelTypes.SmtpEmail">Email (SMTP)</mat-option>
               </mat-select>
@@ -812,11 +846,22 @@
 
             @if (
               newChannelType === NotificationChannelTypes.Ntfy ||
-              newChannelType === NotificationChannelTypes.SlackWebhook
+              newChannelType === NotificationChannelTypes.SlackWebhook ||
+              newChannelType === NotificationChannelTypes.DiscordWebhook
             ) {
               <mat-form-field appearance="outline" class="col-span-2">
                 <mat-label>Webhook / Endpoint URL</mat-label>
-                <input matInput [(ngModel)]="newEndpointUrl" placeholder="https://ntfy.sh/..." />
+                <input
+                  matInput
+                  [(ngModel)]="newEndpointUrl"
+                  [placeholder]="
+                    newChannelType === NotificationChannelTypes.DiscordWebhook
+                      ? 'https://discord.com/api/webhooks/...'
+                      : newChannelType === NotificationChannelTypes.SlackWebhook
+                        ? 'https://hooks.slack.com/services/...'
+                        : 'https://ntfy.sh/...'
+                  "
+                />
               </mat-form-field>
             }
 
@@ -847,7 +892,7 @@
             <mat-icon>cell_tower</mat-icon>
           </div>
           <h3>No notification channels configured</h3>
-          <p>Add an ntfy, Slack, Pushover, or SMTP channel above.</p>
+          <p>Add an ntfy, Slack, Discord, Pushover, or SMTP channel above.</p>
         </div>
       } @else {
         <div class="channels-list">

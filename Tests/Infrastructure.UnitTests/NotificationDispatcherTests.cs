@@ -308,4 +308,56 @@ public sealed class NotificationDispatcherTests
         Assert.IsFalse(result.Success);
         StringAssert.Contains(result.ResponseSummary, "HTTP 500");
     }
+
+    [TestMethod]
+    public async Task DispatchAsync_DiscordWebhook_PostsEmbedAndHandlesMockAndSsrf()
+    {
+        string? capturedBody = null;
+        var handler = new MockHttpMessageHandler(
+            async (req, ct) =>
+            {
+                capturedBody = await req.Content!.ReadAsStringAsync(ct);
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+        );
+
+        var dispatcher = new NotificationDispatcher(new HttpClient(handler));
+
+        var realCommand = new NotificationDispatchCommand(
+            NotificationChannelType.DiscordWebhook,
+            "Household Discord",
+            "https://discord.com/api/webhooks/123456/abcdef",
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            true,
+            new string('W', 300),
+            "2 overdue loans"
+        );
+
+        var realResult = await dispatcher.DispatchAsync(realCommand);
+        Assert.IsTrue(realResult.Success);
+        Assert.IsNotNull(capturedBody);
+        StringAssert.Contains(capturedBody, "\"username\":\"WhereHouse\"");
+        StringAssert.Contains(capturedBody, "\"color\":3900150");
+        StringAssert.Contains(capturedBody, "WhereHouse \\u00B7 Household Discord");
+
+        var ssrfCommand = realCommand with
+        {
+            EndpointUrl = "http://127.0.0.1:9000/api/webhooks/1/2",
+        };
+        var ssrfResult = await dispatcher.DispatchAsync(ssrfCommand);
+        Assert.IsFalse(ssrfResult.Success);
+
+        var subExampleCommand = realCommand with
+        {
+            EndpointUrl = "https://discord.example.com/api/webhooks/1/2",
+        };
+        var subExampleResult = await dispatcher.DispatchAsync(subExampleCommand);
+        Assert.IsTrue(subExampleResult.Success);
+        StringAssert.Contains(subExampleResult.ResponseSummary, "Simulated 200 OK");
+    }
 }

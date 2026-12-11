@@ -1,8 +1,10 @@
 using App.Core.ActionCenter;
 using App.Core.Authentication;
+using App.Core.Push;
 using App.Core.Storage;
 using App.Infrastructure.Authentication;
 using App.Infrastructure.Notifications;
+using App.Infrastructure.Push;
 using App.Infrastructure.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,6 +37,9 @@ public static class InfrastructureServiceCollectionExtensions
             .ConfigurePrimaryHttpMessageHandler(() =>
                 new HttpClientHandler { AllowAutoRedirect = false }
             );
+
+        services.Configure<WebPushOptions>(configuration.GetSection(WebPushOptions.SectionName));
+        services.AddHttpClient<IWebPushClient, WebPushClient>();
 
         return services;
     }

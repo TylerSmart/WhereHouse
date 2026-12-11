@@ -36,11 +36,13 @@ import {
   MaintenanceScheduleDto,
   MaintenanceSummaryDto,
 } from '../../../core/models/maintenance.models';
+import { AccountService } from '../../../core/services/account/account.service';
 import { ActionCenterService } from '../../../core/services/action-center/action-center.service';
 import { AuthService } from '../../../core/services/auth/auth.service';
 import { CheckoutLoadoutService } from '../../../core/services/checkout-loadout/checkout-loadout.service';
 import { ItemService } from '../../../core/services/item/item.service';
 import { MaintenanceService } from '../../../core/services/maintenance/maintenance.service';
+import { PushNotificationService } from '../../../core/services/push-notification/push-notification.service';
 import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
 
 export type ActionCenterTab = 'alerts' | 'maintenance' | 'channels' | 'history';
@@ -79,9 +81,11 @@ interface MaintenancePreset {
 })
 export class ActionCenterWorkspaceComponent implements OnInit {
   private readonly actionCenterService = inject(ActionCenterService);
+  private readonly accountService = inject(AccountService);
   private readonly checkoutLoadoutService = inject(CheckoutLoadoutService);
   private readonly maintenanceService = inject(MaintenanceService);
   private readonly itemService = inject(ItemService);
+  protected readonly pushService = inject(PushNotificationService);
   private readonly shellCoordinator = inject(ShellCoordinatorService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -90,6 +94,9 @@ export class ActionCenterWorkspaceComponent implements OnInit {
   private readonly authService = inject(AuthService);
 
   readonly isAdmin = computed(() => Boolean(this.authService.currentUser()?.isAdmin));
+  readonly enabledPushDeviceCount = computed(
+    () => this.pushService.subscriptions().filter((s) => s.isEnabled).length,
+  );
 
   protected readonly NotificationChannelTypes = NotificationChannelTypes;
   protected readonly NOTIFICATION_CHANNEL_LABELS = NOTIFICATION_CHANNEL_LABELS;
@@ -290,6 +297,11 @@ export class ActionCenterWorkspaceComponent implements OnInit {
           duration: 4000,
         }),
     });
+    void this.pushService.loadState();
+  }
+
+  openPushNotificationsSettings(): void {
+    this.accountService.openAccountSettingsDialog('notifications');
   }
 
   loadDeliveries(): void {

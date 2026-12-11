@@ -1,11 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
+import { AccountService } from '../../../core/services/account/account.service';
 import { ActionCenterService } from '../../../core/services/action-center/action-center.service';
 import { AuthService } from '../../../core/services/auth/auth.service';
 import { CheckoutLoadoutService } from '../../../core/services/checkout-loadout/checkout-loadout.service';
 import { ItemService } from '../../../core/services/item/item.service';
 import { MaintenanceService } from '../../../core/services/maintenance/maintenance.service';
+import { PushNotificationService } from '../../../core/services/push-notification/push-notification.service';
 import { ActionCenterWorkspaceComponent } from './action-center-workspace.component';
 
 describe('ActionCenterWorkspaceComponent', () => {
@@ -82,6 +85,20 @@ describe('ActionCenterWorkspaceComponent', () => {
             }),
           },
         },
+        {
+          provide: AccountService,
+          useValue: { openAccountSettingsDialog: vi.fn() },
+        },
+        {
+          provide: PushNotificationService,
+          useValue: {
+            isSupported: signal(true),
+            permission: signal('default'),
+            isCurrentDeviceSubscribed: signal(false),
+            subscriptions: signal([]),
+            loadState: vi.fn().mockResolvedValue(undefined),
+          },
+        },
         { provide: ActionCenterService, useValue: mockActionCenterService },
         { provide: MaintenanceService, useValue: mockMaintenanceService },
         { provide: ItemService, useValue: mockItemService },
@@ -103,5 +120,9 @@ describe('ActionCenterWorkspaceComponent', () => {
 
     component.setActiveTab('channels');
     expect(mockActionCenterService.getChannels).toHaveBeenCalled();
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="manage-pwa-push-btn"]'),
+    ).not.toBeNull();
   });
 });

@@ -15,6 +15,8 @@ export const APP_LOGIN_SUBTITLE = 'Sign in to manage your household & workshop i
 export const APP_REGISTER_SUBTITLE =
   'Create an account to organize rooms, storage bins, loadouts, and QR labels';
 export const APP_PWA_SUBTITLE = 'Add to your Home Screen for quick, full-screen access';
+export const APP_PUSH_DESCRIPTION =
+  'Receive privacy-scoped push notifications on this device for your Action Center alerts and scheduled digests.';
 export const APP_PWA_SUPPRESS_UPDATE_URL_SEGMENTS: readonly string[] = [];
 
 export const APP_PREVIEW_HEADING = 'WhereHouse Inventory';

@@ -5,6 +5,7 @@ export const NotificationChannelTypes = {
   SlackWebhook: 1,
   Pushover: 2,
   SmtpEmail: 3,
+  DiscordWebhook: 4,
 } as const;
 
 export type NotificationChannelType =
@@ -15,6 +16,7 @@ export const NOTIFICATION_CHANNEL_LABELS: Record<NotificationChannelType, string
   [NotificationChannelTypes.SlackWebhook]: 'Slack Webhook',
   [NotificationChannelTypes.Pushover]: 'Pushover',
   [NotificationChannelTypes.SmtpEmail]: 'Email (SMTP)',
+  [NotificationChannelTypes.DiscordWebhook]: 'Discord Webhook',
 };
 
 export const NotificationEventTypes = {
