@@ -24,6 +24,23 @@ public sealed class PushNotificationsE2ETests : WhereHouseE2ETestBase
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var token = await AuthenticateAsync(Page, $"push_{suffix}", $"push_{suffix}@example.com");
 
+        // First verify the empty state renders without a stuck loading spinner when 0 devices exist.
+        await Page.Locator("button.user-profile-btn").ClickAsync();
+        var notificationsMenuItem = Page.GetByTestId("notifications-menu-item");
+        await Expect(notificationsMenuItem).ToBeVisibleAsync();
+        await notificationsMenuItem.ClickAsync();
+
+        var accountDialog = Page.Locator("app-account-settings-dialog");
+        await Expect(accountDialog).ToBeVisibleAsync();
+
+        var pushPanel = accountDialog.Locator("app-push-notifications-panel");
+        await Expect(pushPanel).ToBeVisibleAsync();
+        await Expect(pushPanel).ToContainTextAsync("No push notification devices registered yet");
+        await Expect(pushPanel.Locator(".inventory-header mat-spinner")).ToHaveCountAsync(0);
+
+        await accountDialog.Locator("button[aria-label='Close account settings']").ClickAsync();
+        await Expect(accountDialog).ToHaveCountAsync(0);
+
         var (p256dh, auth) = GenerateSubscriberKeys();
         using var httpClient = new HttpClient { BaseAddress = new Uri(ServerUrl) };
         httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
@@ -44,14 +61,10 @@ public sealed class PushNotificationsE2ETests : WhereHouseE2ETestBase
         Assert.AreEqual(HttpStatusCode.OK, regResp.StatusCode);
 
         await Page.Locator("button.user-profile-btn").ClickAsync();
-        var notificationsMenuItem = Page.GetByTestId("notifications-menu-item");
         await Expect(notificationsMenuItem).ToBeVisibleAsync();
         await notificationsMenuItem.ClickAsync();
 
-        var accountDialog = Page.Locator("app-account-settings-dialog");
         await Expect(accountDialog).ToBeVisibleAsync();
-
-        var pushPanel = accountDialog.Locator("app-push-notifications-panel");
         await Expect(pushPanel).ToBeVisibleAsync();
 
         var deviceRow = pushPanel.GetByTestId("push-device-row").First;
