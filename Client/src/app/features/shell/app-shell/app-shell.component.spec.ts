@@ -7,6 +7,7 @@ import { APP_NAME } from '../../../app.branding';
 import { AccountService } from '../../../core/services/account/account.service';
 import { AuthService } from '../../../core/services/auth/auth.service';
 import { CheckoutLoadoutService } from '../../../core/services/checkout-loadout/checkout-loadout.service';
+import { NotificationService } from '../../../core/services/notification/notification.service';
 import { PwaService } from '../../../core/services/pwa/pwa.service';
 import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
 import { ThemeService } from '../../../core/services/theme/theme.service';
@@ -29,14 +30,25 @@ describe('AppShellComponent', () => {
   const mockIsApplyingUpdate = signal<boolean>(false);
   const mockCanCheckForUpdate = signal<boolean>(false);
   const mockIsCheckingForUpdate = signal<boolean>(false);
+  const mockUnreadCount = signal<number>(0);
 
   const mockAuthService = {
     currentUser: () => ({ id: 'u1', username: 'warehouse_pro', email: 'pro@wherehouse.local' }),
+    isAuthenticated: () => true,
     isBackendUnreachable: mockIsBackendUnreachable.asReadonly(),
     isRetryingConnection: mockIsRetryingConnection.asReadonly(),
     backendRecovered$: new Subject<boolean>(),
     retryConnectionNow: vi.fn(),
     logout: vi.fn(),
+  };
+
+  const mockNotificationService = {
+    unreadCount: mockUnreadCount.asReadonly(),
+    refreshUnreadCountSafe: vi.fn(),
+    syncBrowserTimeZoneSafe: vi.fn(),
+    getFeed: vi.fn(() => of({ unreadCount: mockUnreadCount(), items: [] })),
+    markAllRead: vi.fn(() => of(undefined)),
+    markRead: vi.fn(() => of(undefined)),
   };
 
   const mockAccountService = {
@@ -80,7 +92,9 @@ describe('AppShellComponent', () => {
     mockIsApplyingUpdate.set(false);
     mockCanCheckForUpdate.set(false);
     mockIsCheckingForUpdate.set(false);
+    mockUnreadCount.set(0);
     mockAuthService.logout.mockClear();
+    mockNotificationService.refreshUnreadCountSafe.mockClear();
     mockAuthService.retryConnectionNow.mockClear();
     mockPwaService.promptInstall.mockClear();
     mockPwaService.applyUpdate.mockClear();
@@ -93,6 +107,7 @@ describe('AppShellComponent', () => {
         { provide: MatDialog, useValue: mockDialog },
         { provide: AuthService, useValue: mockAuthService },
         { provide: AccountService, useValue: mockAccountService },
+        { provide: NotificationService, useValue: mockNotificationService },
         { provide: ThemeService, useValue: mockThemeService },
         { provide: CheckoutLoadoutService, useValue: mockCheckoutLoadoutService },
         { provide: PwaService, useValue: mockPwaService },
@@ -116,23 +131,9 @@ describe('AppShellComponent', () => {
     expect(mockPwaService.setAppBadge).toHaveBeenCalledWith(0);
   });
 
-  it('syncs PWA app badge when Action Center alert count updates', () => {
+  it('syncs PWA app badge when notification unread count updates', () => {
     mockPwaService.setAppBadge.mockClear();
-    shellCoordinator.actionCenterOverview.set({
-      totalAlertsCount: 3,
-      outOfPlaceCount: 1,
-      activeLoansCount: 0,
-      overdueLoansCount: 0,
-      maintenanceDueCount: 1,
-      maintenanceOverdueCount: 0,
-      expiringCoverageCount: 0,
-      lowStockCount: 1,
-      outOfPlaceItems: [],
-      externalLoans: [],
-      dueMaintenanceSchedules: [],
-      expiringCoverages: [],
-      lowStockItems: [],
-    });
+    mockUnreadCount.set(3);
     fixture.detectChanges();
     expect(mockPwaService.setAppBadge).toHaveBeenCalledWith(3);
   });

@@ -15,15 +15,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import {
-  ActionCenterOverviewDto,
-  CreateNotificationChannelRequest,
-  NOTIFICATION_CHANNEL_LABELS,
-  NotificationChannelDto,
-  NotificationChannelType,
-  NotificationChannelTypes,
-  NotificationDeliveryLogDto,
-} from '../../../core/models/action-center.models';
+import { ActionCenterOverviewDto } from '../../../core/models/action-center.models';
 import {
   CompleteMaintenanceTaskRequest,
   CreateMaintenanceScheduleRequest,
@@ -38,14 +30,12 @@ import {
 } from '../../../core/models/maintenance.models';
 import { AccountService } from '../../../core/services/account/account.service';
 import { ActionCenterService } from '../../../core/services/action-center/action-center.service';
-import { AuthService } from '../../../core/services/auth/auth.service';
 import { CheckoutLoadoutService } from '../../../core/services/checkout-loadout/checkout-loadout.service';
 import { ItemService } from '../../../core/services/item/item.service';
 import { MaintenanceService } from '../../../core/services/maintenance/maintenance.service';
-import { PushNotificationService } from '../../../core/services/push-notification/push-notification.service';
 import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
 
-export type ActionCenterTab = 'alerts' | 'maintenance' | 'channels' | 'history';
+export type ActionCenterTab = 'alerts' | 'maintenance';
 export type ActionCenterAlertFilter =
   'all' | 'out-of-place' | 'loans' | 'maintenance' | 'warranties' | 'low-stock';
 
@@ -56,7 +46,7 @@ interface MaintenancePreset {
   intervalUnit: MaintenanceIntervalUnit;
 }
 
-/** Consolidated workspace for household alerts, maintenance schedules, channels, and digest history. */
+/** Workspace for household upkeep alerts, overdue loans, warranties, low stock, and maintenance schedules. */
 @Component({
   selector: 'app-action-center-workspace',
   templateUrl: './action-center-workspace.component.html',
@@ -85,21 +75,12 @@ export class ActionCenterWorkspaceComponent implements OnInit {
   private readonly checkoutLoadoutService = inject(CheckoutLoadoutService);
   private readonly maintenanceService = inject(MaintenanceService);
   private readonly itemService = inject(ItemService);
-  protected readonly pushService = inject(PushNotificationService);
   private readonly shellCoordinator = inject(ShellCoordinatorService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly authService = inject(AuthService);
 
-  readonly isAdmin = computed(() => Boolean(this.authService.currentUser()?.isAdmin));
-  readonly enabledPushDeviceCount = computed(
-    () => this.pushService.subscriptions().filter((s) => s.isEnabled).length,
-  );
-
-  protected readonly NotificationChannelTypes = NotificationChannelTypes;
-  protected readonly NOTIFICATION_CHANNEL_LABELS = NOTIFICATION_CHANNEL_LABELS;
   protected readonly availableItems = computed(() => this.shellCoordinator.allItems());
 
   readonly activeTab = signal<ActionCenterTab>('alerts');
@@ -107,30 +88,7 @@ export class ActionCenterWorkspaceComponent implements OnInit {
   readonly coverageWindowDays = signal<number>(30);
 
   readonly overview = signal<ActionCenterOverviewDto | null>(null);
-  readonly channels = signal<NotificationChannelDto[]>([]);
-  readonly deliveries = signal<NotificationDeliveryLogDto[]>([]);
   readonly isLoading = signal<boolean>(false);
-  readonly isSendingDigest = signal<boolean>(false);
-  readonly isTestingChannel = signal<Record<string, boolean>>({});
-  readonly channelFormOpen = signal<boolean>(false);
-
-  // Notification channel form fields
-  newChannelName = '';
-  newChannelType: NotificationChannelType = NotificationChannelTypes.Ntfy;
-  newEndpointUrl = '';
-  newAccessTokenOrKey = '';
-  newRecipientOrUserKey = '';
-  newSmtpHost = '';
-  newSmtpPort = 587;
-  newSmtpUsername = '';
-  newSmtpFromAddress = '';
-  newSmtpUseSsl = true;
-  newIsSharedHouseholdChannel = false;
-  newNotifyOnOverdueLoans = true;
-  newNotifyOnMaintenanceDue = true;
-  newNotifyOnExpiringWarranties = true;
-  newNotifyOnLowStock = true;
-  newEnableWeeklyDigest = true;
 
   // Maintenance workspace state
   readonly maintenanceSubTab = signal<'schedules' | 'history'>('schedules');
@@ -181,20 +139,14 @@ export class ActionCenterWorkspaceComponent implements OnInit {
   ngOnInit(): void {
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const tabParam = params.get('tab');
-      if (
-        tabParam === 'alerts' ||
-        tabParam === 'maintenance' ||
-        tabParam === 'channels' ||
-        tabParam === 'history'
-      ) {
+      if (tabParam === 'alerts' || tabParam === 'maintenance') {
         this.activeTab.set(tabParam);
         if (tabParam === 'maintenance') {
           this.loadMaintenanceSummary();
-        } else if (tabParam === 'channels') {
-          this.loadChannels();
-        } else if (tabParam === 'history') {
-          this.loadDeliveries();
         }
+      } else if (tabParam === 'channels' || tabParam === 'history') {
+        this.activeTab.set('alerts');
+        void this.accountService.openAccountSettingsDialog('notifications');
       }
 
       const filterParam = params.get('filter');
@@ -229,10 +181,6 @@ export class ActionCenterWorkspaceComponent implements OnInit {
     this.loadOverview();
     if (this.activeTab() === 'maintenance') {
       this.loadMaintenanceSummary();
-    } else if (this.activeTab() === 'channels') {
-      this.loadChannels();
-    } else if (this.activeTab() === 'history') {
-      this.loadDeliveries();
     }
   }
 
@@ -240,10 +188,6 @@ export class ActionCenterWorkspaceComponent implements OnInit {
     this.activeTab.set(tab);
     if (tab === 'maintenance') {
       this.loadMaintenanceSummary();
-    } else if (tab === 'channels') {
-      this.loadChannels();
-    } else if (tab === 'history') {
-      this.loadDeliveries();
     }
 
     this.router.navigate([], {
@@ -289,29 +233,8 @@ export class ActionCenterWorkspaceComponent implements OnInit {
     });
   }
 
-  loadChannels(): void {
-    this.actionCenterService.getChannels().subscribe({
-      next: (list) => this.channels.set(list),
-      error: (err) =>
-        this.snackBar.open(err?.error?.detail || 'Failed to load channels.', 'Close', {
-          duration: 4000,
-        }),
-    });
-    void this.pushService.loadState();
-  }
-
-  openPushNotificationsSettings(): void {
-    this.accountService.openAccountSettingsDialog('notifications');
-  }
-
-  loadDeliveries(): void {
-    this.actionCenterService.getRecentDeliveries(40).subscribe({
-      next: (list) => this.deliveries.set(list),
-      error: (err) =>
-        this.snackBar.open(err?.error?.detail || 'Failed to load delivery log.', 'Close', {
-          duration: 4000,
-        }),
-    });
+  openNotificationSettings(): void {
+    void this.accountService.openAccountSettingsDialog('notifications');
   }
 
   setCoverageWindow(days: number): void {
@@ -356,31 +279,6 @@ export class ActionCenterWorkspaceComponent implements OnInit {
           duration: 4000,
         }),
     });
-  }
-
-  sendDigestNow(): void {
-    this.isSendingDigest.set(true);
-    this.actionCenterService
-      .sendDigest({ coverageWindowDays: this.coverageWindowDays() })
-      .subscribe({
-        next: (res) => {
-          this.isSendingDigest.set(false);
-          this.snackBar.open(
-            `Digest sent! Targeted ${res.channelsTargeted} channels (${res.successCount} succeeded, ${res.failureCount} failed).`,
-            'Close',
-            { duration: 5000 },
-          );
-          if (this.activeTab() === 'history') {
-            this.loadDeliveries();
-          }
-        },
-        error: (err) => {
-          this.isSendingDigest.set(false);
-          this.snackBar.open(err?.error?.detail || 'Failed to dispatch digest.', 'Close', {
-            duration: 4000,
-          });
-        },
-      });
   }
 
   // Maintenance workspace handlers
@@ -509,125 +407,5 @@ export class ActionCenterWorkspaceComponent implements OnInit {
     if (days < 0) return `${Math.abs(days)}d overdue`;
     if (days === 0) return 'due today';
     return `in ${days}d`;
-  }
-
-  // Notification channel handlers
-  testChannel(channelId: string): void {
-    this.isTestingChannel.update((m) => ({ ...m, [channelId]: true }));
-    this.actionCenterService.sendTestNotification(channelId).subscribe({
-      next: (log) => {
-        this.isTestingChannel.update((m) => ({ ...m, [channelId]: false }));
-        this.snackBar.open(
-          `Test ${log.success ? 'succeeded' : 'failed'}: ${log.responseSummary}`,
-          'Close',
-          { duration: 5000 },
-        );
-        this.loadChannels();
-      },
-      error: (err) => {
-        this.isTestingChannel.update((m) => ({ ...m, [channelId]: false }));
-        this.snackBar.open(err?.error?.detail || 'Failed to test channel.', 'Close', {
-          duration: 4000,
-        });
-      },
-    });
-  }
-
-  deleteChannel(channelId: string): void {
-    this.actionCenterService.deleteChannel(channelId).subscribe({
-      next: () => {
-        this.snackBar.open('Channel deleted.', 'Close', { duration: 3000 });
-        this.loadChannels();
-      },
-      error: (err) =>
-        this.snackBar.open(err?.error?.detail || 'Failed to delete channel.', 'Close', {
-          duration: 4000,
-        }),
-    });
-  }
-
-  toggleChannelEnabled(channel: NotificationChannelDto): void {
-    this.actionCenterService
-      .updateChannel(channel.id, {
-        name: channel.name,
-        channelType: channel.channelType,
-        isEnabled: !channel.isEnabled,
-        isSharedHouseholdChannel: channel.isSharedHouseholdChannel,
-        endpointUrl: channel.endpointUrl,
-        recipientOrUserKey: channel.recipientOrUserKey,
-        smtpHost: channel.smtpHost,
-        smtpPort: channel.smtpPort,
-        smtpUsername: channel.smtpUsername,
-        smtpFromAddress: channel.smtpFromAddress,
-        smtpUseSsl: channel.smtpUseSsl,
-        notifyOnOverdueLoans: channel.notifyOnOverdueLoans,
-        notifyOnMaintenanceDue: channel.notifyOnMaintenanceDue,
-        notifyOnExpiringWarranties: channel.notifyOnExpiringWarranties,
-        notifyOnLowStock: channel.notifyOnLowStock,
-        enableWeeklyDigest: channel.enableWeeklyDigest,
-        digestDayOfWeek: channel.digestDayOfWeek,
-        digestHourUtc: channel.digestHourUtc,
-      })
-      .subscribe({
-        next: () => this.loadChannels(),
-        error: (err) =>
-          this.snackBar.open(err?.error?.detail || 'Failed to update channel.', 'Close', {
-            duration: 4000,
-          }),
-      });
-  }
-
-  saveNewChannel(): void {
-    if (!this.newChannelName.trim()) {
-      this.snackBar.open('Please enter a channel name.', 'Close', { duration: 3000 });
-      return;
-    }
-
-    const req: CreateNotificationChannelRequest = {
-      name: this.newChannelName.trim(),
-      channelType: this.newChannelType,
-      isEnabled: true,
-      isSharedHouseholdChannel: this.newIsSharedHouseholdChannel,
-      endpointUrl: this.newEndpointUrl.trim() || null,
-      accessTokenOrKey: this.newAccessTokenOrKey.trim() || null,
-      recipientOrUserKey: this.newRecipientOrUserKey.trim() || null,
-      smtpHost: this.newSmtpHost.trim() || null,
-      smtpPort: this.newSmtpPort,
-      smtpUsername: this.newSmtpUsername.trim() || null,
-      smtpFromAddress: this.newSmtpFromAddress.trim() || null,
-      smtpUseSsl: this.newSmtpUseSsl,
-      notifyOnOverdueLoans: this.newNotifyOnOverdueLoans,
-      notifyOnMaintenanceDue: this.newNotifyOnMaintenanceDue,
-      notifyOnExpiringWarranties: this.newNotifyOnExpiringWarranties,
-      notifyOnLowStock: this.newNotifyOnLowStock,
-      enableWeeklyDigest: this.newEnableWeeklyDigest,
-    };
-
-    this.actionCenterService.createChannel(req).subscribe({
-      next: () => {
-        this.snackBar.open('Notification channel created.', 'Close', { duration: 3000 });
-        this.channelFormOpen.set(false);
-        this.resetChannelForm();
-        this.loadChannels();
-      },
-      error: (err) =>
-        this.snackBar.open(err?.error?.detail || 'Failed to create channel.', 'Close', {
-          duration: 4000,
-        }),
-    });
-  }
-
-  private resetChannelForm(): void {
-    this.newChannelName = '';
-    this.newChannelType = NotificationChannelTypes.Ntfy;
-    this.newEndpointUrl = '';
-    this.newAccessTokenOrKey = '';
-    this.newRecipientOrUserKey = '';
-    this.newSmtpHost = '';
-    this.newSmtpPort = 587;
-    this.newSmtpUsername = '';
-    this.newSmtpFromAddress = '';
-    this.newSmtpUseSsl = true;
-    this.newIsSharedHouseholdChannel = false;
   }
 }

@@ -3,10 +3,10 @@
     <div class="header-titles">
       <div class="title-row">
         <span class="page-icon-badge" aria-hidden="true">
-          <mat-icon>notifications_active</mat-icon>
+          <mat-icon>build_circle</mat-icon>
         </span>
-        <h1 class="page-title">Action Center &amp; Upkeep</h1>
-        <span class="count-pill">{{ overview()?.totalAlertsCount ?? 0 }} alerts</span>
+        <h1 class="page-title">Upkeep</h1>
+        <span class="count-pill">{{ overview()?.totalAlertsCount ?? 0 }} due</span>
       </div>
       <p class="page-subtitle">
         Live household status on out-of-place gear, overdue loans, maintenance schedules, expiring
@@ -20,20 +20,14 @@
         <span>Inventory</span>
       </a>
       <button
-        mat-flat-button
-        color="primary"
+        mat-stroked-button
         type="button"
-        class="send-digest-btn"
-        (click)="sendDigestNow()"
-        [disabled]="isSendingDigest()"
-        matTooltip="Dispatch on-demand household digest to configured notification channels"
+        data-testid="upkeep-notification-settings-btn"
+        (click)="openNotificationSettings()"
+        matTooltip="Configure alert preferences, Web Push devices, and external channels"
       >
-        @if (isSendingDigest()) {
-          <mat-spinner diameter="18"></mat-spinner>
-        } @else {
-          <mat-icon>send</mat-icon>
-        }
-        <span>{{ isSendingDigest() ? 'Sending...' : 'Send Digest Now' }}</span>
+        <mat-icon>tune</mat-icon>
+        <span>Notification Settings</span>
       </button>
     </div>
   </header>
@@ -117,7 +111,7 @@
     </button>
   </div>
 
-  <nav class="tab-pills-bar" aria-label="Action center sections">
+  <nav class="tab-pills-bar" aria-label="Upkeep sections">
     <button
       type="button"
       class="tab-pill"
@@ -125,7 +119,7 @@
       (click)="setActiveTab('alerts')"
     >
       <mat-icon>warning_amber</mat-icon>
-      <span>Alerts &amp; Actions ({{ overview()?.totalAlertsCount ?? 0 }})</span>
+      <span>Needs Attention ({{ overview()?.totalAlertsCount ?? 0 }})</span>
     </button>
 
     <button
@@ -136,26 +130,6 @@
     >
       <mat-icon>build_circle</mat-icon>
       <span>Maintenance Schedules</span>
-    </button>
-
-    <button
-      type="button"
-      class="tab-pill"
-      [class.active]="activeTab() === 'channels'"
-      (click)="setActiveTab('channels')"
-    >
-      <mat-icon>cell_tower</mat-icon>
-      <span>Notification Channels ({{ channels().length }})</span>
-    </button>
-
-    <button
-      type="button"
-      class="tab-pill"
-      [class.active]="activeTab() === 'history'"
-      (click)="setActiveTab('history')"
-    >
-      <mat-icon>history</mat-icon>
-      <span>Delivery Log</span>
     </button>
   </nav>
 
@@ -763,216 +737,5 @@
         }
       }
     </div>
-  }
-
-  @if (activeTab() === 'channels') {
-    <div class="channels-tab">
-      <div class="m3-surface-card channels-header">
-        <p class="desc-text">
-          Configure webhook and push providers (ntfy, Slack, Discord, Pushover, SMTP) for household
-          digests and real-time alerts.
-        </p>
-        <button
-          mat-flat-button
-          color="primary"
-          type="button"
-          data-testid="add-channel-btn"
-          (click)="channelFormOpen.set(!channelFormOpen())"
-        >
-          <mat-icon>{{ channelFormOpen() ? 'remove' : 'add' }}</mat-icon>
-          <span>{{ channelFormOpen() ? 'Cancel' : 'Add Notification Channel' }}</span>
-        </button>
-      </div>
-
-      <article class="m3-surface-card channel-card" data-testid="pwa-push-card">
-        <div class="chan-info">
-          <div class="chan-title-row">
-            <span class="chan-name">PWA Web Push (This Device)</span>
-            <span class="chan-type-badge">
-              {{
-                pushService.isCurrentDeviceSubscribed()
-                  ? 'Subscribed'
-                  : enabledPushDeviceCount() + ' enabled'
-              }}
-            </span>
-          </div>
-          <span class="chan-sub">
-            Receive privacy-scoped browser &amp; mobile push alerts for your overdue loans,
-            maintenance, and digests.
-          </span>
-        </div>
-        <div class="chan-controls">
-          <button
-            mat-stroked-button
-            type="button"
-            data-testid="manage-pwa-push-btn"
-            (click)="openPushNotificationsSettings()"
-          >
-            <mat-icon>notifications_active</mat-icon>
-            <span>Manage PWA Push Devices</span>
-          </button>
-        </div>
-      </article>
-
-      @if (channelFormOpen()) {
-        <div class="m3-surface-card channel-form-card">
-          <h3>New Notification Channel</h3>
-          <div class="form-grid">
-            <mat-form-field appearance="outline" class="col-span-2">
-              <mat-label>Channel Name</mat-label>
-              <input matInput [(ngModel)]="newChannelName" placeholder="e.g. Household ntfy" />
-            </mat-form-field>
-
-            <mat-form-field appearance="outline">
-              <mat-label>Channel Provider</mat-label>
-              <mat-select [(ngModel)]="newChannelType">
-                <mat-option [value]="NotificationChannelTypes.Ntfy">ntfy (HTTP)</mat-option>
-                <mat-option [value]="NotificationChannelTypes.SlackWebhook"
-                  >Slack Webhook</mat-option
-                >
-                <mat-option [value]="NotificationChannelTypes.DiscordWebhook"
-                  >Discord Webhook</mat-option
-                >
-                <mat-option [value]="NotificationChannelTypes.Pushover">Pushover</mat-option>
-                <mat-option [value]="NotificationChannelTypes.SmtpEmail">Email (SMTP)</mat-option>
-              </mat-select>
-            </mat-form-field>
-
-            @if (isAdmin()) {
-              <mat-checkbox [(ngModel)]="newIsSharedHouseholdChannel">
-                Shared Household Channel (Strips secret gift items)
-              </mat-checkbox>
-            }
-
-            @if (
-              newChannelType === NotificationChannelTypes.Ntfy ||
-              newChannelType === NotificationChannelTypes.SlackWebhook ||
-              newChannelType === NotificationChannelTypes.DiscordWebhook
-            ) {
-              <mat-form-field appearance="outline" class="col-span-2">
-                <mat-label>Webhook / Endpoint URL</mat-label>
-                <input
-                  matInput
-                  [(ngModel)]="newEndpointUrl"
-                  [placeholder]="
-                    newChannelType === NotificationChannelTypes.DiscordWebhook
-                      ? 'https://discord.com/api/webhooks/...'
-                      : newChannelType === NotificationChannelTypes.SlackWebhook
-                        ? 'https://hooks.slack.com/services/...'
-                        : 'https://ntfy.sh/...'
-                  "
-                />
-              </mat-form-field>
-            }
-
-            @if (newChannelType === NotificationChannelTypes.SmtpEmail) {
-              <mat-form-field appearance="outline">
-                <mat-label>Recipient Email</mat-label>
-                <input matInput type="email" [(ngModel)]="newRecipientOrUserKey" />
-              </mat-form-field>
-              <mat-form-field appearance="outline">
-                <mat-label>SMTP Host</mat-label>
-                <input matInput [(ngModel)]="newSmtpHost" />
-              </mat-form-field>
-            }
-          </div>
-
-          <div class="form-actions">
-            <button mat-button type="button" (click)="channelFormOpen.set(false)">Cancel</button>
-            <button mat-flat-button color="primary" type="button" (click)="saveNewChannel()">
-              Save Channel
-            </button>
-          </div>
-        </div>
-      }
-
-      @if (channels().length === 0) {
-        <div class="empty-state-card">
-          <div class="empty-icon-wrap" aria-hidden="true">
-            <mat-icon>cell_tower</mat-icon>
-          </div>
-          <h3>No notification channels configured</h3>
-          <p>Add an ntfy, Slack, Discord, Pushover, or SMTP channel above.</p>
-        </div>
-      } @else {
-        <div class="channels-list">
-          @for (c of channels(); track c.id) {
-            <article class="channel-card">
-              <div class="chan-info">
-                <div class="chan-title-row">
-                  <span class="chan-name">{{ c.name }}</span>
-                  <span class="chan-type-badge">{{
-                    NOTIFICATION_CHANNEL_LABELS[c.channelType]
-                  }}</span>
-                </div>
-                @if (c.endpointUrl) {
-                  <span class="chan-sub">{{ c.endpointUrl }}</span>
-                }
-              </div>
-
-              <div class="chan-controls">
-                <button
-                  mat-stroked-button
-                  type="button"
-                  (click)="testChannel(c.id)"
-                  [disabled]="isTestingChannel()[c.id]"
-                >
-                  <mat-icon>bolt</mat-icon>
-                  <span>Test</span>
-                </button>
-                <mat-slide-toggle
-                  [checked]="c.isEnabled"
-                  [disabled]="c.isSharedHouseholdChannel && !isAdmin()"
-                  (change)="toggleChannelEnabled(c)"
-                >
-                  Enabled
-                </mat-slide-toggle>
-                @if (!c.isSharedHouseholdChannel || isAdmin()) {
-                  <button
-                    mat-icon-button
-                    color="warn"
-                    type="button"
-                    (click)="deleteChannel(c.id)"
-                    aria-label="Delete channel"
-                  >
-                    <mat-icon>delete</mat-icon>
-                  </button>
-                }
-              </div>
-            </article>
-          }
-        </div>
-      }
-    </div>
-  }
-
-  @if (activeTab() === 'history') {
-    @if (deliveries().length === 0) {
-      <div class="empty-state-card">
-        <div class="empty-icon-wrap" aria-hidden="true">
-          <mat-icon>history</mat-icon>
-        </div>
-        <h3>No outbound notifications recorded yet</h3>
-        <p>Sent test alerts and digest notifications appear here.</p>
-      </div>
-    } @else {
-      <div class="deliveries-list">
-        @for (d of deliveries(); track d.id) {
-          <article class="delivery-row" [class.failed]="!d.success">
-            <span class="badge" [class.success]="d.success" [class.failure]="!d.success">
-              {{ d.success ? 'SENT' : 'FAILED' }}
-            </span>
-            <div class="delivery-content">
-              <strong>{{ d.subject }}</strong>
-              <span class="chan-sub">
-                {{ d.channelName }} ({{ NOTIFICATION_CHANNEL_LABELS[d.channelType] }}) &bull;
-                {{ d.deliveredAt | date: 'medium' }}
-              </span>
-              <span class="delivery-summary">{{ d.responseSummary || 'Delivered' }}</span>
-            </div>
-          </article>
-        }
-      </div>
-    }
   }
 </section>

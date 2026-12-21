@@ -1,0 +1,212 @@
+<section class="channels-panel" data-testid="external-channels-panel">
+  <div class="channels-header">
+    <div>
+      <h3>External Outbound Channels &amp; Digests</h3>
+      <p>
+        Configure webhooks and messaging (ntfy, Slack, Discord, Pushover, SMTP) and dispatch an
+        on-demand digest.
+      </p>
+    </div>
+    <div class="channels-header-actions">
+      <button
+        mat-stroked-button
+        type="button"
+        (click)="sendDigestNow()"
+        [disabled]="isSendingDigest()"
+        data-testid="send-digest-btn"
+      >
+        <mat-icon>send</mat-icon>
+        <span>{{ isSendingDigest() ? 'Sending...' : 'Send Digest Now' }}</span>
+      </button>
+      <button
+        mat-flat-button
+        color="primary"
+        type="button"
+        data-testid="add-channel-btn"
+        (click)="channelFormOpen.set(!channelFormOpen())"
+      >
+        <mat-icon>{{ channelFormOpen() ? 'remove' : 'add' }}</mat-icon>
+        <span>{{ channelFormOpen() ? 'Cancel' : 'Add Channel' }}</span>
+      </button>
+    </div>
+  </div>
+
+  @if (channelFormOpen()) {
+    <div class="channel-form-card">
+      <h4>New Notification Channel</h4>
+      <div class="form-grid">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="col-span-2">
+          <mat-label>Channel Name</mat-label>
+          <input matInput [(ngModel)]="newChannelName" placeholder="e.g. Household ntfy" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Provider</mat-label>
+          <mat-select [(ngModel)]="newChannelType">
+            <mat-option [value]="NotificationChannelTypes.Ntfy">ntfy (HTTP)</mat-option>
+            <mat-option [value]="NotificationChannelTypes.SlackWebhook">Slack Webhook</mat-option>
+            <mat-option [value]="NotificationChannelTypes.DiscordWebhook"
+              >Discord Webhook</mat-option
+            >
+            <mat-option [value]="NotificationChannelTypes.Pushover">Pushover</mat-option>
+            <mat-option [value]="NotificationChannelTypes.SmtpEmail">Email (SMTP)</mat-option>
+          </mat-select>
+        </mat-form-field>
+
+        @if (isAdmin()) {
+          <mat-checkbox [(ngModel)]="newIsSharedHouseholdChannel" class="shared-checkbox">
+            Shared Household Channel (strips private items)
+          </mat-checkbox>
+        }
+
+        @if (
+          newChannelType === NotificationChannelTypes.Ntfy ||
+          newChannelType === NotificationChannelTypes.SlackWebhook ||
+          newChannelType === NotificationChannelTypes.DiscordWebhook
+        ) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="col-span-2">
+            <mat-label>Webhook / Endpoint URL</mat-label>
+            <input
+              matInput
+              [(ngModel)]="newEndpointUrl"
+              [placeholder]="
+                newChannelType === NotificationChannelTypes.DiscordWebhook
+                  ? 'https://discord.com/api/webhooks/...'
+                  : newChannelType === NotificationChannelTypes.SlackWebhook
+                    ? 'https://hooks.slack.com/services/...'
+                    : 'https://ntfy.sh/...'
+              "
+            />
+          </mat-form-field>
+        }
+
+        @if (newChannelType === NotificationChannelTypes.Pushover) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>API Token</mat-label>
+            <input matInput type="password" [(ngModel)]="newAccessTokenOrKey" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>User Key</mat-label>
+            <input matInput [(ngModel)]="newRecipientOrUserKey" />
+          </mat-form-field>
+        }
+
+        @if (newChannelType === NotificationChannelTypes.SmtpEmail) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Recipient Email</mat-label>
+            <input matInput type="email" [(ngModel)]="newRecipientOrUserKey" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>SMTP Host</mat-label>
+            <input matInput [(ngModel)]="newSmtpHost" />
+          </mat-form-field>
+        }
+      </div>
+
+      <div class="form-actions">
+        <button mat-button type="button" (click)="channelFormOpen.set(false)">Cancel</button>
+        <button mat-flat-button color="primary" type="button" (click)="saveNewChannel()">
+          Save Channel
+        </button>
+      </div>
+    </div>
+  }
+
+  @if (loading()) {
+    <div class="channels-loading">
+      <mat-spinner diameter="20"></mat-spinner>
+      <span>Loading notification channels...</span>
+    </div>
+  } @else if (channels().length === 0) {
+    <p class="empty-copy">
+      No external channels configured yet. Add ntfy, Slack, Discord, Pushover, or SMTP above.
+    </p>
+  } @else {
+    <div class="channels-list">
+      @for (c of channels(); track c.id) {
+        <article class="channel-row" data-testid="external-channel-item">
+          <div class="chan-info">
+            <div class="chan-title-row">
+              <span class="chan-name">{{ c.name }}</span>
+              <span class="chan-type-badge">{{ NOTIFICATION_CHANNEL_LABELS[c.channelType] }}</span>
+              @if (c.isSharedHouseholdChannel) {
+                <span class="chan-type-badge">Shared</span>
+              }
+            </div>
+            @if (c.endpointUrl) {
+              <span class="chan-sub">{{ c.endpointUrl }}</span>
+            }
+          </div>
+
+          <div class="chan-controls">
+            <button
+              mat-stroked-button
+              type="button"
+              (click)="testChannel(c.id)"
+              [disabled]="isTestingChannel()[c.id]"
+            >
+              <mat-icon>bolt</mat-icon>
+              <span>Test</span>
+            </button>
+            <mat-slide-toggle
+              [checked]="c.isEnabled"
+              [disabled]="c.isSharedHouseholdChannel && !isAdmin()"
+              (change)="toggleChannelEnabled(c)"
+            >
+              Enabled
+            </mat-slide-toggle>
+            @if (!c.isSharedHouseholdChannel || isAdmin()) {
+              <button
+                mat-icon-button
+                color="warn"
+                type="button"
+                (click)="deleteChannel(c.id)"
+                aria-label="Delete channel"
+              >
+                <mat-icon>delete</mat-icon>
+              </button>
+            }
+          </div>
+        </article>
+      }
+    </div>
+  }
+
+  <div class="deliveries-toggle-row">
+    <button
+      mat-button
+      type="button"
+      data-testid="toggle-delivery-log-btn"
+      (click)="showDeliveryLog.set(!showDeliveryLog())"
+    >
+      <mat-icon>history</mat-icon>
+      <span
+        >{{ showDeliveryLog() ? 'Hide' : 'Show' }} Delivery Log ({{ deliveries().length }})</span
+      >
+    </button>
+  </div>
+
+  @if (showDeliveryLog()) {
+    @if (deliveries().length === 0) {
+      <p class="empty-copy">No outbound channel deliveries recorded yet.</p>
+    } @else {
+      <div class="deliveries-list">
+        @for (d of deliveries(); track d.id) {
+          <article class="delivery-row" [class.failed]="!d.success">
+            <span class="delivery-badge" [class.success]="d.success" [class.failure]="!d.success">
+              {{ d.success ? 'SENT' : 'FAILED' }}
+            </span>
+            <div class="delivery-content">
+              <strong>{{ d.subject }}</strong>
+              <span class="chan-sub">
+                {{ d.channelName }} ({{ NOTIFICATION_CHANNEL_LABELS[d.channelType] }}) &bull;
+                {{ d.deliveredAt | date: 'medium' }}
+              </span>
+              <span class="delivery-summary">{{ d.responseSummary || 'Delivered' }}</span>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  }
+</section>

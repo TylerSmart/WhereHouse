@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -24,6 +24,7 @@ import { CheckoutLoadoutService } from '../../../core/services/checkout-loadout/
 import { PwaService } from '../../../core/services/pwa/pwa.service';
 import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
 import { ThemeMode, ThemeService } from '../../../core/services/theme/theme.service';
+import { NotificationBellComponent } from '../../notifications/notification-bell/notification-bell.component';
 import { CategoryManagerDialogComponent } from '../../dashboard/category-manager-dialog/category-manager-dialog.component';
 import { SmartSearchDialogComponent } from '../../dashboard/smart-search-dialog/smart-search-dialog.component';
 
@@ -57,6 +58,7 @@ const THEME_LABELS: Record<ThemeMode, string> = {
     MatIconModule,
     MatMenuModule,
     MatTooltipModule,
+    NotificationBellComponent,
   ],
 })
 export class AppShellComponent implements OnInit {
@@ -110,10 +112,6 @@ export class AppShellComponent implements OnInit {
         clearTimeout(this.remountTimerId);
         this.remountTimerId = null;
       }
-    });
-
-    effect(() => {
-      void this.pwaService.setAppBadge(this.actionCenterAlertCount());
     });
   }
 

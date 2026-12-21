@@ -1,14 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { AccountService } from '../../../core/services/account/account.service';
 import { ActionCenterService } from '../../../core/services/action-center/action-center.service';
-import { AuthService } from '../../../core/services/auth/auth.service';
 import { CheckoutLoadoutService } from '../../../core/services/checkout-loadout/checkout-loadout.service';
 import { ItemService } from '../../../core/services/item/item.service';
 import { MaintenanceService } from '../../../core/services/maintenance/maintenance.service';
-import { PushNotificationService } from '../../../core/services/push-notification/push-notification.service';
 import { ActionCenterWorkspaceComponent } from './action-center-workspace.component';
 
 describe('ActionCenterWorkspaceComponent', () => {
@@ -68,37 +65,17 @@ describe('ActionCenterWorkspaceComponent', () => {
     returnItem: vi.fn(),
   };
 
+  const mockAccountService = {
+    openAccountSettingsDialog: vi.fn(),
+  };
+
   beforeEach(async () => {
+    mockAccountService.openAccountSettingsDialog.mockClear();
     await TestBed.configureTestingModule({
       imports: [ActionCenterWorkspaceComponent],
       providers: [
         provideRouter([]),
-        {
-          provide: AuthService,
-          useValue: {
-            currentUser: () => ({
-              id: 'u1',
-              email: 'u1@example.com',
-              username: 'u1',
-              isAdmin: true,
-              role: 'Admin',
-            }),
-          },
-        },
-        {
-          provide: AccountService,
-          useValue: { openAccountSettingsDialog: vi.fn() },
-        },
-        {
-          provide: PushNotificationService,
-          useValue: {
-            isSupported: signal(true),
-            permission: signal('default'),
-            isCurrentDeviceSubscribed: signal(false),
-            subscriptions: signal([]),
-            loadState: vi.fn().mockResolvedValue(undefined),
-          },
-        },
+        { provide: AccountService, useValue: mockAccountService },
         { provide: ActionCenterService, useValue: mockActionCenterService },
         { provide: MaintenanceService, useValue: mockMaintenanceService },
         { provide: ItemService, useValue: mockItemService },
@@ -111,18 +88,18 @@ describe('ActionCenterWorkspaceComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should render alert metrics and load maintenance when switching tabs', () => {
+  it('should render alert metrics, switch to maintenance, and open notification settings', () => {
     expect(component).toBeTruthy();
     expect(fixture.nativeElement.textContent).toContain('Extension Cord');
 
     component.setActiveTab('maintenance');
     expect(mockMaintenanceService.getSummary).toHaveBeenCalled();
 
-    component.setActiveTab('channels');
-    expect(mockActionCenterService.getChannels).toHaveBeenCalled();
-    fixture.detectChanges();
-    expect(
-      fixture.nativeElement.querySelector('[data-testid="manage-pwa-push-btn"]'),
-    ).not.toBeNull();
+    const settingsBtn = fixture.nativeElement.querySelector(
+      '[data-testid="upkeep-notification-settings-btn"]',
+    ) as HTMLButtonElement | null;
+    expect(settingsBtn).not.toBeNull();
+    settingsBtn?.click();
+    expect(mockAccountService.openAccountSettingsDialog).toHaveBeenCalledWith('notifications');
   });
 });

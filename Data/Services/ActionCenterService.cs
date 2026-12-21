@@ -4,6 +4,7 @@ using App.Core.Authentication;
 using App.Core.Exceptions;
 using App.Core.Items;
 using App.Core.Maintenance;
+using App.Core.Notifications;
 using App.Core.Push;
 using App.Data.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -13,7 +14,8 @@ namespace App.Data.Services;
 public sealed class ActionCenterService(
     AppDbContext dbContext,
     INotificationDispatcher notificationDispatcher,
-    IPushNotificationService? pushNotificationService = null
+    IPushNotificationService? pushNotificationService = null,
+    INotificationService? notificationService = null
 ) : IActionCenterService
 {
     public async Task<ActionCenterOverviewDto> GetOverviewAsync(
@@ -640,12 +642,10 @@ public sealed class ActionCenterService(
         {
             if (!request.ChannelId.HasValue)
             {
-                await TrySendUserPushDigestAsync(
+                await SendUserDigestNotificationAsync(
                     userId,
                     request.CoverageWindowDays,
-                    $"WhereHouse — Your Digest ({now:MMM d, yyyy})",
-                    "wherehouse-digest",
-                    onlyWhenAlertsExist: false,
+                    now,
                     cancellationToken
                 );
             }
@@ -743,12 +743,10 @@ public sealed class ActionCenterService(
 
         if (!request.ChannelId.HasValue)
         {
-            await TrySendUserPushDigestAsync(
+            await SendUserDigestNotificationAsync(
                 userId,
                 request.CoverageWindowDays,
-                $"WhereHouse — Your Digest ({now:MMM d, yyyy})",
-                "wherehouse-digest",
-                onlyWhenAlertsExist: false,
+                now,
                 cancellationToken
             );
         }
@@ -912,7 +910,11 @@ public sealed class ActionCenterService(
             await dbContext.SaveChangesAsync(cancellationToken);
         }
 
-        if (pushNotificationService is not null)
+        if (notificationService is not null)
+        {
+            await EmitScheduledInAppNotificationsAsync(utcNow, cancellationToken);
+        }
+        else if (pushNotificationService is not null)
         {
             var eligiblePushUserIds = await dbContext
                 .PushSubscriptions.AsNoTracking()
@@ -1399,6 +1401,211 @@ public sealed class ActionCenterService(
         }
 
         return sb.ToString().TrimEnd();
+    }
+
+    private async Task SendUserDigestNotificationAsync(
+        Guid userId,
+        int coverageWindowDays,
+        DateTimeOffset utcNow,
+        CancellationToken cancellationToken
+    )
+    {
+        if (notificationService is null)
+        {
+            await TrySendUserPushDigestAsync(
+                userId,
+                coverageWindowDays,
+                $"WhereHouse — Your Digest ({utcNow:MMM d, yyyy})",
+                "wherehouse-digest",
+                onlyWhenAlertsExist: false,
+                cancellationToken
+            );
+            return;
+        }
+
+        var overview = await GetOverviewInternalAsync(
+            userId,
+            coverageWindowDays,
+            cancellationToken
+        );
+        await notificationService.NotifyAsync(
+            new CreateNotificationInput(
+                userId,
+                NotificationType.HouseholdDigest,
+                $"WhereHouse — Your Digest ({utcNow:MMM d, yyyy})",
+                FormatInAppDigestBody(overview),
+                ActionUrl: "/action-center",
+                DeduplicationKey: null,
+                BridgeToWebPush: true
+            ),
+            cancellationToken
+        );
+    }
+
+    private async Task EmitScheduledInAppNotificationsAsync(
+        DateTimeOffset utcNow,
+        CancellationToken cancellationToken
+    )
+    {
+        var userPrefsById = await dbContext
+            .UserNotificationPreferences.AsNoTracking()
+            .ToDictionaryAsync(p => p.UserId, cancellationToken);
+
+        var userIds = await dbContext
+            .Users.AsNoTracking()
+            .Select(u => u.Id)
+            .ToListAsync(cancellationToken);
+
+        foreach (var userId in userIds)
+        {
+            userPrefsById.TryGetValue(userId, out var prefs);
+            var localDate = ResolveLocalDate(utcNow, prefs?.TimeZoneId);
+            var overview = await GetOverviewInternalAsync(userId, 30, cancellationToken);
+
+            var categoryAlerts = new (
+                int Count,
+                NotificationType Type,
+                string KeyPrefix,
+                string Title,
+                string Body,
+                string ActionUrl
+            )[]
+            {
+                (
+                    overview.OverdueLoansCount,
+                    NotificationType.OverdueLoan,
+                    "overdue-loans",
+                    overview.OverdueLoansCount == 1
+                        ? "1 overdue loan"
+                        : $"{overview.OverdueLoansCount} overdue loans",
+                    FormatItemList(
+                        overview.ExternalLoans.Where(l => l.IsOverdue).Select(l => l.Name),
+                        overview.OverdueLoansCount,
+                        "Items loaned out past their due date."
+                    ),
+                    "/action-center?filter=loans"
+                ),
+                (
+                    overview.MaintenanceDueCount,
+                    NotificationType.MaintenanceDue,
+                    "maintenance-due",
+                    overview.MaintenanceDueCount == 1
+                        ? "1 maintenance task due"
+                        : $"{overview.MaintenanceDueCount} maintenance tasks due",
+                    FormatItemList(
+                        overview.DueMaintenanceSchedules.Select(m => m.Title),
+                        overview.MaintenanceDueCount,
+                        "Scheduled upkeep tasks need attention."
+                    ),
+                    "/action-center?filter=maintenance"
+                ),
+                (
+                    overview.ExpiringCoverageCount,
+                    NotificationType.CoverageExpiring,
+                    "expiring-coverage",
+                    overview.ExpiringCoverageCount == 1
+                        ? "1 warranty or return expiring"
+                        : $"{overview.ExpiringCoverageCount} warranties or returns expiring",
+                    FormatItemList(
+                        overview.ExpiringCoverages.Select(c => c.Name),
+                        overview.ExpiringCoverageCount,
+                        "Coverage or return windows are ending soon."
+                    ),
+                    "/action-center?filter=warranties"
+                ),
+                (
+                    overview.LowStockCount,
+                    NotificationType.LowStock,
+                    "low-stock",
+                    overview.LowStockCount == 1
+                        ? "1 low-stock item"
+                        : $"{overview.LowStockCount} low-stock items",
+                    FormatItemList(
+                        overview.LowStockItems.Select(s => s.Name),
+                        overview.LowStockCount,
+                        "Consumables have fallen below minimum stock."
+                    ),
+                    "/action-center?filter=low-stock"
+                ),
+            };
+
+            foreach (var alert in categoryAlerts)
+            {
+                if (alert.Count <= 0)
+                {
+                    continue;
+                }
+
+                await notificationService!.NotifyAsync(
+                    new CreateNotificationInput(
+                        userId,
+                        alert.Type,
+                        alert.Title,
+                        alert.Body,
+                        ActionUrl: alert.ActionUrl,
+                        DeduplicationKey: $"{alert.KeyPrefix}:{localDate:yyyyMMdd}",
+                        BridgeToWebPush: true
+                    ),
+                    cancellationToken
+                );
+            }
+        }
+    }
+
+    private static DateOnly ResolveLocalDate(DateTimeOffset utcNow, string? timeZoneId)
+    {
+        if (
+            !string.IsNullOrWhiteSpace(timeZoneId)
+            && TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId.Trim(), out var tz)
+        )
+        {
+            return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(utcNow, tz).DateTime);
+        }
+
+        return DateOnly.FromDateTime(utcNow.UtcDateTime);
+    }
+
+    private static string FormatInAppDigestBody(ActionCenterOverviewDto overview)
+    {
+        var parts = new List<string>();
+        if (overview.OverdueLoansCount > 0)
+        {
+            parts.Add($"{overview.OverdueLoansCount} overdue loan(s)");
+        }
+        if (overview.MaintenanceDueCount > 0)
+        {
+            parts.Add($"{overview.MaintenanceDueCount} maintenance due");
+        }
+        if (overview.ExpiringCoverageCount > 0)
+        {
+            parts.Add($"{overview.ExpiringCoverageCount} expiring coverage");
+        }
+        if (overview.LowStockCount > 0)
+        {
+            parts.Add($"{overview.LowStockCount} low stock");
+        }
+        if (overview.OutOfPlaceCount > 0)
+        {
+            parts.Add($"{overview.OutOfPlaceCount} checked out");
+        }
+
+        return parts.Count == 0
+            ? "All clear — no overdue loans, due maintenance, expiring coverage, or low-stock alerts."
+            : $"Summary: {string.Join(", ", parts)}.";
+    }
+
+    private static string FormatItemList(IEnumerable<string> names, int totalCount, string fallback)
+    {
+        var sample = names.Where(n => !string.IsNullOrWhiteSpace(n)).Take(2).ToList();
+        if (sample.Count == 0)
+        {
+            return fallback;
+        }
+
+        var remaining = Math.Max(0, totalCount - sample.Count);
+        return remaining > 0
+            ? $"{string.Join(", ", sample)} (+{remaining} more)"
+            : string.Join(", ", sample);
     }
 
     private async Task TrySendUserPushDigestAsync(

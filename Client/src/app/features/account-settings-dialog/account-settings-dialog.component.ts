@@ -38,6 +38,8 @@ import { AccountService, AccountSettingsTab } from '../../core/services/account/
 import { AuthService } from '../../core/services/auth/auth.service';
 import { PersonalAccessTokensPanelComponent } from '../mcp-tokens/personal-access-tokens-panel/personal-access-tokens-panel.component';
 import { PushNotificationsPanelComponent } from '../push-notifications/push-notifications-panel/push-notifications-panel.component';
+import { ExternalChannelsPanelComponent } from '../notifications/external-channels-panel/external-channels-panel.component';
+import { NotificationPreferencesPanelComponent } from '../notifications/notification-preferences-panel/notification-preferences-panel.component';
 import { UsersManagementPanelComponent } from '../users-management/users-management-panel/users-management-panel.component';
 
 export interface AccountSettingsDialogData {
@@ -78,7 +80,9 @@ class ConfirmPasswordErrorStateMatcher implements ErrorStateMatcher {
     MatTabsModule,
     MatProgressSpinnerModule,
     PersonalAccessTokensPanelComponent,
+    NotificationPreferencesPanelComponent,
     PushNotificationsPanelComponent,
+    ExternalChannelsPanelComponent,
     UsersManagementPanelComponent,
   ],
   templateUrl: './account-settings-dialog.component.html',

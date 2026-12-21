@@ -11,6 +11,7 @@ using App.Core.Lifecycle;
 using App.Core.Loadouts;
 using App.Core.Locations;
 using App.Core.Maintenance;
+using App.Core.Notifications;
 using App.Core.Portability;
 using App.Core.Push;
 using App.Core.QrCodes;
@@ -89,6 +90,7 @@ public static class DataServiceCollectionExtensions
         services.AddScoped<IInsuranceExportService, InsuranceExportService>();
         services.AddScoped<IActionCenterService, ActionCenterService>();
         services.AddScoped<IPushNotificationService, PushNotificationService>();
+        services.AddScoped<INotificationService, NotificationService>();
 
         if (
             string.Equals(

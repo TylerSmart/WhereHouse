@@ -243,9 +243,11 @@
           <app-personal-access-tokens-panel />
         </mat-tab>
 
-        <!-- Push Notifications Tab -->
+        <!-- Notifications Tab -->
         <mat-tab label="Notifications">
+          <app-notification-preferences-panel />
           <app-push-notifications-panel />
+          <app-external-channels-panel />
         </mat-tab>
 
         @if (isAdmin()) {

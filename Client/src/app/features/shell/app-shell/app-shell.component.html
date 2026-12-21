@@ -1,5 +1,5 @@
 <div class="app-shell">
-  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <a class="skip-link" href="#main-content">Skip to content</a>
 
   <header class="top-bar">
     <div class="brand-section">
@@ -24,7 +24,7 @@
           aria-hidden="true"
         >
           @if (brandMarkSrc) {
-            <img [src]="brandMarkSrc" alt="" class="brand-icon" width="20" height="20" />
+            <img [src]="brandMarkSrc" alt="" class="brand-icon" />
           } @else {
             <mat-icon class="brand-fallback-icon">{{ brandIcon }}</mat-icon>
           }
@@ -69,10 +69,10 @@
         class="nav-link action-center-btn"
         routerLink="/action-center"
         routerLinkActive="active-nav-link active-link"
-        matTooltip="Alerts, Upkeep Schedules & Notification Channels"
+        matTooltip="Upkeep, Overdue Loans, Maintenance & Low Stock"
       >
-        <mat-icon>notifications_active</mat-icon>
-        <span>Action Center</span>
+        <mat-icon>build_circle</mat-icon>
+        <span>Upkeep</span>
         @if (actionCenterAlertCount() > 0) {
           <span class="alert-pill-badge">{{ actionCenterAlertCount() }}</span>
         }
@@ -165,6 +165,8 @@
           <span>Movable Container (Bin, Tote, Box)</span>
         </button>
       </mat-menu>
+
+      <app-notification-bell />
 
       <button
         type="button"
@@ -380,15 +382,15 @@
       class="bottom-nav-item"
       routerLink="/action-center"
       routerLinkActive="active-mobile-link"
-      aria-label="Action Center Alerts"
+      aria-label="Upkeep"
     >
       <div class="icon-with-badge">
-        <mat-icon>notifications_active</mat-icon>
+        <mat-icon>build_circle</mat-icon>
         @if (actionCenterAlertCount() > 0) {
           <span class="nav-badge alert-badge">{{ actionCenterAlertCount() }}</span>
         }
       </div>
-      <span>Alerts</span>
+      <span>Upkeep</span>
     </a>
 
     <button

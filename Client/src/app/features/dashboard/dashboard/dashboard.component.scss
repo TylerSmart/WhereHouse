@@ -843,8 +843,9 @@
   }
 
   &.archetype-3 {
-    background-color: var(--mat-sys-tertiary-container);
-    color: var(--mat-sys-on-tertiary-container);
+    background-color: var(--mat-sys-surface-container-highest);
+    color: var(--mat-sys-on-surface);
+    border: 1px solid var(--mat-sys-outline);
   }
 }
 
@@ -1763,8 +1764,8 @@
     }
 
     &.status-LoanedOut {
-      background: var(--mat-sys-tertiary-container);
-      color: var(--mat-sys-on-tertiary-container);
+      background: var(--app-warning-container);
+      color: var(--app-on-warning-container);
     }
 
     &.status-Missing {
@@ -1774,8 +1775,8 @@
 
     &.status-Disposed,
     &.status-Sold {
-      background: var(--mat-sys-tertiary-container);
-      color: var(--mat-sys-on-tertiary-container);
+      background: var(--mat-sys-surface-container-highest);
+      color: var(--mat-sys-on-surface-variant);
     }
   }
 
