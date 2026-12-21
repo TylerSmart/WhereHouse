@@ -35,6 +35,7 @@
 
     <nav class="desktop-nav" aria-label="Primary workspace navigation">
       <a
+        mat-button
         class="nav-link inventory-nav-btn"
         routerLink="/dashboard"
         [queryParams]="
@@ -42,17 +43,18 @@
             ? { nodeId: shellCoordinator.activeLocationId() }
             : null
         "
-        routerLinkActive="active-link"
+        routerLinkActive="active-nav-link active-link"
       >
         <mat-icon>warehouse</mat-icon>
         <span>Inventory</span>
       </a>
 
       <a
+        mat-button
         class="nav-link loadouts-nav-btn project-cart-btn"
         routerLink="/loadouts"
         [queryParams]="cartCount() > 0 ? { tab: 'cart' } : null"
-        routerLinkActive="active-link"
+        routerLinkActive="active-nav-link active-link"
         matTooltip="Project Cart, Loadout Checklists & Loans"
       >
         <mat-icon>backpack</mat-icon>
@@ -63,9 +65,10 @@
       </a>
 
       <a
+        mat-button
         class="nav-link action-center-btn"
         routerLink="/action-center"
-        routerLinkActive="active-link"
+        routerLinkActive="active-nav-link active-link"
         matTooltip="Alerts, Upkeep Schedules & Notification Channels"
       >
         <mat-icon>notifications_active</mat-icon>
@@ -76,9 +79,10 @@
       </a>
 
       <a
+        mat-button
         class="nav-link labels-nav-btn"
         routerLink="/labels"
-        routerLinkActive="active-link"
+        routerLinkActive="active-nav-link active-link"
         matTooltip="Print QR & Barcode Sticker Sheets"
       >
         <mat-icon>qr_code_2</mat-icon>
@@ -86,9 +90,10 @@
       </a>
 
       <a
+        mat-button
         class="nav-link declutter-nav-btn"
         routerLink="/declutter"
-        routerLinkActive="active-link"
+        routerLinkActive="active-nav-link active-link"
         matTooltip="Declutter Staging, Dust Collectors & Graveyard"
       >
         <mat-icon>recycling</mat-icon>
@@ -96,9 +101,10 @@
       </a>
 
       <a
+        mat-button
         class="nav-link vault-nav-btn"
         routerLink="/vault"
-        routerLinkActive="active-link"
+        routerLinkActive="active-nav-link active-link"
         matTooltip="Insurance Claim Vault, Categories & CSV/JSON Portability"
       >
         <mat-icon>verified_user</mat-icon>
@@ -109,50 +115,36 @@
     <div class="top-actions">
       <button
         type="button"
-        mat-stroked-button
-        class="smart-search-shortcut-btn"
+        mat-icon-button
+        class="smart-search-shortcut-btn mobile-search-btn"
+        data-testid="global-search-btn"
         (click)="triggerSmartSearch()"
-        matTooltip="Open Command Palette & Deep Filter (Ctrl+K)"
+        matTooltip="Smart Search (Ctrl+K)"
         aria-label="Smart Search (Ctrl+K)"
       >
         <mat-icon>search</mat-icon>
-        <span class="desktop-only">Search</span>
-        <kbd class="kbd-pill">Ctrl+K</kbd>
       </button>
 
       <button
         type="button"
-        mat-stroked-button
+        mat-icon-button
         class="scan-qr-btn"
         (click)="triggerScanner()"
         matTooltip="Scan QR Code or Barcode"
         aria-label="Scan QR or Barcode"
       >
         <mat-icon>qr_code_scanner</mat-icon>
-        <span class="desktop-only">Scan</span>
       </button>
 
       <button
         type="button"
         mat-icon-button
-        class="mobile-search-btn"
-        (click)="triggerSmartSearch()"
-        aria-label="Smart Search (Ctrl+K)"
-        matTooltip="Search inventory (Ctrl+K)"
-      >
-        <mat-icon>search</mat-icon>
-      </button>
-
-      <button
-        type="button"
-        mat-flat-button
-        color="primary"
         class="quick-add-btn"
         [matMenuTriggerFor]="addMenu"
         aria-label="Quick Add"
+        matTooltip="Quick Add"
       >
         <mat-icon>add</mat-icon>
-        <span class="desktop-only">Add</span>
       </button>
       <mat-menu #addMenu="matMenu">
         <button mat-menu-item (click)="triggerCreateItem()">

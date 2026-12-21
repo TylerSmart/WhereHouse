@@ -927,6 +927,14 @@ export class DashboardComponent implements OnInit {
   }
 
   openSmartSearchDialog(initialQuery?: string): void {
+    const existing = this.dialog.openDialogs?.find(
+      (d) => d.componentInstance instanceof SmartSearchDialogComponent,
+    );
+    if (existing) {
+      existing.close();
+      return;
+    }
+
     const dialogRef = this.dialog.open<
       SmartSearchDialogComponent,
       {
@@ -936,9 +944,11 @@ export class DashboardComponent implements OnInit {
       },
       SmartSearchResultAction
     >(SmartSearchDialogComponent, {
-      width: '760px',
+      width: '720px',
       maxWidth: '95vw',
+      position: { top: 'min(8vh, 64px)' },
       panelClass: 'search-dialog-panel',
+      autoFocus: false,
       data: {
         availableLocations: this.allNodes(),
         availableCategories: this.categories(),

@@ -1,18 +1,20 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import {
-  AfterViewInit,
   Component,
+  DestroyRef,
   ElementRef,
   OnInit,
+  afterNextRender,
   computed,
   inject,
   signal,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
-import { MAT_DIALOG_DATA, MatDialogContent, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -21,6 +23,8 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { Router } from '@angular/router';
+import { Subject, debounceTime } from 'rxjs';
 import { UserSummaryDto } from '../../../core/models/auth.models';
 import { CategoryAttributeTemplateDto, CategoryDto } from '../../../core/models/category.models';
 import { DISPOSITION_REASON_LABELS, ItemDto } from '../../../core/models/item.models';
@@ -29,6 +33,7 @@ import { SmartSearchParams, SmartSearchResponseDto } from '../../../core/models/
 import { AuthService } from '../../../core/services/auth/auth.service';
 import { LifecycleService } from '../../../core/services/lifecycle/lifecycle.service';
 import { SearchService } from '../../../core/services/search/search.service';
+import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
 
 export interface SmartSearchDialogData {
   availableLocations: LocationNodeDto[];
@@ -41,12 +46,63 @@ export type SmartSearchResultAction =
   | { action: 'editItem'; item: ItemDto }
   | { action: 'openAttachments'; item: ItemDto };
 
+export interface QuickActionEntry {
+  id: 'add-item' | 'scan-qr' | 'rapid-intake' | 'action-center' | 'print-labels';
+  title: string;
+  subtitle: string;
+  icon: string;
+  keywords: string;
+}
+
+const QUICK_ACTIONS: readonly QuickActionEntry[] = [
+  {
+    id: 'add-item',
+    title: 'Add Inventory Item',
+    subtitle: 'Create a new tracked item or tool',
+    icon: 'add_box',
+    keywords: 'add item create new inventory product',
+  },
+  {
+    id: 'scan-qr',
+    title: 'Scan QR / Barcode',
+    subtitle: 'Open camera or code scanner to jump to a bin or item',
+    icon: 'qr_code_scanner',
+    keywords: 'scan qr barcode camera lookup',
+  },
+  {
+    id: 'rapid-intake',
+    title: 'Rapid Intake Mode',
+    subtitle: 'Batch-add multiple items into a container',
+    icon: 'bolt',
+    keywords: 'rapid intake batch bulk add bin',
+  },
+  {
+    id: 'action-center',
+    title: 'Action Center',
+    subtitle: 'Review out-of-place items, loans, warranties, and maintenance',
+    icon: 'notifications_active',
+    keywords: 'action center alerts loans warranties maintenance low stock',
+  },
+  {
+    id: 'print-labels',
+    title: 'Print Labels',
+    subtitle: 'Generate QR and barcode sticker sheets',
+    icon: 'qr_code_2',
+    keywords: 'print labels stickers qr codes',
+  },
+];
+
+type NavigableEntry =
+  | { kind: 'action'; key: string; action: QuickActionEntry }
+  | { kind: 'loc'; key: string; id: string }
+  | { kind: 'item'; key: string; item: ItemDto };
+
+/** Spotlight smart search & deep inventory filter dialog for WhereHouse. */
 @Component({
   imports: [
     CurrencyPipe,
     DatePipe,
     FormsModule,
-    MatDialogContent,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
@@ -61,14 +117,20 @@ export type SmartSearchResultAction =
   templateUrl: './smart-search-dialog.component.html',
   styleUrl: './smart-search-dialog.component.scss',
 })
-export class SmartSearchDialogComponent implements OnInit, AfterViewInit {
+export class SmartSearchDialogComponent implements OnInit {
+  private readonly hostRef = inject(ElementRef<HTMLElement>);
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   protected readonly data = inject<SmartSearchDialogData>(MAT_DIALOG_DATA);
   protected readonly dialogRef = inject(MatDialogRef<SmartSearchDialogComponent>);
   private readonly searchService = inject(SearchService);
   private readonly lifecycleService = inject(LifecycleService);
   private readonly authService = inject(AuthService);
+  private readonly shellCoordinator = inject(ShellCoordinatorService);
+  private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private readonly liveSearchTrigger$ = new Subject<void>();
 
   protected readonly dispositionReasonLabels = DISPOSITION_REASON_LABELS;
   protected readonly query = signal<string>(this.data.initialQuery ?? '');
@@ -89,15 +151,41 @@ export class SmartSearchDialogComponent implements OnInit, AfterViewInit {
 
   protected readonly loading = signal<boolean>(false);
   protected readonly results = signal<SmartSearchResponseDto | null>(null);
-  protected readonly activeResultIndex = signal<number>(-1);
+  protected readonly activeResultIndex = signal<number>(0);
 
-  protected readonly flatNavigableResults = computed(() => {
+  private lastExecutedQuery: string | null = null;
+  private searchRequestSeq = 0;
+
+  protected readonly filteredQuickActions = computed<readonly QuickActionEntry[]>(() => {
+    const q = this.query().trim().toLowerCase();
+    if (!q) {
+      return QUICK_ACTIONS;
+    }
+    return QUICK_ACTIONS.filter(
+      (a) =>
+        a.title.toLowerCase().includes(q) ||
+        a.subtitle.toLowerCase().includes(q) ||
+        a.keywords.includes(q),
+    );
+  });
+
+  protected readonly flatNavigableResults = computed<NavigableEntry[]>(() => {
     const res = this.results();
-    if (!res) return [] as { kind: 'loc' | 'item'; id: string }[];
-    return [
-      ...res.locations.map((loc) => ({ kind: 'loc' as const, id: loc.id })),
-      ...res.activeItems.map((itm) => ({ kind: 'item' as const, id: itm.id })),
-    ];
+    const list: NavigableEntry[] = this.filteredQuickActions().map((action) => ({
+      kind: 'action' as const,
+      key: `action:${action.id}`,
+      action,
+    }));
+
+    if (res) {
+      for (const loc of res.locations) {
+        list.push({ kind: 'loc', key: `loc:${loc.id}`, id: loc.id });
+      }
+      for (const item of res.activeItems) {
+        list.push({ kind: 'item', key: `item:${item.id}`, item });
+      }
+    }
+    return list;
   });
 
   protected readonly availableAttributeTemplates = computed<CategoryAttributeTemplateDto[]>(() => {
@@ -111,7 +199,7 @@ export class SmartSearchDialogComponent implements OnInit, AfterViewInit {
     const attrName = this.selectedAttributeName();
     if (!attrName) return false;
     const tmpl = this.availableAttributeTemplates().find((t) => t.name === attrName);
-    return tmpl?.fieldType === 1; // Number = 1
+    return tmpl?.fieldType === 1;
   });
 
   protected readonly activeFilterCount = computed<number>(() => {
@@ -127,6 +215,18 @@ export class SmartSearchDialogComponent implements OnInit, AfterViewInit {
     return count;
   });
 
+  constructor() {
+    afterNextRender(() => {
+      this.searchInput()?.nativeElement.focus();
+    });
+
+    this.liveSearchTrigger$
+      .pipe(debounceTime(220), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.executeSearch();
+      });
+  }
+
   ngOnInit(): void {
     this.authService.getUsers().subscribe({
       next: (users) => this.householdUsers.set(users),
@@ -135,40 +235,49 @@ export class SmartSearchDialogComponent implements OnInit, AfterViewInit {
     this.executeSearch();
   }
 
-  ngAfterViewInit(): void {
-    setTimeout(() => this.searchInput()?.nativeElement.focus(), 50);
-  }
-
   onQueryChanged(value: string): void {
     this.query.set(value);
-    this.activeResultIndex.set(-1);
+    this.activeResultIndex.set(0);
+    this.liveSearchTrigger$.next();
   }
 
   onSearchInputKeydown(event: KeyboardEvent): void {
-    const total = this.flatNavigableResults().length;
+    const entries = this.flatNavigableResults();
+    const total = entries.length;
     if (event.key === 'ArrowDown' && total > 0) {
       event.preventDefault();
       this.activeResultIndex.update((idx) => (idx + 1) % total);
+      this.scrollActiveIntoView();
       return;
     }
     if (event.key === 'ArrowUp' && total > 0) {
       event.preventDefault();
       this.activeResultIndex.update((idx) => (idx <= 0 ? total - 1 : idx - 1));
+      this.scrollActiveIntoView();
       return;
     }
     if (event.key === 'Enter') {
       const idx = this.activeResultIndex();
-      const target = idx >= 0 ? this.flatNavigableResults()[idx] : null;
-      const res = this.results();
-      if (target && res) {
+      const target = idx >= 0 && idx < entries.length ? entries[idx] : null;
+      if (target?.kind === 'action') {
+        event.preventDefault();
+        this.triggerQuickAction(target.action);
+        return;
+      }
+
+      const resultsFresh = !this.loading() && this.lastExecutedQuery === this.query().trim();
+      if (!resultsFresh) {
+        event.preventDefault();
+        this.executeSearch();
+        return;
+      }
+
+      if (target) {
         event.preventDefault();
         if (target.kind === 'loc') {
           this.chooseLocation(target.id);
         } else {
-          const matchedItem = res.activeItems.find((i) => i.id === target.id);
-          if (matchedItem) {
-            this.editItem(matchedItem);
-          }
+          this.editItem(target.item);
         }
       } else {
         this.executeSearch();
@@ -176,10 +285,64 @@ export class SmartSearchDialogComponent implements OnInit, AfterViewInit {
     }
   }
 
-  isResultSelected(kind: 'loc' | 'item', id: string): boolean {
+  isResultSelected(kind: 'action' | 'loc' | 'item', id: string): boolean {
     const idx = this.activeResultIndex();
-    const target = idx >= 0 ? this.flatNavigableResults()[idx] : null;
-    return target?.kind === kind && target?.id === id;
+    const target = this.flatNavigableResults()[idx];
+    if (!target) {
+      return false;
+    }
+    if (target.kind === 'action' && kind === 'action') {
+      return target.action.id === id;
+    }
+    if (target.kind === 'loc' && kind === 'loc') {
+      return target.id === id;
+    }
+    if (target.kind === 'item' && kind === 'item') {
+      return target.item.id === id;
+    }
+    return false;
+  }
+
+  setHoveredEntry(kind: 'action' | 'loc' | 'item', id: string): void {
+    const key = `${kind}:${id}`;
+    const idx = this.flatNavigableResults().findIndex((entry) => entry.key === key);
+    if (idx >= 0) {
+      this.activeResultIndex.set(idx);
+    }
+  }
+
+  private scrollActiveIntoView(): void {
+    setTimeout(() => {
+      const activeEl = this.hostRef.nativeElement.querySelector(
+        '.result-item.active',
+      ) as HTMLElement | null;
+      if (typeof activeEl?.scrollIntoView === 'function') {
+        activeEl.scrollIntoView({ block: 'nearest' });
+      }
+    });
+  }
+
+  triggerQuickAction(action: QuickActionEntry): void {
+    this.dialogRef.close();
+    switch (action.id) {
+      case 'add-item':
+        this.shellCoordinator.openCreateItem();
+        break;
+      case 'scan-qr':
+        this.shellCoordinator.openScanner();
+        break;
+      case 'rapid-intake':
+        this.shellCoordinator.openRapidIntake(
+          this.shellCoordinator.activeLocationId() ?? undefined,
+        );
+        break;
+      case 'action-center':
+        void this.router.navigate(['/action-center']);
+        break;
+      case 'print-labels':
+        void this.router.navigate(['/labels']);
+        break;
+    }
   }
 
   toggleFilters(): void {
@@ -188,7 +351,9 @@ export class SmartSearchDialogComponent implements OnInit, AfterViewInit {
 
   clearQuery(): void {
     this.query.set('');
+    this.activeResultIndex.set(0);
     this.executeSearch();
+    this.searchInput()?.nativeElement.focus();
   }
 
   onCategorySelected(catId: string | null): void {
@@ -236,10 +401,12 @@ export class SmartSearchDialogComponent implements OnInit, AfterViewInit {
   }
 
   executeSearch(): void {
+    const requestSeq = ++this.searchRequestSeq;
+    const trimmedQuery = this.query().trim();
     this.loading.set(true);
 
     const params: SmartSearchParams = {
-      q: this.query().trim() || null,
+      q: trimmedQuery || null,
       locationId: this.locationId(),
       categoryId: this.categoryId(),
       ownerUserId: this.ownerUserId(),
@@ -255,11 +422,19 @@ export class SmartSearchDialogComponent implements OnInit, AfterViewInit {
 
     this.searchService.search(params).subscribe({
       next: (resp) => {
+        if (requestSeq !== this.searchRequestSeq) {
+          return;
+        }
+        this.lastExecutedQuery = trimmedQuery;
         this.results.set(resp);
-        this.activeResultIndex.set(-1);
+        const total = this.flatNavigableResults().length;
+        this.activeResultIndex.set(total > 0 ? 0 : -1);
         this.loading.set(false);
       },
       error: () => {
+        if (requestSeq !== this.searchRequestSeq) {
+          return;
+        }
         this.loading.set(false);
       },
     });

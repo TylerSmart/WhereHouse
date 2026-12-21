@@ -3,11 +3,13 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { ItemConditions, ItemDto, ItemStatuses, ItemTypes } from '../../../core/models/item.models';
 import { SmartSearchResponseDto } from '../../../core/models/search.models';
 import { LifecycleService } from '../../../core/services/lifecycle/lifecycle.service';
 import { SearchService } from '../../../core/services/search/search.service';
+import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
 import { SmartSearchDialogComponent, SmartSearchDialogData } from './smart-search-dialog.component';
 
 describe('SmartSearchDialogComponent', () => {
@@ -25,6 +27,8 @@ describe('SmartSearchDialogComponent', () => {
   let mockSnackBar: {
     open: ReturnType<typeof vi.fn>;
   };
+  let router: Router;
+  let shellCoordinator: ShellCoordinatorService;
 
   const mockItem: ItemDto = {
     id: 'itm-1',
@@ -118,6 +122,7 @@ describe('SmartSearchDialogComponent', () => {
     await TestBed.configureTestingModule({
       imports: [SmartSearchDialogComponent],
       providers: [
+        provideRouter([]),
         { provide: MAT_DIALOG_DATA, useValue: dialogData },
         { provide: MatDialogRef, useValue: mockDialogRef },
         { provide: SearchService, useValue: mockSearchService },
@@ -128,6 +133,9 @@ describe('SmartSearchDialogComponent', () => {
       ],
     }).compileComponents();
 
+    router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    shellCoordinator = TestBed.inject(ShellCoordinatorService);
     fixture = TestBed.createComponent(SmartSearchDialogComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -174,5 +182,47 @@ describe('SmartSearchDialogComponent', () => {
       },
     );
     expect(mockSearchService.search).toHaveBeenCalledTimes(2);
+  });
+
+  it('debounces live query changes, filters quick actions, and supports keyboard navigation safely', async () => {
+    vi.useFakeTimers();
+    try {
+      mockSearchService.search.mockClear();
+      component.onQueryChanged('print');
+      expect(component['filteredQuickActions']().map((a) => a.id)).toEqual(['print-labels']);
+      expect(mockSearchService.search).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(230);
+      expect(mockSearchService.search).toHaveBeenCalledTimes(1);
+
+      component.clearQuery();
+      expect(component['query']()).toBe('');
+      expect(component['filteredQuickActions']().length).toBe(5);
+
+      const spyCreate = vi.spyOn(shellCoordinator, 'openCreateItem');
+      component.onSearchInputKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+      component.onSearchInputKeydown(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+      component.onSearchInputKeydown(new KeyboardEvent('keydown', { key: 'Enter' }));
+      expect(spyCreate).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('flushes search instead of selecting stale results when Enter is pressed before debounce completes', () => {
+    mockSearchService.search.mockClear();
+    mockDialogRef.close.mockClear();
+
+    component.onQueryChanged('garage');
+    component.onSearchInputKeydown(new KeyboardEvent('keydown', { key: 'Enter' }));
+
+    expect(mockSearchService.search).toHaveBeenCalledTimes(1);
+    expect(mockDialogRef.close).not.toHaveBeenCalled();
+
+    component.onSearchInputKeydown(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(mockDialogRef.close).toHaveBeenCalledWith({
+      action: 'selectLocation',
+      locationId: 'loc-1',
+    });
   });
 });

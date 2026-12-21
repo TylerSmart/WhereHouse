@@ -51,26 +51,20 @@ public class WhereHouseFullAppE2ETests : WhereHouseE2ETestBase
     }
 
     [TestMethod]
-    public async Task TopNavbar_SmartSearchAndKbdPill_HasSpacing()
+    public async Task TopNavbar_SpotlightButtonsAndFooterHints_RenderCleanly()
     {
         await Page.SetViewportSizeAsync(1600, 900);
         var suffix = Guid.NewGuid().ToString("N")[..6];
         await AuthenticateAsync(Page, $"search_user_{suffix}", $"search_user_{suffix}@example.com");
 
-        var trigger = Page.Locator(".smart-search-shortcut-btn");
+        var trigger = Page.GetByTestId("global-search-btn");
         await Expect(trigger).ToBeVisibleAsync();
+        await trigger.ClickAsync();
 
-        var kbdPill = Page.Locator(".kbd-pill");
-        await Expect(kbdPill).ToBeVisibleAsync();
-
-        var marginLeft = await kbdPill.EvaluateAsync<string>(
-            "el => window.getComputedStyle(el).marginLeft"
-        );
-        Assert.AreNotEqual(
-            "0px",
-            marginLeft,
-            "Expected margin-left on .kbd-pill to provide spacing"
-        );
+        var searchDialog = Page.Locator("app-smart-search-dialog");
+        await Expect(searchDialog).ToBeVisibleAsync();
+        await Expect(searchDialog.Locator(".dialog-footer .shortcut-hints")).ToBeVisibleAsync();
+        await searchDialog.Locator("button[aria-label='Close smart search']").ClickAsync();
     }
 
     [TestMethod]
@@ -227,7 +221,7 @@ public class WhereHouseFullAppE2ETests : WhereHouseE2ETestBase
         );
 
         // Open Smart Search dialog via top-bar button
-        await Page.Locator(".smart-search-shortcut-btn").ClickAsync();
+        await Page.GetByTestId("global-search-btn").ClickAsync();
 
         var searchDialog = Page.Locator("mat-dialog-container");
         await Expect(searchDialog).ToBeVisibleAsync();

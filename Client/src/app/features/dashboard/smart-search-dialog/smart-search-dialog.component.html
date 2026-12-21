@@ -1,37 +1,53 @@
-<div class="search-modal-container">
-  <!-- Search Input Header -->
-  <div class="search-input-bar">
-    <mat-icon class="search-icon">search</mat-icon>
+<div class="search-dialog-container search-modal-container">
+  <!-- Spotlight Input Header -->
+  <div class="search-input-wrapper">
+    <mat-icon class="search-icon" aria-hidden="true">search</mat-icon>
     <input
       #searchInput
       type="text"
-      class="command-input"
-      placeholder="Smart search items, locations, barcodes, tags, notes... (Press Enter)"
+      class="dialog-search-input command-input"
+      placeholder="Search items, locations, barcodes, quick actions..."
       [ngModel]="query()"
       (ngModelChange)="onQueryChanged($event)"
       (keydown)="onSearchInputKeydown($event)"
+      aria-label="Smart search inventory"
+      data-testid="smart-search-input"
     />
-    @if (query()) {
-      <button mat-icon-button (click)="clearQuery()" aria-label="Clear query">
-        <mat-icon>close</mat-icon>
+    @if (loading()) {
+      <mat-spinner diameter="20" class="search-spinner"></mat-spinner>
+    } @else if (query().trim().length > 0) {
+      <button
+        mat-icon-button
+        type="button"
+        class="clear-query-btn"
+        (click)="clearQuery()"
+        (keydown.enter)="$event.stopPropagation()"
+        aria-label="Clear query"
+        data-testid="smart-search-clear-btn"
+      >
+        <mat-icon>backspace</mat-icon>
       </button>
     }
     <button
       mat-stroked-button
+      type="button"
       class="filter-toggle-btn"
       [class.active]="filtersOpen()"
       (click)="toggleFilters()"
+      (keydown.enter)="$event.stopPropagation()"
     >
       <mat-icon>tune</mat-icon>
-      <span>Filters</span>
+      <span class="filter-btn-label">Filters</span>
       @if (activeFilterCount() > 0) {
         <span class="filter-count-badge">{{ activeFilterCount() }}</span>
       }
     </button>
     <button
       mat-icon-button
+      type="button"
       class="close-btn"
       (click)="dialogRef.close()"
+      (keydown.enter)="$event.stopPropagation()"
       aria-label="Close smart search"
     >
       <mat-icon>close</mat-icon>
@@ -154,133 +170,151 @@
   }
 
   <!-- Results Body -->
-  <mat-dialog-content class="results-content">
-    @if (loading()) {
-      <div class="loading-state">
-        <mat-progress-spinner diameter="32" mode="indeterminate" />
-        <span>Searching WhereHouse inventory...</span>
-      </div>
-    } @else if (results(); as res) {
-      @if (res.totalCount === 0 && res.locations.length === 0) {
-        <div class="empty-results">
-          <mat-icon class="empty-icon">search_off</mat-icon>
-          <h3>No matching items or locations found</h3>
-          <p>Try broadening your query or clearing filter facets.</p>
-        </div>
+  <div class="results-list" role="listbox" aria-label="Search results">
+    @if (filteredQuickActions().length > 0) {
+      <div class="results-section-label" aria-hidden="true">Quick Actions</div>
+      @for (action of filteredQuickActions(); track action.id) {
+        <button
+          type="button"
+          class="result-item"
+          [class.active]="isResultSelected('action', action.id)"
+          role="option"
+          [attr.aria-selected]="isResultSelected('action', action.id)"
+          (mouseenter)="setHoveredEntry('action', action.id)"
+          (click)="triggerQuickAction(action)"
+          data-testid="smart-search-quick-action"
+        >
+          <div class="item-icon-wrapper type-action">
+            <mat-icon aria-hidden="true">{{ action.icon }}</mat-icon>
+          </div>
+          <div class="item-content">
+            <span class="item-title">{{ action.title }}</span>
+            <span class="item-subtitle">{{ action.subtitle }}</span>
+          </div>
+          <span class="item-type-badge">Action</span>
+        </button>
       }
+    }
 
-      <!-- Matching Locations Section -->
+    @if (results(); as res) {
       @if (res.locations.length > 0) {
-        <div class="result-section">
-          <h4 class="section-title">
-            <mat-icon>place</mat-icon>
-            <span>Locations &amp; Containers ({{ res.locations.length }})</span>
-          </h4>
-          <div class="locations-grid">
-            @for (loc of res.locations; track loc.id) {
-              <button
-                type="button"
-                class="location-hit-card"
-                [class.keyboard-active]="isResultSelected('loc', loc.id)"
-                (click)="chooseLocation(loc.id)"
-              >
-                <mat-icon class="loc-icon">
-                  {{ loc.nodeType === 1 ? 'inventory_2' : 'location_on' }}
-                </mat-icon>
-                <div class="loc-hit-info">
-                  <div class="loc-name-row">
-                    <span class="loc-name">{{ loc.name }}</span>
-                    <span class="loc-code">{{ loc.shortCode }}</span>
-                  </div>
-                  <span class="loc-path">{{ loc.fullPath }}</span>
-                </div>
-              </button>
-            }
-          </div>
+        <div class="results-section-label" aria-hidden="true">
+          Locations &amp; Containers ({{ res.locations.length }})
         </div>
+        @for (loc of res.locations; track loc.id) {
+          <button
+            type="button"
+            class="result-item location-hit-card"
+            [class.active]="isResultSelected('loc', loc.id)"
+            role="option"
+            [attr.aria-selected]="isResultSelected('loc', loc.id)"
+            (mouseenter)="setHoveredEntry('loc', loc.id)"
+            (click)="chooseLocation(loc.id)"
+          >
+            <div class="item-icon-wrapper type-location">
+              <mat-icon aria-hidden="true">
+                {{ loc.nodeType === 1 ? 'inventory_2' : 'location_on' }}
+              </mat-icon>
+            </div>
+            <div class="item-content">
+              <span class="item-title">
+                <span class="item-code">{{ loc.shortCode }}</span>
+                {{ loc.name }}
+              </span>
+              <span class="item-subtitle">{{ loc.fullPath }}</span>
+            </div>
+            <span class="item-type-badge">Location</span>
+          </button>
+        }
       }
 
-      <!-- Matching Active Items Section -->
       @if (res.activeItems.length > 0) {
-        <div class="result-section">
-          <h4 class="section-title">
-            <mat-icon>inventory</mat-icon>
-            <span>Active Items ({{ res.activeItems.length }})</span>
-          </h4>
-          <div class="items-list">
-            @for (itm of res.activeItems; track itm.id) {
-              <div
-                class="item-result-row"
-                [class.keyboard-active]="isResultSelected('item', itm.id)"
-              >
-                <div class="item-main-col">
-                  <div class="item-title-line">
-                    <span class="item-code">{{ itm.shortCode }}</span>
-                    <span class="item-name">{{ itm.name }}</span>
-                    @if (itm.brand) {
-                      <span class="item-brand">{{ itm.brand }}</span>
-                    }
-                    @if (itm.categoryName) {
-                      <span class="cat-chip">{{ itm.categoryName }}</span>
-                    }
-                    @if ((itm.attachmentCount ?? 0) > 0) {
-                      <span class="attachment-badge" matTooltip="Attachments count">
-                        <mat-icon>attach_file</mat-icon>
-                        {{ itm.attachmentCount }}
-                      </span>
-                    }
-                  </div>
-
-                  <div class="item-sub-line">
-                    @if (itm.homeLocationFullPath) {
-                      <span class="item-location">
-                        <mat-icon class="inline-icon">place</mat-icon>
-                        {{ itm.homeLocationFullPath }}
-                      </span>
-                    }
-                    @if (itm.currentQuantity !== undefined) {
-                      <span class="item-qty">
-                        Qty: {{ itm.currentQuantity }} {{ itm.unit || '' }}
-                      </span>
-                    }
-                  </div>
-                </div>
-
-                <div class="item-actions-col">
-                  @if (itm.homeLocationId) {
-                    <button
-                      mat-icon-button
-                      (click)="chooseLocation(itm.homeLocationId)"
-                      matTooltip="Jump to Location"
-                      aria-label="Jump to Location"
-                    >
-                      <mat-icon>my_location</mat-icon>
-                    </button>
-                  }
-                  <button
-                    mat-icon-button
-                    (click)="openAttachments(itm)"
-                    matTooltip="Attachments Vault"
-                    aria-label="Attachments Vault"
-                  >
-                    <mat-icon>attach_file</mat-icon>
-                  </button>
-                  <button
-                    mat-icon-button
-                    (click)="editItem(itm)"
-                    matTooltip="Edit Item"
-                    aria-label="Edit Item"
-                  >
-                    <mat-icon>edit</mat-icon>
-                  </button>
-                </div>
-              </div>
-            }
-          </div>
+        <div class="results-section-label" aria-hidden="true">
+          Active Items ({{ res.activeItems.length }})
         </div>
+        @for (itm of res.activeItems; track itm.id) {
+          <div
+            class="result-item item-result-row"
+            [class.active]="isResultSelected('item', itm.id)"
+            (mouseenter)="setHoveredEntry('item', itm.id)"
+          >
+            <button
+              type="button"
+              class="item-row-main-btn"
+              role="option"
+              [attr.aria-selected]="isResultSelected('item', itm.id)"
+              (click)="editItem(itm)"
+            >
+              <div class="item-icon-wrapper type-item">
+                <mat-icon aria-hidden="true">inventory_2</mat-icon>
+              </div>
+              <div class="item-content">
+                <span class="item-title">
+                  <span class="item-code">{{ itm.shortCode }}</span>
+                  {{ itm.name }}
+                  @if (itm.brand) {
+                    <span class="item-brand">• {{ itm.brand }}</span>
+                  }
+                  @if (itm.categoryName) {
+                    <span class="cat-chip">{{ itm.categoryName }}</span>
+                  }
+                  @if ((itm.attachmentCount ?? 0) > 0) {
+                    <span class="attachment-badge" matTooltip="Attachments count">
+                      <mat-icon>attach_file</mat-icon>
+                      {{ itm.attachmentCount }}
+                    </span>
+                  }
+                </span>
+                <span class="item-subtitle">
+                  @if (itm.homeLocationFullPath) {
+                    <span>{{ itm.homeLocationFullPath }}</span>
+                  }
+                  @if (itm.currentQuantity !== undefined) {
+                    <span>
+                      @if (itm.homeLocationFullPath) {
+                        •
+                      }
+                      Qty: {{ itm.currentQuantity }} {{ itm.unit || '' }}
+                    </span>
+                  }
+                </span>
+              </div>
+            </button>
+            <div class="item-actions-col">
+              @if (itm.homeLocationId) {
+                <button
+                  mat-icon-button
+                  type="button"
+                  (click)="chooseLocation(itm.homeLocationId)"
+                  matTooltip="Jump to Location"
+                  aria-label="Jump to Location"
+                >
+                  <mat-icon>my_location</mat-icon>
+                </button>
+              }
+              <button
+                mat-icon-button
+                type="button"
+                (click)="openAttachments(itm)"
+                matTooltip="Attachments Vault"
+                aria-label="Attachments Vault"
+              >
+                <mat-icon>attach_file</mat-icon>
+              </button>
+              <button
+                mat-icon-button
+                type="button"
+                (click)="editItem(itm)"
+                matTooltip="Edit Item"
+                aria-label="Edit Item"
+              >
+                <mat-icon>edit</mat-icon>
+              </button>
+            </div>
+          </div>
+        }
       }
 
-      <!-- Graveyard / Archived Items Section -->
       @if (res.archivedItems.length > 0) {
         <div class="graveyard-section">
           <button
@@ -300,8 +334,8 @@
           @if (graveyardExpanded()) {
             <div class="graveyard-list">
               @for (arch of res.archivedItems; track arch.id) {
-                <div class="item-result-row archived-row">
-                  <div class="item-main-col">
+                <div class="result-item archived-row">
+                  <div class="item-content">
                     <div class="item-title-line">
                       <span class="item-code">{{ arch.shortCode }}</span>
                       <span class="item-name">{{ arch.name }}</span>
@@ -321,7 +355,7 @@
                         <span class="archived-price">{{ arch.salePrice | currency }}</span>
                       }
                     </div>
-                    <div class="item-sub-line">
+                    <div class="item-subtitle">
                       <span>Previously in {{ arch.homeLocationFullPath || 'Unassigned' }}</span>
                       @if (arch.dispositionNote) {
                         <span class="archived-note">&bull; {{ arch.dispositionNote }}</span>
@@ -331,6 +365,7 @@
                   <div class="item-actions-col">
                     <button
                       mat-icon-button
+                      type="button"
                       color="primary"
                       (click)="restoreItem(arch)"
                       matTooltip="Restore to Home Bin"
@@ -340,6 +375,7 @@
                     </button>
                     <button
                       mat-icon-button
+                      type="button"
                       (click)="openAttachments(arch)"
                       matTooltip="Attachments Vault"
                       aria-label="Attachments Vault"
@@ -348,6 +384,7 @@
                     </button>
                     <button
                       mat-icon-button
+                      type="button"
                       (click)="editItem(arch)"
                       matTooltip="View / Edit Item"
                       aria-label="View / Edit Item"
@@ -361,14 +398,30 @@
           }
         </div>
       }
-    }
-  </mat-dialog-content>
 
-  <div class="dialog-footer">
-    <span class="keyboard-tip">
-      <kbd>Ctrl+K</kbd> to open &bull; <kbd>&uarr;&darr;</kbd> select &bull; <kbd>Enter</kbd> open
-      &bull; <kbd>Esc</kbd> close
-    </span>
-    <button mat-button (click)="dialogRef.close()">Close</button>
+      @if (
+        !loading() &&
+        filteredQuickActions().length === 0 &&
+        res.locations.length === 0 &&
+        res.activeItems.length === 0 &&
+        res.archivedItems.length === 0
+      ) {
+        <div class="empty-state">
+          <div class="empty-icon-wrap" aria-hidden="true">
+            <mat-icon class="empty-icon">search_off</mat-icon>
+          </div>
+          <p class="empty-title">No matches for "{{ query() }}"</p>
+          <p class="empty-hint">Try broadening your query or adjusting filter facets.</p>
+        </div>
+      }
+    }
   </div>
+
+  <footer class="dialog-footer">
+    <div class="shortcut-hints">
+      <span class="hint-item"><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>
+      <span class="hint-item"><kbd>↵</kbd> Select</span>
+      <span class="hint-item"><kbd>esc</kbd> Close</span>
+    </div>
+  </footer>
 </div>

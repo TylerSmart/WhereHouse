@@ -10,6 +10,7 @@ import { CheckoutLoadoutService } from '../../../core/services/checkout-loadout/
 import { PwaService } from '../../../core/services/pwa/pwa.service';
 import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
 import { ThemeService } from '../../../core/services/theme/theme.service';
+import { SmartSearchDialogComponent } from '../../dashboard/smart-search-dialog/smart-search-dialog.component';
 import { AppShellComponent } from './app-shell.component';
 
 @Component({ template: '<p>Dummy</p>' })
@@ -67,6 +68,7 @@ describe('AppShellComponent', () => {
 
   const mockDialog = {
     open: vi.fn().mockReturnValue({ afterClosed: () => of(undefined) }),
+    openDialogs: [] as { componentInstance: unknown; close: ReturnType<typeof vi.fn> }[],
   };
 
   beforeEach(async () => {
@@ -135,7 +137,13 @@ describe('AppShellComponent', () => {
     expect(mockPwaService.setAppBadge).toHaveBeenCalledWith(3);
   });
 
-  it('should open Smart Search via Ctrl+K global shortcut', () => {
+  it('should open and toggle Smart Search via Ctrl+K global shortcut and render circular icon actions', () => {
+    const searchBtns = fixture.nativeElement.querySelectorAll('[data-testid="global-search-btn"]');
+    expect(searchBtns.length).toBe(1);
+    expect((searchBtns[0] as HTMLElement).hasAttribute('mat-icon-button')).toBe(true);
+    const quickAddBtn = fixture.nativeElement.querySelector('button.quick-add-btn');
+    expect(quickAddBtn?.hasAttribute('mat-icon-button')).toBe(true);
+
     const queries: string[] = [];
     shellCoordinator.openSmartSearchRequested$.subscribe((q) => queries.push(q));
 
@@ -143,6 +151,16 @@ describe('AppShellComponent', () => {
     component.onGlobalKeydown(event);
 
     expect(event.defaultPrevented).toBe(true);
+    expect(queries).toEqual(['']);
+
+    const mockClose = vi.fn();
+    mockDialog.openDialogs.push({
+      componentInstance: Object.create(SmartSearchDialogComponent.prototype),
+      close: mockClose,
+    });
+    const toggleEvent = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, cancelable: true });
+    component.onGlobalKeydown(toggleEvent);
+    expect(mockClose).toHaveBeenCalledTimes(1);
     expect(queries).toEqual(['']);
   });
 

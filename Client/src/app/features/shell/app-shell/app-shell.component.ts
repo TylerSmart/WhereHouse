@@ -25,6 +25,7 @@ import { PwaService } from '../../../core/services/pwa/pwa.service';
 import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
 import { ThemeMode, ThemeService } from '../../../core/services/theme/theme.service';
 import { CategoryManagerDialogComponent } from '../../dashboard/category-manager-dialog/category-manager-dialog.component';
+import { SmartSearchDialogComponent } from '../../dashboard/smart-search-dialog/smart-search-dialog.component';
 
 const THEME_ICONS: Record<ThemeMode, string> = {
   light: 'light_mode',
@@ -139,6 +140,14 @@ export class AppShellComponent implements OnInit {
   }
 
   triggerSmartSearch(): void {
+    const existing = this.dialog.openDialogs?.find(
+      (d) => d.componentInstance instanceof SmartSearchDialogComponent,
+    );
+    if (existing) {
+      existing.close();
+      return;
+    }
+
     this.runOnInventory(() => this.shellCoordinator.openSmartSearch(''));
   }
 

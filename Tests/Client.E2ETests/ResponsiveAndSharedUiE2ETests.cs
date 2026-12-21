@@ -32,13 +32,38 @@ public class ResponsiveAndSharedUiE2ETests : WhereHouseE2ETestBase
         await AuthenticateAsync(Page, $"ui_check_{suffix}", $"ui_check_{suffix}@example.com");
 
         var quickAdd = Page.Locator("button.quick-add-btn");
-        await Expect(quickAdd).ToBeVisibleAsync();
-        var desktopQuickAddBox = await quickAdd.BoundingBoxAsync();
-        Assert.IsNotNull(desktopQuickAddBox);
-        Assert.IsTrue(
-            desktopQuickAddBox.Width > desktopQuickAddBox.Height + 20,
-            $"Desktop Quick Add button should be a labeled pill (got {desktopQuickAddBox.Width}x{desktopQuickAddBox.Height})."
+        var searchBtn = Page.GetByTestId("global-search-btn");
+        var scanBtn = Page.Locator("button.scan-qr-btn");
+        await AssertButtonCircularAndCenteredAsync(
+            searchBtn,
+            1280,
+            "desktop smart search",
+            minSize: 34,
+            maxSize: 48
         );
+        await AssertButtonCircularAndCenteredAsync(
+            scanBtn,
+            1280,
+            "desktop scan button",
+            minSize: 34,
+            maxSize: 48
+        );
+        await AssertButtonCircularAndCenteredAsync(
+            quickAdd,
+            1280,
+            "desktop Quick Add button",
+            minSize: 34,
+            maxSize: 48
+        );
+
+        // Ctrl+K toggles Spotlight Smart Search open and closed on desktop
+        await Page.Keyboard.PressAsync("Control+k");
+        var searchDialog = Page.Locator("app-smart-search-dialog");
+        await Expect(searchDialog).ToBeVisibleAsync();
+        await Expect(searchDialog.GetByTestId("smart-search-quick-action").First)
+            .ToBeVisibleAsync();
+        await Page.Keyboard.PressAsync("Control+k");
+        await Expect(searchDialog).Not.ToBeVisibleAsync();
 
         foreach (var (width, height) in new[] { (360, 800), (768, 1024) })
         {
@@ -50,8 +75,15 @@ public class ResponsiveAndSharedUiE2ETests : WhereHouseE2ETestBase
                 quickAdd,
                 width,
                 $"navbar Quick Add at {width}x{height}",
-                minSize: 42,
-                maxSize: 46
+                minSize: 34,
+                maxSize: 48
+            );
+            await AssertButtonCircularAndCenteredAsync(
+                searchBtn,
+                width,
+                $"navbar Smart Search at {width}x{height}",
+                minSize: 34,
+                maxSize: 48
             );
 
             var topActionButtons = Page.Locator(".top-actions button:visible");
