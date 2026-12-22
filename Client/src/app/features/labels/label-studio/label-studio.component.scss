@@ -352,9 +352,23 @@
 }
 
 @media (max-width: 600px) {
+  .controls-panel ::ng-deep .mat-mdc-tab-header-pagination {
+    display: none !important;
+  }
+
+  .controls-panel ::ng-deep .mat-mdc-tab-list {
+    transform: none !important;
+  }
+
+  .controls-panel ::ng-deep .mat-mdc-tab-labels {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
   .controls-panel ::ng-deep .mat-mdc-tab {
-    padding-inline: 10px !important;
+    padding-inline: 6px !important;
     min-width: 0 !important;
+    font-size: 0.78rem;
   }
 
   .preview-canvas-wrapper {

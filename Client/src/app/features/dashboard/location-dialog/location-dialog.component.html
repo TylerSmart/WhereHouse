@@ -65,11 +65,16 @@
     </div>
 
     <!-- Name & Short Code -->
-    <mat-form-field appearance="outline" class="full-width">
+    <mat-form-field
+      appearance="outline"
+      class="full-width compact-mat-field"
+      subscriptSizing="dynamic"
+    >
       <mat-label>Name</mat-label>
       <input
         matInput
         formControlName="name"
+        cdkFocusInitial
         placeholder="e.g. Garage, Shelf 3, or Winter Camping Bin #4"
         required
         maxlength="150"
@@ -80,7 +85,11 @@
     </mat-form-field>
 
     @if (!isEditMode) {
-      <mat-form-field appearance="outline" class="full-width">
+      <mat-form-field
+        appearance="outline"
+        class="full-width compact-mat-field"
+        subscriptSizing="dynamic"
+      >
         <mat-label>Short Code (Optional)</mat-label>
         <input
           matInput
@@ -119,7 +128,11 @@
     </div>
 
     <!-- Description -->
-    <mat-form-field appearance="outline" class="full-width">
+    <mat-form-field
+      appearance="outline"
+      class="full-width compact-mat-field"
+      subscriptSizing="dynamic"
+    >
       <mat-label>Description / Notes</mat-label>
       <textarea
         matInput
@@ -141,7 +154,11 @@
           Helps identify physical containers at a glance without having to read small labels.
         </p>
 
-        <mat-form-field appearance="outline" class="full-width">
+        <mat-form-field
+          appearance="outline"
+          class="full-width compact-mat-field"
+          subscriptSizing="dynamic"
+        >
           <mat-label>Container Style / Form Factor</mat-label>
           <input
             matInput
@@ -163,7 +180,11 @@
           }
         </div>
 
-        <mat-form-field appearance="outline" class="full-width">
+        <mat-form-field
+          appearance="outline"
+          class="full-width compact-mat-field"
+          subscriptSizing="dynamic"
+        >
           <mat-label>Color Profile Description</mat-label>
           <input
             matInput

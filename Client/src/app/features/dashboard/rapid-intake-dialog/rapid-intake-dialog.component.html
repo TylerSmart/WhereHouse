@@ -33,7 +33,11 @@
     </div>
 
     <div class="context-controls">
-      <mat-form-field appearance="outline" class="context-field">
+      <mat-form-field
+        appearance="outline"
+        class="context-field compact-mat-field"
+        subscriptSizing="dynamic"
+      >
         <mat-label>Locked Location / Bin</mat-label>
         <mat-select
           [value]="lockedLocationId()"
@@ -46,7 +50,11 @@
         </mat-select>
       </mat-form-field>
 
-      <mat-form-field appearance="outline" class="context-field">
+      <mat-form-field
+        appearance="outline"
+        class="context-field compact-mat-field"
+        subscriptSizing="dynamic"
+      >
         <mat-label>Locked Category</mat-label>
         <mat-select
           [value]="lockedCategoryId()"
@@ -59,7 +67,11 @@
         </mat-select>
       </mat-form-field>
 
-      <mat-form-field appearance="outline" class="context-field-sm">
+      <mat-form-field
+        appearance="outline"
+        class="context-field-sm compact-mat-field"
+        subscriptSizing="dynamic"
+      >
         <mat-label>Default Type</mat-label>
         <mat-select
           [value]="defaultItemType()"
@@ -83,7 +95,11 @@
   <!-- Fast Entry Intake Form -->
   <form [formGroup]="form" class="entry-form" (ngSubmit)="onSaveAndAddNext()">
     <div class="form-row">
-      <mat-form-field appearance="outline" class="barcode-field">
+      <mat-form-field
+        appearance="outline"
+        class="barcode-field compact-mat-field"
+        subscriptSizing="dynamic"
+      >
         <mat-label>Scan Barcode / UPC</mat-label>
         <input
           #barcodeInput
@@ -107,7 +123,11 @@
         <mat-hint>Press Enter to auto-fill product details</mat-hint>
       </mat-form-field>
 
-      <mat-form-field appearance="outline" class="name-field">
+      <mat-form-field
+        appearance="outline"
+        class="name-field compact-mat-field"
+        subscriptSizing="dynamic"
+      >
         <mat-label>Item Name</mat-label>
         <input
           #nameInput
@@ -123,17 +143,29 @@
 
     @if (defaultItemType() === ItemTypes.Quantity) {
       <div class="form-row">
-        <mat-form-field appearance="outline" class="qty-field">
+        <mat-form-field
+          appearance="outline"
+          class="qty-field compact-mat-field"
+          subscriptSizing="dynamic"
+        >
           <mat-label>Quantity</mat-label>
           <input matInput type="number" formControlName="quantity" min="0.01" step="1" />
         </mat-form-field>
 
-        <mat-form-field appearance="outline" class="unit-field">
+        <mat-form-field
+          appearance="outline"
+          class="unit-field compact-mat-field"
+          subscriptSizing="dynamic"
+        >
           <mat-label>Unit of Measure</mat-label>
           <input matInput formControlName="unit" placeholder="pcs, roll, box, ft" maxlength="32" />
         </mat-form-field>
 
-        <mat-form-field appearance="outline" class="half-field">
+        <mat-form-field
+          appearance="outline"
+          class="half-field compact-mat-field"
+          subscriptSizing="dynamic"
+        >
           <mat-label>QR Sticker Token</mat-label>
           <input matInput formControlName="bindQrToken" placeholder="QR-xxxx" maxlength="64" />
           <mat-icon matSuffix matTooltip="Bind sticker immediately">qr_code_2</mat-icon>
@@ -141,12 +173,20 @@
       </div>
     } @else {
       <div class="form-row">
-        <mat-form-field appearance="outline" class="half-field">
+        <mat-form-field
+          appearance="outline"
+          class="half-field compact-mat-field"
+          subscriptSizing="dynamic"
+        >
           <mat-label>Brand / Manufacturer</mat-label>
           <input matInput formControlName="brand" placeholder="e.g. Milwaukee" maxlength="100" />
         </mat-form-field>
 
-        <mat-form-field appearance="outline" class="half-field">
+        <mat-form-field
+          appearance="outline"
+          class="half-field compact-mat-field"
+          subscriptSizing="dynamic"
+        >
           <mat-label>Model #</mat-label>
           <input
             matInput
@@ -156,7 +196,11 @@
           />
         </mat-form-field>
 
-        <mat-form-field appearance="outline" class="half-field">
+        <mat-form-field
+          appearance="outline"
+          class="half-field compact-mat-field"
+          subscriptSizing="dynamic"
+        >
           <mat-label>QR Sticker Token</mat-label>
           <input matInput formControlName="bindQrToken" placeholder="QR-xxxx" maxlength="64" />
           <mat-icon matSuffix matTooltip="Bind sticker immediately">qr_code_2</mat-icon>

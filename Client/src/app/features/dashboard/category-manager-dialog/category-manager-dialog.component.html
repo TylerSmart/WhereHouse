@@ -80,7 +80,11 @@
           }
         </div>
 
-        <mat-form-field appearance="outline" class="full-width">
+        <mat-form-field
+          appearance="outline"
+          class="full-width compact-mat-field"
+          subscriptSizing="dynamic"
+        >
           <mat-label>Category Name</mat-label>
           <input
             matInput
@@ -91,7 +95,11 @@
           />
         </mat-form-field>
 
-        <mat-form-field appearance="outline" class="full-width">
+        <mat-form-field
+          appearance="outline"
+          class="full-width compact-mat-field"
+          subscriptSizing="dynamic"
+        >
           <mat-label>Description (Optional)</mat-label>
           <input
             matInput
@@ -102,7 +110,11 @@
         </mat-form-field>
 
         <div class="form-row">
-          <mat-form-field appearance="outline" class="half-width">
+          <mat-form-field
+            appearance="outline"
+            class="half-width compact-mat-field"
+            subscriptSizing="dynamic"
+          >
             <mat-label>Icon</mat-label>
             <input
               matInput
@@ -112,7 +124,11 @@
             />
           </mat-form-field>
 
-          <mat-form-field appearance="outline" class="half-width">
+          <mat-form-field
+            appearance="outline"
+            class="half-width compact-mat-field"
+            subscriptSizing="dynamic"
+          >
             <mat-label>Color</mat-label>
             <input matInput formControlName="color" placeholder="e.g. #2563eb" maxlength="32" />
           </mat-form-field>
@@ -138,7 +154,11 @@
           <div formArrayName="attributeTemplates" class="templates-list">
             @for (tmpl of attributeTemplatesArray.controls; track $index) {
               <div [formGroupName]="$index" class="template-item-row">
-                <mat-form-field appearance="outline" class="field-name-input">
+                <mat-form-field
+                  appearance="outline"
+                  class="field-name-input compact-mat-field"
+                  subscriptSizing="dynamic"
+                >
                   <mat-label>Field Name</mat-label>
                   <input
                     matInput
@@ -148,7 +168,11 @@
                   />
                 </mat-form-field>
 
-                <mat-form-field appearance="outline" class="field-type-select">
+                <mat-form-field
+                  appearance="outline"
+                  class="field-type-select compact-mat-field"
+                  subscriptSizing="dynamic"
+                >
                   <mat-label>Type</mat-label>
                   <mat-select formControlName="fieldType">
                     <mat-option [value]="AttributeFieldTypes.Text">Text</mat-option>
@@ -159,14 +183,22 @@
                 </mat-form-field>
 
                 @if (tmpl.value.fieldType === AttributeFieldTypes.Number) {
-                  <mat-form-field appearance="outline" class="field-unit-input">
+                  <mat-form-field
+                    appearance="outline"
+                    class="field-unit-input compact-mat-field"
+                    subscriptSizing="dynamic"
+                  >
                     <mat-label>Unit</mat-label>
                     <input matInput formControlName="unit" placeholder="ft, V, mm" />
                   </mat-form-field>
                 }
 
                 @if (tmpl.value.fieldType === AttributeFieldTypes.Enum) {
-                  <mat-form-field appearance="outline" class="field-options-input">
+                  <mat-form-field
+                    appearance="outline"
+                    class="field-options-input compact-mat-field"
+                    subscriptSizing="dynamic"
+                  >
                     <mat-label>Options (comma separated)</mat-label>
                     <input
                       matInput

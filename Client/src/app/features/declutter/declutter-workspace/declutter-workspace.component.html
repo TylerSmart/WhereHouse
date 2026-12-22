@@ -123,7 +123,11 @@
             <span class="bulk-count"
               >Selected <strong>{{ selectedStagedIds().size }}</strong> item(s):</span
             >
-            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="compact-field">
+            <mat-form-field
+              appearance="outline"
+              subscriptSizing="dynamic"
+              class="compact-field compact-mat-field"
+            >
               <mat-label>Disposition</mat-label>
               <mat-select
                 [ngModel]="bulkDispositionReason()"
@@ -135,7 +139,11 @@
               </mat-select>
             </mat-form-field>
 
-            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="compact-field">
+            <mat-form-field
+              appearance="outline"
+              subscriptSizing="dynamic"
+              class="compact-field compact-mat-field"
+            >
               <mat-label>Bulk Notes</mat-label>
               <input
                 matInput
@@ -426,7 +434,11 @@
         </div>
 
         <div class="gy-filter-bar">
-          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-field">
+          <mat-form-field
+            appearance="outline"
+            subscriptSizing="dynamic"
+            class="search-field compact-mat-field"
+          >
             <mat-icon matPrefix>search</mat-icon>
             <input
               matInput

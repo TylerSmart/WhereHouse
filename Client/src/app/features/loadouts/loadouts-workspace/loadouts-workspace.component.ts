@@ -92,11 +92,13 @@ export class LoadoutsWorkspaceComponent implements OnInit {
   overdueOnlyFilter = false;
 
   ngOnInit(): void {
+    let loadedLoansForTab = false;
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const tabParam = params.get('tab');
       if (tabParam === 'cart' || tabParam === 'loans' || tabParam === 'loadouts') {
         this.activeTab.set(tabParam);
         if (tabParam === 'loans') {
+          loadedLoansForTab = true;
           this.loadActiveLoans();
         }
       }
@@ -112,7 +114,7 @@ export class LoadoutsWorkspaceComponent implements OnInit {
     }
 
     this.loadLoadouts();
-    if (this.activeTab() === 'loans') {
+    if (!loadedLoansForTab) {
       this.loadActiveLoans();
     }
   }

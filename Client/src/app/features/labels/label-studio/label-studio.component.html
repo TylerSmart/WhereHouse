@@ -34,7 +34,11 @@
       <mat-tab-group animationDuration="150ms">
         <mat-tab label="Add Items & Containers">
           <div class="tab-pane">
-            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-form-field
+              appearance="outline"
+              subscriptSizing="dynamic"
+              class="compact-mat-field"
+            >
               <mat-label>Add Container / Location</mat-label>
               <mat-select
                 [ngModel]="selectedLocationId()"
@@ -46,7 +50,11 @@
               </mat-select>
             </mat-form-field>
 
-            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-form-field
+              appearance="outline"
+              subscriptSizing="dynamic"
+              class="compact-mat-field"
+            >
               <mat-label>Add Cataloged Item</mat-label>
               <mat-select [ngModel]="selectedItemId()" (ngModelChange)="addItemToQueue($event)">
                 @for (itm of availableItems(); track itm.id) {
@@ -65,7 +73,11 @@
             </p>
 
             <div class="inline-fields">
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-form-field
+                appearance="outline"
+                subscriptSizing="dynamic"
+                class="compact-mat-field"
+              >
                 <mat-label>Sticker Count</mat-label>
                 <input
                   matInput
@@ -77,7 +89,11 @@
                 />
               </mat-form-field>
 
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-form-field
+                appearance="outline"
+                subscriptSizing="dynamic"
+                class="compact-mat-field"
+              >
                 <mat-label>Label Note</mat-label>
                 <input
                   matInput
@@ -110,7 +126,7 @@
 
       <div class="settings-group">
         <h2>Format &amp; Layout</h2>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="compact-mat-field">
           <mat-label>Label Format Preset</mat-label>
           <mat-select [ngModel]="selectedPresetId()" (ngModelChange)="selectedPresetId.set($event)">
             @for (preset of presets; track preset.id) {
@@ -126,7 +142,11 @@
           <div class="offset-controls">
             <span class="offset-label">Reuse Partial Sheet (Start Offset)</span>
             <div class="inline-fields">
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-form-field
+                appearance="outline"
+                subscriptSizing="dynamic"
+                class="compact-mat-field"
+              >
                 <mat-label>Start Row</mat-label>
                 <input
                   matInput
@@ -137,7 +157,11 @@
                   (ngModelChange)="startRow.set($event)"
                 />
               </mat-form-field>
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-form-field
+                appearance="outline"
+                subscriptSizing="dynamic"
+                class="compact-mat-field"
+              >
                 <mat-label>Start Column</mat-label>
                 <input
                   matInput

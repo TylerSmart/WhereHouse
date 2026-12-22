@@ -242,13 +242,22 @@ public class ActionCenterAndAlertsE2ETests : WhereHouseE2ETestBase
         var workspace = Page.Locator(".workspace-page");
         await Expect(workspace).ToBeVisibleAsync();
 
+        // Open Account Settings -> Notifications via Upkeep header button
+        await workspace.GetByTestId("upkeep-notification-settings-btn").ClickAsync();
+        var accountDialog = Page.Locator("app-account-settings-dialog");
+        await Expect(accountDialog).ToBeVisibleAsync();
+        var channelsPanel = accountDialog.GetByTestId("external-channels-panel");
+        await Expect(channelsPanel).ToBeVisibleAsync();
+
         // Click Send Digest Now
-        var sendDigestBtn = workspace.Locator("button.send-digest-btn");
-        await sendDigestBtn.ClickAsync();
+        await channelsPanel.GetByTestId("send-digest-btn").ClickAsync();
 
         // Assert snackbar appears
         var snackbar = Page.Locator("mat-snack-bar-container, .mdc-snackbar");
-        await Expect(snackbar).ToContainTextAsync("Digest sent!");
+        await Expect(snackbar).ToContainTextAsync("Digest notification recorded.");
+
+        await accountDialog.GetByRole(AriaRole.Button, new() { Name = "Done" }).ClickAsync();
+        await Expect(accountDialog).Not.ToBeVisibleAsync();
     }
 
     [TestMethod]
@@ -258,21 +267,23 @@ public class ActionCenterAndAlertsE2ETests : WhereHouseE2ETestBase
         var suffix = Guid.NewGuid().ToString("N")[..6];
         await AuthenticateAsync(Page, $"disc_user_{suffix}", $"disc_{suffix}@example.com");
 
-        await Page.GotoAsync($"{Fixture.RootUri}/action-center?tab=channels");
+        await Page.GotoAsync($"{Fixture.RootUri}/action-center");
         var workspace = Page.Locator(".workspace-page");
         await Expect(workspace).ToBeVisibleAsync();
 
-        // 1. Verify PWA Web Push status card & open Account Settings -> Notifications tab
-        await Expect(workspace.GetByTestId("pwa-push-card")).ToBeVisibleAsync();
-        await workspace.GetByTestId("manage-pwa-push-btn").ClickAsync();
+        // Open Account Settings directly on the Notifications tab
+        await workspace.GetByTestId("upkeep-notification-settings-btn").ClickAsync();
         var accountDialog = Page.Locator("app-account-settings-dialog");
+        await Expect(accountDialog).ToBeVisibleAsync();
+
+        // 1. Verify PWA Web Push panel renders directly inside the Notifications tab
         await Expect(accountDialog.Locator("app-push-notifications-panel")).ToBeVisibleAsync();
-        await accountDialog.GetByRole(AriaRole.Button, new() { Name = "Done" }).ClickAsync();
-        await Expect(accountDialog).Not.ToBeVisibleAsync();
 
         // 2. Create and test a Discord Webhook channel
-        await workspace.GetByTestId("add-channel-btn").ClickAsync();
-        var formCard = workspace.Locator(".channel-form-card");
+        var channelsPanel = accountDialog.GetByTestId("external-channels-panel");
+        await Expect(channelsPanel).ToBeVisibleAsync();
+        await channelsPanel.GetByTestId("add-channel-btn").ClickAsync();
+        var formCard = channelsPanel.Locator(".channel-form-card");
         await Expect(formCard).ToBeVisibleAsync();
 
         await formCard.Locator("input[matinput]").Nth(0).FillAsync("Workshop Discord");
@@ -284,14 +295,14 @@ public class ActionCenterAndAlertsE2ETests : WhereHouseE2ETestBase
             .FillAsync("mock://discord.mock.local/api/webhooks/1/tok");
         await formCard.Locator("button", new() { HasText = "Save Channel" }).ClickAsync();
 
-        var chanCard = workspace
-            .Locator("article.channel-card")
+        var chanCard = channelsPanel
+            .GetByTestId("external-channel-item")
             .Filter(new() { HasText = "Workshop Discord" });
         await Expect(chanCard).ToBeVisibleAsync();
         await Expect(chanCard).ToContainTextAsync("Discord Webhook");
         await chanCard.Locator("button", new() { HasText = "Test" }).ClickAsync();
         await Expect(
-                Page.Locator("mat-snack-bar-container")
+                Page.Locator("mat-snack-bar-container, .mdc-snackbar")
                     .Filter(new() { HasText = "Simulated 200 OK" })
             )
             .ToBeVisibleAsync();

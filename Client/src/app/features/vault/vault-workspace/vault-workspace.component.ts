@@ -190,6 +190,7 @@ export class VaultWorkspaceComponent implements OnInit {
     const ref = this.dialog.open(CategoryManagerDialogComponent, {
       width: '680px',
       maxWidth: '95vw',
+      autoFocus: 'dialog',
     });
 
     ref.afterClosed().subscribe(() => {
@@ -401,7 +402,7 @@ export class VaultWorkspaceComponent implements OnInit {
   }
 
   private loadReferenceData(): void {
-    this.locationService.getLocations().subscribe({
+    this.locationService.getLocations({ includeAllDepths: true }).subscribe({
       next: (locs) => this.availableLocations.set(locs),
     });
     this.categoryService.getCategories().subscribe({

@@ -253,11 +253,12 @@
             <button
               mat-button
               color="primary"
+              iconPositionEnd
               (click)="openActionCenterDialog('all')"
               class="view-all-btn"
             >
               <span>View All Alerts &amp; Manage Channels</span>
-              <mat-icon>chevron_right</mat-icon>
+              <mat-icon iconPositionEnd>chevron_right</mat-icon>
             </button>
           </div>
 
@@ -366,7 +367,7 @@
         <div class="toolbar-filters">
           <mat-form-field
             appearance="outline"
-            class="explorer-search-field"
+            class="explorer-search-field compact-mat-field"
             subscriptSizing="dynamic"
           >
             <mat-icon matPrefix aria-hidden="true">filter_list</mat-icon>
@@ -573,6 +574,7 @@
                           }
                           <button
                             mat-icon-button
+                            class="compact-icon-btn"
                             [matMenuTriggerFor]="cardMenu"
                             (click)="$event.stopPropagation()"
                             [attr.aria-label]="'Actions for ' + node.name"
@@ -761,7 +763,7 @@
                     <mat-form-field
                       appearance="outline"
                       subscriptSizing="dynamic"
-                      class="bulk-dest-field"
+                      class="bulk-dest-field compact-mat-field"
                     >
                       <mat-label>Target Destination Location</mat-label>
                       <mat-select
@@ -786,7 +788,7 @@
                     <mat-form-field
                       appearance="outline"
                       subscriptSizing="dynamic"
-                      class="bulk-tag-field"
+                      class="bulk-tag-field compact-mat-field"
                     >
                       <mat-label>Add / Remove Tag</mat-label>
                       <input
@@ -856,7 +858,7 @@
                             }
                             <button
                               mat-icon-button
-                              class="attachment-trigger-btn"
+                              class="attachment-trigger-btn compact-icon-btn"
                               (click)="openItemAttachmentsDialog(item); $event.stopPropagation()"
                               [matTooltip]="
                                 'Attachments & Manuals (' + (item.attachmentCount ?? 0) + ')'
@@ -874,6 +876,7 @@
                             </button>
                             <button
                               mat-icon-button
+                              class="compact-icon-btn"
                               [matMenuTriggerFor]="itemMenu"
                               (click)="$event.stopPropagation()"
                               [attr.aria-label]="'Actions for ' + item.name"

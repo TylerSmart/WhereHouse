@@ -33,7 +33,9 @@
   <div class="summary-bar">
     <div class="metric-chip total">
       <span class="metric-val">{{ summary()?.totalActiveSchedules ?? 0 }}</span>
-      <span class="metric-lbl">Active Schedules</span>
+      <span class="metric-lbl"
+        >Active {{ (summary()?.totalActiveSchedules ?? 0) === 1 ? 'Schedule' : 'Schedules' }}</span
+      >
     </div>
     <div class="metric-chip overdue" [class.highlight]="(summary()?.overdueCount ?? 0) > 0">
       <mat-icon>warning</mat-icon>
@@ -110,7 +112,11 @@
 
               <div class="form-grid">
                 @if (!data.item) {
-                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-form-field
+                    appearance="outline"
+                    subscriptSizing="dynamic"
+                    class="compact-mat-field"
+                  >
                     <mat-label>Target Inventory Item</mat-label>
                     <mat-select [(ngModel)]="newScheduleItemId">
                       @for (itm of availableItemsList; track itm.id) {
@@ -122,7 +128,11 @@
                   </mat-form-field>
                 }
 
-                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="title-field">
+                <mat-form-field
+                  appearance="outline"
+                  subscriptSizing="dynamic"
+                  class="title-field compact-mat-field"
+                >
                   <mat-label>Task Title</mat-label>
                   <input
                     matInput
@@ -133,7 +143,11 @@
                 </mat-form-field>
 
                 <div class="interval-fields">
-                  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="num-field">
+                  <mat-form-field
+                    appearance="outline"
+                    subscriptSizing="dynamic"
+                    class="num-field compact-mat-field"
+                  >
                     <mat-label>Interval</mat-label>
                     <input
                       matInput
@@ -144,7 +158,11 @@
                     />
                   </mat-form-field>
 
-                  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="unit-field">
+                  <mat-form-field
+                    appearance="outline"
+                    subscriptSizing="dynamic"
+                    class="unit-field compact-mat-field"
+                  >
                     <mat-label>Unit</mat-label>
                     <mat-select [(ngModel)]="newScheduleIntervalUnit">
                       <mat-option [value]="0">Days</mat-option>
@@ -155,7 +173,11 @@
                   </mat-form-field>
                 </div>
 
-                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="desc-field">
+                <mat-form-field
+                  appearance="outline"
+                  subscriptSizing="dynamic"
+                  class="desc-field compact-mat-field"
+                >
                   <mat-label>Procedure Notes / Description (optional)</mat-label>
                   <input
                     matInput
@@ -292,7 +314,7 @@
                         <mat-form-field
                           appearance="outline"
                           subscriptSizing="dynamic"
-                          class="complete-notes"
+                          class="complete-notes compact-mat-field"
                         >
                           <mat-label>Notes (optional)</mat-label>
                           <input
@@ -306,7 +328,7 @@
                         <mat-form-field
                           appearance="outline"
                           subscriptSizing="dynamic"
-                          class="complete-cost"
+                          class="complete-cost compact-mat-field"
                         >
                           <mat-label>Cost ($)</mat-label>
                           <input

@@ -72,11 +72,16 @@
     </div>
 
     <!-- Name & Short Code -->
-    <mat-form-field appearance="outline" class="full-width">
+    <mat-form-field
+      appearance="outline"
+      class="full-width compact-mat-field"
+      subscriptSizing="dynamic"
+    >
       <mat-label>Item Name</mat-label>
       <input
         matInput
         formControlName="name"
+        cdkFocusInitial
         placeholder="e.g. DeWalt 20V Hammer Drill"
         required
         maxlength="200"
@@ -84,7 +89,11 @@
     </mat-form-field>
 
     @if (!isEditMode) {
-      <mat-form-field appearance="outline" class="full-width">
+      <mat-form-field
+        appearance="outline"
+        class="full-width compact-mat-field"
+        subscriptSizing="dynamic"
+      >
         <mat-label>Short Code (Optional)</mat-label>
         <input
           matInput
@@ -103,7 +112,11 @@
 
     <!-- Home Location & Category Selectors -->
     <div class="form-row">
-      <mat-form-field appearance="outline" class="half-width">
+      <mat-form-field
+        appearance="outline"
+        class="half-width compact-mat-field"
+        subscriptSizing="dynamic"
+      >
         <mat-label>Home Location / Container</mat-label>
         <mat-select formControlName="homeLocationId">
           <mat-option [value]="null"><em>Unassigned</em></mat-option>
@@ -113,7 +126,11 @@
         </mat-select>
       </mat-form-field>
 
-      <mat-form-field appearance="outline" class="half-width">
+      <mat-form-field
+        appearance="outline"
+        class="half-width compact-mat-field"
+        subscriptSizing="dynamic"
+      >
         <mat-label>Category</mat-label>
         <mat-select formControlName="categoryId">
           <mat-option [value]="null"><em>None</em></mat-option>
@@ -128,7 +145,11 @@
 
     <!-- Parent Item / Kit Selector (if Nested or child member) -->
     @if (isNestedOrChild()) {
-      <mat-form-field appearance="outline" class="full-width">
+      <mat-form-field
+        appearance="outline"
+        class="full-width compact-mat-field"
+        subscriptSizing="dynamic"
+      >
         <mat-label>Parent Kit or Primary Asset</mat-label>
         <mat-select formControlName="parentItemId">
           <mat-option [value]="null"><em>None</em></mat-option>
@@ -151,7 +172,11 @@
           <span>Quantity Tracking</span>
         </div>
         <div class="form-row">
-          <mat-form-field appearance="outline" class="third-width">
+          <mat-form-field
+            appearance="outline"
+            class="third-width compact-mat-field"
+            subscriptSizing="dynamic"
+          >
             <mat-label>Current Quantity</mat-label>
             <input
               matInput
@@ -163,7 +188,11 @@
             />
           </mat-form-field>
 
-          <mat-form-field appearance="outline" class="third-width">
+          <mat-form-field
+            appearance="outline"
+            class="third-width compact-mat-field"
+            subscriptSizing="dynamic"
+          >
             <mat-label>Unit of Measure</mat-label>
             <input
               matInput
@@ -173,7 +202,11 @@
             />
           </mat-form-field>
 
-          <mat-form-field appearance="outline" class="third-width">
+          <mat-form-field
+            appearance="outline"
+            class="third-width compact-mat-field"
+            subscriptSizing="dynamic"
+          >
             <mat-label>Low-Stock Threshold</mat-label>
             <input
               matInput
@@ -193,6 +226,8 @@
         appearance="outline"
         [class.half-width]="isEditMode"
         [class.full-width]="!isEditMode"
+        subscriptSizing="dynamic"
+        class="compact-mat-field"
       >
         <mat-label>Condition</mat-label>
         <mat-select formControlName="condition">
@@ -205,7 +240,11 @@
       </mat-form-field>
 
       @if (isEditMode) {
-        <mat-form-field appearance="outline" class="half-width">
+        <mat-form-field
+          appearance="outline"
+          class="half-width compact-mat-field"
+          subscriptSizing="dynamic"
+        >
           <mat-label>Status</mat-label>
           <mat-select formControlName="status">
             <mat-option [value]="ItemStatuses.InPlace">In Place</mat-option>
@@ -221,7 +260,11 @@
 
     <!-- Retail Barcode (UPC / EAN) with Lookup Button -->
     <div class="form-row">
-      <mat-form-field appearance="outline" class="full-width">
+      <mat-form-field
+        appearance="outline"
+        class="full-width compact-mat-field"
+        subscriptSizing="dynamic"
+      >
         <mat-label>Retail Barcode (UPC / EAN / GTIN)</mat-label>
         <input
           matInput
@@ -246,17 +289,29 @@
 
     <!-- Brand, Model, Serial # -->
     <div class="form-row">
-      <mat-form-field appearance="outline" class="third-width">
+      <mat-form-field
+        appearance="outline"
+        class="third-width compact-mat-field"
+        subscriptSizing="dynamic"
+      >
         <mat-label>Brand / Manufacturer</mat-label>
         <input matInput formControlName="brand" placeholder="e.g. DeWalt, Anker" maxlength="100" />
       </mat-form-field>
 
-      <mat-form-field appearance="outline" class="third-width">
+      <mat-form-field
+        appearance="outline"
+        class="third-width compact-mat-field"
+        subscriptSizing="dynamic"
+      >
         <mat-label>Model #</mat-label>
         <input matInput formControlName="modelNumber" placeholder="Model number" maxlength="100" />
       </mat-form-field>
 
-      <mat-form-field appearance="outline" class="third-width">
+      <mat-form-field
+        appearance="outline"
+        class="third-width compact-mat-field"
+        subscriptSizing="dynamic"
+      >
         <mat-label>Serial #</mat-label>
         <input
           matInput
@@ -280,13 +335,21 @@
             <div [formGroupName]="$index" class="dynamic-field-item">
               @switch (ctrl.value.fieldType) {
                 @case (AttributeFieldTypes.Text) {
-                  <mat-form-field appearance="outline" class="full-width">
+                  <mat-form-field
+                    appearance="outline"
+                    class="full-width compact-mat-field"
+                    subscriptSizing="dynamic"
+                  >
                     <mat-label>{{ ctrl.value.attributeName }}</mat-label>
                     <input matInput formControlName="value" />
                   </mat-form-field>
                 }
                 @case (AttributeFieldTypes.Number) {
-                  <mat-form-field appearance="outline" class="full-width">
+                  <mat-form-field
+                    appearance="outline"
+                    class="full-width compact-mat-field"
+                    subscriptSizing="dynamic"
+                  >
                     <mat-label
                       >{{ ctrl.value.attributeName }}
                       {{ ctrl.value.unit ? '(' + ctrl.value.unit + ')' : '' }}</mat-label
@@ -298,7 +361,11 @@
                   </mat-form-field>
                 }
                 @case (AttributeFieldTypes.Enum) {
-                  <mat-form-field appearance="outline" class="full-width">
+                  <mat-form-field
+                    appearance="outline"
+                    class="full-width compact-mat-field"
+                    subscriptSizing="dynamic"
+                  >
                     <mat-label>{{ ctrl.value.attributeName }}</mat-label>
                     <mat-select formControlName="value">
                       @for (opt of getOptionsForField(ctrl.value.attributeTemplateId); track opt) {
@@ -320,18 +387,30 @@
     }
 
     <!-- Description, Aliases, Tags -->
-    <mat-form-field appearance="outline" class="full-width">
+    <mat-form-field
+      appearance="outline"
+      class="full-width compact-mat-field"
+      subscriptSizing="dynamic"
+    >
       <mat-label>Description / Notes</mat-label>
       <textarea matInput formControlName="description" rows="2" maxlength="2000"></textarea>
     </mat-form-field>
 
     <div class="form-row">
-      <mat-form-field appearance="outline" class="half-width">
+      <mat-form-field
+        appearance="outline"
+        class="half-width compact-mat-field"
+        subscriptSizing="dynamic"
+      >
         <mat-label>Aliases / Synonyms (comma separated)</mat-label>
         <input matInput formControlName="aliasesString" placeholder="e.g. Hex key, Allen key" />
       </mat-form-field>
 
-      <mat-form-field appearance="outline" class="half-width">
+      <mat-form-field
+        appearance="outline"
+        class="half-width compact-mat-field"
+        subscriptSizing="dynamic"
+      >
         <mat-label>Tags (comma separated)</mat-label>
         <input
           matInput
@@ -351,7 +430,11 @@
       </div>
 
       <div class="form-row">
-        <mat-form-field appearance="outline" class="third-width">
+        <mat-form-field
+          appearance="outline"
+          class="third-width compact-mat-field"
+          subscriptSizing="dynamic"
+        >
           <mat-label>Purchase Date</mat-label>
           <input
             matInput
@@ -363,7 +446,11 @@
           <mat-datepicker #purchaseDatePicker></mat-datepicker>
         </mat-form-field>
 
-        <mat-form-field appearance="outline" class="third-width">
+        <mat-form-field
+          appearance="outline"
+          class="third-width compact-mat-field"
+          subscriptSizing="dynamic"
+        >
           <mat-label>Retailer / Store</mat-label>
           <input
             matInput
@@ -373,14 +460,22 @@
           />
         </mat-form-field>
 
-        <mat-form-field appearance="outline" class="third-width">
+        <mat-form-field
+          appearance="outline"
+          class="third-width compact-mat-field"
+          subscriptSizing="dynamic"
+        >
           <mat-label>Purchase Price ($)</mat-label>
           <input matInput type="number" formControlName="purchasePrice" min="0" step="0.01" />
         </mat-form-field>
       </div>
 
       <div class="form-row">
-        <mat-form-field appearance="outline" class="half-width">
+        <mat-form-field
+          appearance="outline"
+          class="half-width compact-mat-field"
+          subscriptSizing="dynamic"
+        >
           <mat-label>Estimated Replacement Value ($)</mat-label>
           <input
             matInput
@@ -392,7 +487,11 @@
         </mat-form-field>
 
         <div class="date-preset-col half-width">
-          <mat-form-field appearance="outline" class="full-width">
+          <mat-form-field
+            appearance="outline"
+            class="full-width compact-mat-field"
+            subscriptSizing="dynamic"
+          >
             <mat-label>Return Window End Date</mat-label>
             <input
               matInput
@@ -423,7 +522,11 @@
 
       <div class="form-row">
         <div class="date-preset-col half-width">
-          <mat-form-field appearance="outline" class="full-width">
+          <mat-form-field
+            appearance="outline"
+            class="full-width compact-mat-field"
+            subscriptSizing="dynamic"
+          >
             <mat-label>Warranty Expiration Date</mat-label>
             <input
               matInput
@@ -451,7 +554,11 @@
           </div>
         </div>
 
-        <mat-form-field appearance="outline" class="half-width">
+        <mat-form-field
+          appearance="outline"
+          class="half-width compact-mat-field"
+          subscriptSizing="dynamic"
+        >
           <mat-label>Warranty Notes</mat-label>
           <input
             matInput
@@ -481,7 +588,11 @@
 
       @if (form.get('isPrivate')?.value) {
         <div class="shared-users-wrapper">
-          <mat-form-field appearance="outline" class="full-width">
+          <mat-form-field
+            appearance="outline"
+            class="full-width compact-mat-field"
+            subscriptSizing="dynamic"
+          >
             <mat-label>Share Privately With (Optional)</mat-label>
             <mat-select
               formControlName="sharedWithUserIds"

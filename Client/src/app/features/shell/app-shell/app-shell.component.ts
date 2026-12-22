@@ -170,6 +170,7 @@ export class AppShellComponent implements OnInit {
     const ref = this.dialog.open(CategoryManagerDialogComponent, {
       width: '680px',
       maxWidth: '95vw',
+      autoFocus: 'dialog',
     });
 
     ref.afterClosed().subscribe(() => {

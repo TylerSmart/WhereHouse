@@ -1,3 +1,4 @@
+import { A11yModule } from '@angular/cdk/a11y';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -56,6 +57,7 @@ export type ItemDialogResult =
 
 @Component({
   imports: [
+    A11yModule,
     ReactiveFormsModule,
     MatDialogTitle,
     MatDialogContent,

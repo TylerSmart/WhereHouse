@@ -74,7 +74,7 @@
 
 .summary-banner {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
   gap: 0.65rem;
   padding: 1rem 1.25rem;
   background-color: var(--mat-sys-surface-container);
@@ -186,6 +186,7 @@
   padding: 0.1rem 0.45rem;
   border-radius: 999px;
   margin-left: 0.4rem;
+  white-space: nowrap;
 }
 
 .loc-cell {
@@ -198,6 +199,8 @@
 }
 
 .serial-code {
+  display: inline-block;
+  white-space: nowrap;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.78rem;
   background-color: var(--mat-sys-surface-container-high);
@@ -573,6 +576,13 @@
 }
 
 @media (max-width: 600px) {
+  .loc-field,
+  .cat-field,
+  .min-field {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
   .portability-card {
     padding: 0.75rem 1rem 1rem;
   }

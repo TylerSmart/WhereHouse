@@ -156,7 +156,7 @@ export class LabelStudioComponent implements OnInit {
       this.printQueue.set(preselected);
     }
 
-    this.locationService.getLocations().subscribe({
+    this.locationService.getLocations({ includeAllDepths: true }).subscribe({
       next: (locs) => this.availableLocations.set(locs),
     });
 

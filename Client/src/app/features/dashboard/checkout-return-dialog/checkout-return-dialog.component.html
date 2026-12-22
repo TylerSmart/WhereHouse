@@ -76,7 +76,11 @@
         </div>
 
         @if (checkoutMode === 'inUse') {
-          <mat-form-field appearance="outline" class="full-width">
+          <mat-form-field
+            appearance="outline"
+            class="full-width compact-mat-field"
+            subscriptSizing="dynamic"
+          >
             <mat-label>Project or Note (Optional)</mat-label>
             <input
               matInput
@@ -85,12 +89,20 @@
             />
           </mat-form-field>
         } @else {
-          <mat-form-field appearance="outline" class="full-width">
+          <mat-form-field
+            appearance="outline"
+            class="full-width compact-mat-field"
+            subscriptSizing="dynamic"
+          >
             <mat-label>Borrower Name</mat-label>
             <input matInput [(ngModel)]="borrowerName" placeholder="e.g. Dave Miller" required />
           </mat-form-field>
 
-          <mat-form-field appearance="outline" class="full-width">
+          <mat-form-field
+            appearance="outline"
+            class="full-width compact-mat-field"
+            subscriptSizing="dynamic"
+          >
             <mat-label>Borrower Contact (Optional)</mat-label>
             <input
               matInput
@@ -99,7 +111,11 @@
             />
           </mat-form-field>
 
-          <mat-form-field appearance="outline" class="full-width">
+          <mat-form-field
+            appearance="outline"
+            class="full-width compact-mat-field"
+            subscriptSizing="dynamic"
+          >
             <mat-label>Expected Return Date (Optional)</mat-label>
             <input
               matInput
@@ -111,7 +127,11 @@
             <mat-datepicker #returnDatePicker></mat-datepicker>
           </mat-form-field>
 
-          <mat-form-field appearance="outline" class="full-width">
+          <mat-form-field
+            appearance="outline"
+            class="full-width compact-mat-field"
+            subscriptSizing="dynamic"
+          >
             <mat-label>Project or Loan Note (Optional)</mat-label>
             <input
               matInput
@@ -163,7 +183,11 @@
 
         @if (data.item.itemType === itemTypes.Quantity) {
           <div class="quantity-consumption">
-            <mat-form-field appearance="outline" class="full-width">
+            <mat-form-field
+              appearance="outline"
+              class="full-width compact-mat-field"
+              subscriptSizing="dynamic"
+            >
               <mat-label
                 >Quantity Consumed / Used (Available:
                 {{ data.item.currentQuantity }}
@@ -183,7 +207,11 @@
           </div>
         }
 
-        <mat-form-field appearance="outline" class="full-width">
+        <mat-form-field
+          appearance="outline"
+          class="full-width compact-mat-field"
+          subscriptSizing="dynamic"
+        >
           <mat-label>Updated Item Condition</mat-label>
           <mat-select [(ngModel)]="updatedCondition">
             <mat-option [value]="itemConditions.New">New</mat-option>
@@ -194,7 +222,11 @@
           </mat-select>
         </mat-form-field>
 
-        <mat-form-field appearance="outline" class="full-width">
+        <mat-form-field
+          appearance="outline"
+          class="full-width compact-mat-field"
+          subscriptSizing="dynamic"
+        >
           <mat-label>Return Note (Optional)</mat-label>
           <input
             matInput

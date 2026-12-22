@@ -527,6 +527,7 @@ export class DashboardComponent implements OnInit {
     const dialogRef = this.dialog.open(MoveLocationDialogComponent, {
       width: '500px',
       maxWidth: '95vw',
+      autoFocus: 'dialog',
       data: {
         node,
         availableTargets,
@@ -596,6 +597,7 @@ export class DashboardComponent implements OnInit {
     const ref = this.dialog.open(LocationAttachmentsDialogComponent, {
       width: '580px',
       maxWidth: '96vw',
+      autoFocus: 'dialog',
       data: { location: node },
     });
 
@@ -745,6 +747,7 @@ export class DashboardComponent implements OnInit {
     const dialogRef = this.dialog.open(RapidIntakeDialogComponent, {
       width: '780px',
       maxWidth: '96vw',
+      autoFocus: 'dialog',
       data: {
         initialLocationId: locationId !== undefined ? locationId : this.selectedNodeId(),
         availableLocations: this.allNodes(),
@@ -875,6 +878,7 @@ export class DashboardComponent implements OnInit {
       data: { item },
       width: '540px',
       maxWidth: '96vw',
+      autoFocus: 'dialog',
     });
 
     ref.afterClosed().subscribe((updated) => {
@@ -990,6 +994,7 @@ export class DashboardComponent implements OnInit {
     const dialogRef = this.dialog.open(ItemAttachmentsDialogComponent, {
       width: '680px',
       maxWidth: '95vw',
+      autoFocus: 'dialog',
       data: { item },
     });
 
@@ -1073,6 +1078,7 @@ export class DashboardComponent implements OnInit {
     const dialogRef = this.dialog.open(StageArchiveDialogComponent, {
       width: '560px',
       maxWidth: '96vw',
+      autoFocus: 'dialog',
       data: { item, initialMode } as StageArchiveDialogData,
     });
 
@@ -1112,6 +1118,7 @@ export class DashboardComponent implements OnInit {
         },
         width: '840px',
         maxWidth: '96vw',
+        autoFocus: 'dialog',
       },
     );
 

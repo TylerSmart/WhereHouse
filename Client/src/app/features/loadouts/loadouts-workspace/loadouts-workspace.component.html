@@ -67,7 +67,11 @@
       @if (creatingNew()) {
         <div class="m3-surface-card new-loadout-panel">
           <h3>Create Reusable Loadout</h3>
-          <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
+          <mat-form-field
+            appearance="outline"
+            class="full-width compact-mat-field"
+            subscriptSizing="dynamic"
+          >
             <mat-label>Loadout Name</mat-label>
             <input
               matInput
@@ -77,12 +81,20 @@
             />
           </mat-form-field>
 
-          <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
+          <mat-form-field
+            appearance="outline"
+            class="full-width compact-mat-field"
+            subscriptSizing="dynamic"
+          >
             <mat-label>Description (Optional)</mat-label>
             <input matInput [(ngModel)]="newLoadoutDesc" placeholder="Purpose or context" />
           </mat-form-field>
 
-          <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
+          <mat-form-field
+            appearance="outline"
+            class="full-width compact-mat-field"
+            subscriptSizing="dynamic"
+          >
             <mat-label>Add Items</mat-label>
             <mat-select
               [(ngModel)]="selectedItemIds"
@@ -158,7 +170,10 @@
                       @if (loadout.preFlightWarningCount > 0) {
                         <span class="warning-tag">
                           <mat-icon>warning</mat-icon>
-                          <span>{{ loadout.preFlightWarningCount }} Pre-Flight Alerts</span>
+                          <span
+                            >{{ loadout.preFlightWarningCount }} Pre-Flight
+                            {{ loadout.preFlightWarningCount === 1 ? 'Alert' : 'Alerts' }}</span
+                          >
                         </span>
                       }
                     </div>
@@ -347,7 +362,11 @@
         </div>
       } @else {
         <div class="m3-surface-card cart-checkout-card">
-          <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
+          <mat-form-field
+            appearance="outline"
+            class="full-width compact-mat-field"
+            subscriptSizing="dynamic"
+          >
             <mat-label>Project or Note for Cart Checkout</mat-label>
             <input
               matInput

@@ -526,6 +526,10 @@
 }
 
 @media (max-width: 600px) {
+  .workspace-page {
+    gap: 16px;
+  }
+
   .loadout-card,
   .loan-card,
   .m3-surface-card {

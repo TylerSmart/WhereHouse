@@ -312,6 +312,7 @@
   border-radius: 12px;
   background-color: var(--mat-sys-surface-container);
   border: 1px solid var(--mat-sys-outline-variant, rgba(0, 0, 0, 0.08));
+  box-shadow: none;
 }
 
 .banner-content {
@@ -334,7 +335,7 @@
   align-items: center;
   gap: 0.75rem;
   min-width: 0;
-  flex: 1 1 280px;
+  flex: 1 1 360px;
 
   > div:not(.banner-cover-wrap) {
     min-width: 0;
@@ -550,6 +551,7 @@
   border-radius: 16px;
   cursor: pointer;
   background-color: var(--mat-sys-surface-container-low);
+  box-shadow: none;
   transition:
     transform 0.15s ease,
     box-shadow 0.15s ease;
@@ -563,7 +565,7 @@
 
   &:hover {
     transform: translateY(-2px);
-    box-shadow: var(--mat-sys-level3);
+    box-shadow: var(--mat-sys-level2);
   }
 
   &.container-card {
@@ -613,6 +615,10 @@
   display: flex;
   align-items: center;
   flex-shrink: 0;
+
+  .compact-icon-btn {
+    --compact-btn-size: 34px;
+  }
 }
 
 .lock-icon {
@@ -768,6 +774,7 @@
   background-color: var(--mat-sys-surface-container-low);
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 16px;
+  box-shadow: none;
   transition:
     transform 0.15s ease,
     box-shadow 0.15s ease;
@@ -778,9 +785,13 @@
     flex: 1;
   }
 
+  .card-title-group {
+    flex-wrap: nowrap;
+  }
+
   &:hover {
     transform: translateY(-2px);
-    box-shadow: var(--mat-sys-level3);
+    box-shadow: var(--mat-sys-level2);
   }
 
   &.kit-warning-card {
@@ -1627,7 +1638,7 @@
 
 .card-header-left {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 0.35rem;
   min-width: 0;
   flex: 1;
@@ -1899,13 +1910,16 @@
 
   .node-card mat-card-content {
     display: flex;
+    flex-direction: row;
     align-items: center;
+    justify-content: space-between;
     flex-wrap: wrap;
     gap: 0.25rem 1rem;
-    padding: 0.5rem 1rem;
+    padding: 0.6rem 1rem !important;
   }
 
   .card-header-row {
+    align-items: center;
     flex: 1 1 240px;
     min-width: 0;
     margin: 0;
@@ -2011,12 +2025,14 @@
     }
 
     .banner-secondary-btn {
-      width: 40px !important;
-      height: 40px !important;
-      min-width: 40px !important;
-      min-height: 40px !important;
+      width: 36px !important;
+      height: 36px !important;
+      min-width: 36px !important;
+      min-height: 36px !important;
       padding: 0 !important;
       border-radius: 50% !important;
+      border: 1px solid var(--mat-sys-outline-variant) !important;
+      background-color: var(--mat-sys-surface) !important;
       aspect-ratio: 1 / 1;
       flex-shrink: 0;
       justify-content: center;
@@ -2089,6 +2105,18 @@
 }
 
 @media (max-width: 600px) {
+  .action-center-strip .strip-cards-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+
+    .strip-card {
+      padding: 8px 10px;
+      gap: 8px;
+      min-width: 0;
+    }
+  }
+
   .empty-actions {
     flex-direction: column;
     align-items: stretch;

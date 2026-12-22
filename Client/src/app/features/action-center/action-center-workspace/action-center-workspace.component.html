@@ -514,7 +514,11 @@
               </div>
 
               <div class="form-grid">
-                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-form-field
+                  appearance="outline"
+                  subscriptSizing="dynamic"
+                  class="compact-mat-field"
+                >
                   <mat-label>Target Inventory Item</mat-label>
                   <mat-select [(ngModel)]="newScheduleItemId">
                     @for (itm of availableItems(); track itm.id) {
@@ -525,7 +529,11 @@
                   </mat-select>
                 </mat-form-field>
 
-                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-form-field
+                  appearance="outline"
+                  subscriptSizing="dynamic"
+                  class="compact-mat-field"
+                >
                   <mat-label>Task Title</mat-label>
                   <input
                     matInput
@@ -536,7 +544,11 @@
                 </mat-form-field>
 
                 <div class="interval-fields">
-                  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="num-field">
+                  <mat-form-field
+                    appearance="outline"
+                    subscriptSizing="dynamic"
+                    class="num-field compact-mat-field"
+                  >
                     <mat-label>Interval</mat-label>
                     <input
                       matInput
@@ -547,7 +559,11 @@
                     />
                   </mat-form-field>
 
-                  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="unit-field">
+                  <mat-form-field
+                    appearance="outline"
+                    subscriptSizing="dynamic"
+                    class="unit-field compact-mat-field"
+                  >
                     <mat-label>Unit</mat-label>
                     <mat-select [(ngModel)]="newScheduleIntervalUnit">
                       <mat-option [value]="0">Days</mat-option>
@@ -558,7 +574,11 @@
                   </mat-form-field>
                 </div>
 
-                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-form-field
+                  appearance="outline"
+                  subscriptSizing="dynamic"
+                  class="compact-mat-field"
+                >
                   <mat-label>Procedure Notes / Description (optional)</mat-label>
                   <input
                     matInput
@@ -659,7 +679,7 @@
                     <mat-form-field
                       appearance="outline"
                       subscriptSizing="dynamic"
-                      class="complete-notes"
+                      class="complete-notes compact-mat-field"
                     >
                       <mat-label>Notes (optional)</mat-label>
                       <input
@@ -673,7 +693,7 @@
                     <mat-form-field
                       appearance="outline"
                       subscriptSizing="dynamic"
-                      class="complete-cost"
+                      class="complete-cost compact-mat-field"
                     >
                       <mat-label>Cost ($)</mat-label>
                       <input

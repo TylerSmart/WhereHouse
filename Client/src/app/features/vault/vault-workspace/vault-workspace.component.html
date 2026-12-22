@@ -48,7 +48,11 @@
     <div class="vault-card">
       <div class="filters-bar">
         <div class="filter-row">
-          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="loc-field">
+          <mat-form-field
+            appearance="outline"
+            subscriptSizing="dynamic"
+            class="loc-field compact-mat-field"
+          >
             <mat-label>Location Scope</mat-label>
             <mat-select [(ngModel)]="selectedLocationId" (ngModelChange)="loadPreview()">
               <mat-option [value]="null">All Household Locations</mat-option>
@@ -58,7 +62,11 @@
             </mat-select>
           </mat-form-field>
 
-          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="cat-field">
+          <mat-form-field
+            appearance="outline"
+            subscriptSizing="dynamic"
+            class="cat-field compact-mat-field"
+          >
             <mat-label>Category</mat-label>
             <mat-select [(ngModel)]="selectedCategoryId" (ngModelChange)="loadPreview()">
               <mat-option [value]="null">All Categories</mat-option>
@@ -68,7 +76,11 @@
             </mat-select>
           </mat-form-field>
 
-          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="min-field">
+          <mat-form-field
+            appearance="outline"
+            subscriptSizing="dynamic"
+            class="min-field compact-mat-field"
+          >
             <mat-label>Min Value ($)</mat-label>
             <input
               matInput
@@ -357,7 +369,11 @@
         <mat-tab label="Bulk Import">
           <div class="tab-pane">
             <div class="import-config-row">
-              <mat-form-field appearance="outline" class="config-field">
+              <mat-form-field
+                appearance="outline"
+                subscriptSizing="dynamic"
+                class="config-field compact-mat-field"
+              >
                 <mat-label>Import Format</mat-label>
                 <mat-select
                   [value]="importFormat()"
@@ -369,7 +385,11 @@
               </mat-form-field>
 
               @if (importFormat() === 'csv') {
-                <mat-form-field appearance="outline" class="config-field">
+                <mat-form-field
+                  appearance="outline"
+                  subscriptSizing="dynamic"
+                  class="config-field compact-mat-field"
+                >
                   <mat-label>Target Entity Type</mat-label>
                   <mat-select
                     [value]="selectedEntityType()"
@@ -412,7 +432,11 @@
                 }
               </div>
 
-              <mat-form-field appearance="outline" class="full-width">
+              <mat-form-field
+                appearance="outline"
+                subscriptSizing="dynamic"
+                class="full-width compact-mat-field"
+              >
                 <mat-label>Or Paste Raw Content Here</mat-label>
                 <textarea
                   matInput
@@ -437,7 +461,11 @@
                       <span class="field-label" [class.required]="field.required">
                         {{ field.label }} {{ field.required ? '*' : '' }}
                       </span>
-                      <mat-form-field appearance="outline" class="mapper-select">
+                      <mat-form-field
+                        appearance="outline"
+                        subscriptSizing="dynamic"
+                        class="mapper-select compact-mat-field"
+                      >
                         <mat-select
                           [value]="columnMapping()[field.key] ?? ''"
                           (selectionChange)="onMapColumn(field.key, $event.value)"

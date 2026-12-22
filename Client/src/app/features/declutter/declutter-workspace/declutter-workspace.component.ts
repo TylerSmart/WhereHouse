@@ -117,6 +117,26 @@ export class DeclutterWorkspaceComponent implements OnInit {
       this.activeTab.set(initialTab);
     }
     this.loadActiveTabData();
+    this.preloadTabCounts();
+  }
+
+  private preloadTabCounts(): void {
+    const tab = this.activeTab();
+    if (tab !== 'staged') {
+      this.lifecycleService.getStagedItems().subscribe({
+        next: (res) => this.stagedSummary.set(res),
+      });
+    }
+    if (tab !== 'dust') {
+      this.lifecycleService.getDustCollectors(this.dustThresholdDays()).subscribe({
+        next: (res) => this.dustInsights.set(res),
+      });
+    }
+    if (tab !== 'graveyard') {
+      this.lifecycleService.getGraveyardItems().subscribe({
+        next: (res) => this.graveyardSummary.set(res),
+      });
+    }
   }
 
   switchTab(tab: DeclutterTab): void {
