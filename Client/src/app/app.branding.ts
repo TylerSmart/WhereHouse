@@ -48,3 +48,40 @@ export const APP_MCP_CAPABILITIES: readonly { readonly icon: string; readonly la
   { icon: 'backpack', label: 'Loadouts & Loans' },
   { icon: 'notifications_active', label: 'Maintenance & Vault' },
 ];
+
+export interface AppLegalScope {
+  readonly scope: string;
+  readonly purpose: string;
+}
+
+export interface AppLegalConfig {
+  readonly appSummary: string;
+  readonly features: readonly string[];
+  readonly dataCollected: readonly string[];
+  readonly googleApiScopes?: readonly AppLegalScope[];
+  readonly thirdPartyServices: readonly string[];
+  readonly repositoryUrl: string;
+  readonly lastUpdated: string;
+}
+
+export const APP_LEGAL: AppLegalConfig = {
+  appSummary:
+    'Self-hosted household and workshop inventory system for organizing locations, storage bins, QR/barcode labels, kits and loadouts, item checkouts, maintenance alerts, and encrypted vault records.',
+  features: [
+    'Organize rooms, racks, shelves, storage bins, and itemized household or workshop inventory',
+    'Generate printable QR labels, scan barcodes, build packing loadouts, and track item loans',
+    'Manage Action Center maintenance reminders, declutter queues, and encrypted vault entries',
+    'Query and manage inventory records programmatically through scoped OAuth / personal access tokens and MCP',
+  ],
+  dataCollected: [
+    'Account identity information (username, email address, and external sign-in provider identifier)',
+    'Inventory locations, bins, items, photos, barcodes, loadouts, loan logs, vault records, and theme preferences',
+    'Optional Web Push subscription endpoints and personal access / OAuth client tokens created in account settings',
+  ],
+  thirdPartyServices: [
+    'Optional OIDC/OAuth identity providers configured by your instance administrator (such as Google or Microsoft)',
+    'Google Fonts stylesheets loaded by the web client unless customized or disabled by your deployment',
+  ],
+  repositoryUrl: 'https://github.com/TylerSmart/WhereHouse',
+  lastUpdated: 'December 23, 2026',
+};
