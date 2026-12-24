@@ -20,7 +20,13 @@ public sealed class WhereHouseMcpTools(
 {
     private Guid CurrentUserId => Guid.Parse(userContext.UserId);
 
-    [McpServerTool(Name = "list_locations", ReadOnly = true)]
+    [McpServerTool(
+        Name = "list_locations",
+        ReadOnly = true,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false
+    )]
     [Description(
         "List storage locations and movable containers visible to the authenticated user."
     )]
@@ -43,7 +49,13 @@ public sealed class WhereHouseMcpTools(
         );
     }
 
-    [McpServerTool(Name = "list_items", ReadOnly = true)]
+    [McpServerTool(
+        Name = "list_items",
+        ReadOnly = true,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false
+    )]
     [Description("List inventory items visible to the authenticated user.")]
     public Task<CallToolResult> ListItemsAsync(
         [Description("Optional location or container ID to filter by")] Guid? locationId = null,
@@ -68,7 +80,13 @@ public sealed class WhereHouseMcpTools(
         );
     }
 
-    [McpServerTool(Name = "get_item", ReadOnly = true)]
+    [McpServerTool(
+        Name = "get_item",
+        ReadOnly = true,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false
+    )]
     [Description("Get detailed information for a single inventory item by ID.")]
     public Task<CallToolResult> GetItemAsync(
         [Description("Inventory item unique ID (Guid)")] Guid itemId,
@@ -84,7 +102,13 @@ public sealed class WhereHouseMcpTools(
         );
     }
 
-    [McpServerTool(Name = "create_item")]
+    [McpServerTool(
+        Name = "create_item",
+        ReadOnly = false,
+        Destructive = false,
+        Idempotent = false,
+        OpenWorld = false
+    )]
     [Description("Create a new inventory item for the authenticated user.")]
     public Task<CallToolResult> CreateItemAsync(
         [Description("Name of the inventory item (max 200 chars)")] string name,
@@ -121,7 +145,13 @@ public sealed class WhereHouseMcpTools(
         );
     }
 
-    [McpServerTool(Name = "search_inventory", ReadOnly = true)]
+    [McpServerTool(
+        Name = "search_inventory",
+        ReadOnly = true,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false
+    )]
     [Description("Run a smart search across locations, active items, and archived items.")]
     public Task<CallToolResult> SearchInventoryAsync(
         [Description("Search query text, short code, brand, or attribute value")] string query,

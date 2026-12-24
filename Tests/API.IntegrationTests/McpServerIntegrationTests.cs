@@ -105,12 +105,49 @@ public sealed class McpServerIntegrationTests
 
         var tools = await mcpClient.ListToolsAsync();
         Assert.IsNotNull(tools);
-        var toolNames = tools.Select(t => t.Name).ToHashSet();
-        Assert.Contains("list_locations", toolNames);
-        Assert.Contains("list_items", toolNames);
-        Assert.Contains("get_item", toolNames);
-        Assert.Contains("create_item", toolNames);
-        Assert.Contains("search_inventory", toolNames);
+        var expectedAnnotations = new Dictionary<
+            string,
+            (bool ReadOnly, bool Destructive, bool Idempotent, bool OpenWorld)
+        >(StringComparer.Ordinal)
+        {
+            ["list_locations"] = (true, false, true, false),
+            ["list_items"] = (true, false, true, false),
+            ["get_item"] = (true, false, true, false),
+            ["create_item"] = (false, false, false, false),
+            ["search_inventory"] = (true, false, true, false),
+        };
+
+        Assert.HasCount(expectedAnnotations.Count, tools);
+        foreach (var expected in expectedAnnotations)
+        {
+            var tool = tools.FirstOrDefault(t => t.Name == expected.Key);
+            Assert.IsNotNull(tool, $"Missing tool '{expected.Key}'.");
+            var annotations = tool.ProtocolTool.Annotations;
+            Assert.IsNotNull(
+                annotations,
+                $"Expected explicit ToolAnnotations for '{expected.Key}'."
+            );
+            Assert.AreEqual(
+                expected.Value.ReadOnly,
+                annotations.ReadOnlyHint,
+                $"ReadOnlyHint mismatch for '{expected.Key}'."
+            );
+            Assert.AreEqual(
+                expected.Value.Destructive,
+                annotations.DestructiveHint,
+                $"DestructiveHint mismatch for '{expected.Key}'."
+            );
+            Assert.AreEqual(
+                expected.Value.Idempotent,
+                annotations.IdempotentHint,
+                $"IdempotentHint mismatch for '{expected.Key}'."
+            );
+            Assert.AreEqual(
+                expected.Value.OpenWorld,
+                annotations.OpenWorldHint,
+                $"OpenWorldHint mismatch for '{expected.Key}'."
+            );
+        }
 
         var createResult = await mcpClient.CallToolAsync(
             "create_item",
