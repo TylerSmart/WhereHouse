@@ -18,7 +18,12 @@ import { ItemService } from '../../../core/services/item/item.service';
 import { LocationService } from '../../../core/services/location/location.service';
 import { LabelQueueService } from '../../../core/services/qrcode/label-queue.service';
 import { QrCodeService } from '../../../core/services/qrcode/qrcode.service';
+import { NfcService } from '../../../core/services/nfc/nfc.service';
 import { generateQrSvgDataUrl } from '../../../core/utils/qr-svg';
+import {
+  SearchableSelectComponent,
+  SearchableSelectOption,
+} from '../../../shared/components/searchable-select/searchable-select.component';
 
 export const LABEL_PRESETS: LabelPreset[] = [
   {
@@ -98,6 +103,7 @@ export const LABEL_PRESETS: LabelPreset[] = [
     MatTooltipModule,
     MatProgressSpinnerModule,
     MatSnackBarModule,
+    SearchableSelectComponent,
   ],
   selector: 'app-label-studio',
   templateUrl: './label-studio.component.html',
@@ -108,12 +114,29 @@ export class LabelStudioComponent implements OnInit {
   private readonly itemService = inject(ItemService);
   private readonly qrcodeService = inject(QrCodeService);
   private readonly labelQueueService = inject(LabelQueueService);
+  protected readonly nfcService = inject(NfcService);
   private readonly snackBar = inject(MatSnackBar);
 
   readonly presets = LABEL_PRESETS;
 
   readonly availableLocations = signal<LocationNodeDto[]>([]);
   readonly availableItems = signal<ItemDto[]>([]);
+
+  readonly locationOptions = computed<SearchableSelectOption<string>[]>(() =>
+    this.availableLocations().map((loc) => ({
+      value: loc.id,
+      label: `${loc.shortCode} — ${loc.name}`,
+      sublabel: loc.fullPath,
+    })),
+  );
+
+  readonly itemOptions = computed<SearchableSelectOption<string>[]>(() =>
+    this.availableItems().map((itm) => ({
+      value: itm.id,
+      label: `${itm.shortCode} — ${itm.name}`,
+      sublabel: itm.homeLocationFullPath || undefined,
+    })),
+  );
 
   readonly selectedPresetId = signal<LabelPresetId>('avery-5160');
   readonly startRow = signal(1);
@@ -267,5 +290,24 @@ export class LabelStudioComponent implements OnInit {
 
   triggerPrint(): void {
     window.print();
+  }
+
+  copyDeepLink(code: string): void {
+    void this.nfcService.copyDeepLink(code).then((ok) => {
+      if (ok) {
+        this.snackBar.open(`Copied scan link for ${code}`, 'OK', { duration: 2500 });
+      }
+    });
+  }
+
+  async writeNfcTag(code: string): Promise<void> {
+    try {
+      await this.nfcService.writeUrlTag(this.nfcService.getDeepLinkUrl(code));
+      this.snackBar.open(`Wrote NFC tag for ${code}!`, 'OK', { duration: 3000 });
+    } catch (err) {
+      this.snackBar.open(err instanceof Error ? err.message : 'Failed to write NFC tag.', 'Close', {
+        duration: 3500,
+      });
+    }
   }
 }

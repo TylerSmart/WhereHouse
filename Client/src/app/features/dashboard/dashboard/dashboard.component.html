@@ -23,14 +23,64 @@
             <mat-icon>account_tree</mat-icon>
             <span>Spatial Tree</span>
           </div>
-          <button
-            mat-icon-button
-            (click)="selectNodeFromTree(null)"
-            matTooltip="View Top-Level / Root"
-            aria-label="View Top-Level / Root"
-          >
-            <mat-icon>home</mat-icon>
-          </button>
+          <div class="sidebar-header-actions">
+            <button
+              mat-icon-button
+              class="compact-icon-btn"
+              type="button"
+              data-testid="tree-expand-all-btn"
+              (click)="expandAllTree()"
+              matTooltip="Expand all locations"
+              aria-label="Expand all locations"
+            >
+              <mat-icon>unfold_more</mat-icon>
+            </button>
+            <button
+              mat-icon-button
+              class="compact-icon-btn"
+              type="button"
+              data-testid="tree-collapse-all-btn"
+              (click)="collapseAllTree()"
+              matTooltip="Collapse all locations"
+              aria-label="Collapse all locations"
+            >
+              <mat-icon>unfold_less</mat-icon>
+            </button>
+            <button
+              mat-icon-button
+              class="compact-icon-btn"
+              type="button"
+              (click)="selectNodeFromTree(null)"
+              matTooltip="View Top-Level / Root"
+              aria-label="View Top-Level / Root"
+            >
+              <mat-icon>home</mat-icon>
+            </button>
+          </div>
+        </div>
+
+        <div class="tree-filter-bar">
+          <mat-icon class="tree-filter-icon" aria-hidden="true">search</mat-icon>
+          <input
+            type="search"
+            class="tree-filter-input"
+            data-testid="tree-filter-input"
+            placeholder="Filter tree locations..."
+            [ngModel]="treeFilterQuery()"
+            (ngModelChange)="treeFilterQuery.set($event)"
+            aria-label="Filter spatial tree locations"
+          />
+          @if (treeFilterQuery()) {
+            <button
+              mat-icon-button
+              class="compact-icon-btn"
+              type="button"
+              (click)="treeFilterQuery.set('')"
+              aria-label="Clear tree filter"
+            >
+              <mat-icon>close</mat-icon>
+            </button>
+          }
         </div>
 
         <div class="tree-container">
@@ -54,7 +104,7 @@
             </button>
           </div>
 
-          @for (rootNode of treeNodes(); track rootNode.id) {
+          @for (rootNode of filteredTreeNodes(); track rootNode.id) {
             <ng-container
               [ngTemplateOutlet]="treeNodeTemplate"
               [ngTemplateOutletContext]="{ node: rootNode, depth: 0 }"
@@ -101,12 +151,21 @@
                   <div class="title-with-shortcode">
                     <h2>{{ active.name }}</h2>
                     <span class="shortcode-badge">{{ active.shortCode }}</span>
-                    @if (active.itemCount) {
-                      <span class="item-count-badge" matTooltip="Total items stored here">
+                    @if (active.itemCount || active.totalSubtreeItemCount) {
+                      <span
+                        class="item-count-badge"
+                        [matTooltip]="
+                          (active.totalSubtreeItemCount ?? active.itemCount ?? 0) +
+                          ' total item(s) across this space & sub-locations'
+                        "
+                      >
                         <mat-icon>inventory</mat-icon>
-                        <span
-                          >{{ active.itemCount }} item{{ active.itemCount === 1 ? '' : 's' }}</span
-                        >
+                        <span>
+                          {{ active.itemCount ?? 0 }} direct
+                          @if ((active.totalSubtreeItemCount ?? 0) > (active.itemCount ?? 0)) {
+                            &bull; {{ active.totalSubtreeItemCount }} subtree
+                          }
+                        </span>
                       </span>
                     }
                     @if (active.isPrivate) {
@@ -128,10 +187,11 @@
                     (click)="openLocationAttachmentsDialog(active)"
                     aria-label="View or change cover photo"
                   >
-                    <img
-                      [src]="getCoverPhotoUrl(active.id)"
-                      class="banner-cover-photo"
-                      alt="Cover photo for {{ active.name }}"
+                    <app-auth-image
+                      [src]="getCoverPhotoUrl(active.id, active.coverAttachmentId)"
+                      imgClass="banner-cover-photo"
+                      [alt]="'Cover photo for ' + active.name"
+                      fallbackIcon="photo"
                       matTooltip="Click to view/change cover photo"
                     />
                   </button>
@@ -157,52 +217,69 @@
                   <mat-icon>bolt</mat-icon>
                   <span class="btn-label">Rapid Intake</span>
                 </button>
-                <button
-                  mat-button
-                  class="banner-secondary-btn compact-btn"
-                  (click)="openLocationAttachmentsDialog(active)"
-                  matTooltip="Manage cover photo and files"
-                >
-                  <mat-icon>add_a_photo</mat-icon>
-                  <span class="btn-label">Photos</span>
-                </button>
-                <button
-                  mat-button
-                  class="banner-secondary-btn compact-btn"
-                  (click)="openMoveDialog(active)"
-                  matTooltip="Move container/location"
-                >
-                  <mat-icon>drive_file_move</mat-icon>
-                  <span class="btn-label">Move</span>
-                </button>
-                <button
-                  mat-button
-                  class="banner-secondary-btn compact-btn"
-                  (click)="openEditDialog(active)"
-                  matTooltip="Edit details"
-                >
-                  <mat-icon>edit</mat-icon>
-                  <span class="btn-label">Edit</span>
-                </button>
-                <button
-                  mat-button
-                  class="banner-secondary-btn compact-btn"
-                  (click)="printLocationLabel(active)"
-                  matTooltip="Print QR Label for this location"
-                >
-                  <mat-icon>print</mat-icon>
-                  <span class="btn-label">Label</span>
-                </button>
-                @if (isAdmin()) {
+                @if (hasPinboardEligibleView()) {
                   <button
-                    mat-icon-button
-                    (click)="deleteNode(active)"
-                    matTooltip="Delete"
-                    color="warn"
+                    mat-stroked-button
+                    type="button"
+                    data-testid="toggle-pinboard-map-btn"
+                    [class.active-pinboard-btn]="showPinboardMap()"
+                    (click)="togglePinboardMap()"
+                    matTooltip="Toggle 2D visual photo pinboard map"
                   >
-                    <mat-icon>delete</mat-icon>
+                    <mat-icon>pin_drop</mat-icon>
+                    <span>{{ showPinboardMap() ? 'Hide Map' : 'Pinboard Map' }}</span>
                   </button>
                 }
+                <button
+                  mat-icon-button
+                  type="button"
+                  class="compact-icon-btn"
+                  data-testid="banner-more-actions-btn"
+                  [matMenuTriggerFor]="bannerMoreMenu"
+                  matTooltip="More location actions"
+                  aria-label="More location actions"
+                >
+                  <mat-icon>more_vert</mat-icon>
+                </button>
+                <mat-menu #bannerMoreMenu="matMenu">
+                  <button mat-menu-item (click)="openLocationAttachmentsDialog(active)">
+                    <mat-icon>add_a_photo</mat-icon>
+                    <span>Photos &amp; Cover...</span>
+                  </button>
+                  <button mat-menu-item (click)="openMoveDialog(active)">
+                    <mat-icon>drive_file_move</mat-icon>
+                    <span>Move...</span>
+                  </button>
+                  <button mat-menu-item (click)="openEditDialog(active)">
+                    <mat-icon>edit</mat-icon>
+                    <span>Edit Details...</span>
+                  </button>
+                  <button mat-menu-item (click)="printLocationLabel(active)">
+                    <mat-icon>print</mat-icon>
+                    <span>Print QR Label</span>
+                  </button>
+                  <button mat-menu-item (click)="copyLocationDeepLink(active)">
+                    <mat-icon>link</mat-icon>
+                    <span>Copy Scan Link</span>
+                  </button>
+                  @if (nfcService.isSupported()) {
+                    <button mat-menu-item (click)="writeLocationNfcTag(active)">
+                      <mat-icon>nfc</mat-icon>
+                      <span>Write NFC Tag...</span>
+                    </button>
+                  }
+                  @if (isAdmin()) {
+                    <mat-divider></mat-divider>
+                    <button
+                      mat-menu-item
+                      class="destructive-menu-item"
+                      (click)="deleteNode(active)"
+                    >
+                      <mat-icon color="warn">delete</mat-icon>
+                      <span>Delete Location</span>
+                    </button>
+                  }
+                </mat-menu>
               </div>
             </div>
 
@@ -239,6 +316,15 @@
             }
           </div>
         </mat-card>
+
+        @if (hasPinboardEligibleView() && showPinboardMap()) {
+          <app-location-map-view
+            [parentNode]="active"
+            [childNodes]="childLocationsOfSelected()"
+            (navigateToChild)="selectNode($event)"
+            (pinsChanged)="onPinboardPinsChanged($event)"
+          />
+        }
       }
 
       <!-- Action Center Summary Strip (Root view when alerts present) -->
@@ -423,6 +509,19 @@
               <mat-icon>category</mat-icon>
               <span>Items ({{ displayedItems().length }})</span>
             </button>
+            @if (selectedNodeId()) {
+              <button
+                type="button"
+                class="filter-chip"
+                data-testid="include-subtree-toggle"
+                [class.active-chip]="includeSubLocations()"
+                (click)="toggleIncludeSubLocations()"
+                matTooltip="Include items nested inside child shelves, rooms, and containers"
+              >
+                <mat-icon>account_tree</mat-icon>
+                <span>Include sub-locations</span>
+              </button>
+            }
           </div>
 
           <div class="view-mode-toggle" role="group" aria-label="Item view mode">
@@ -619,9 +718,11 @@
 
                       @if (node.coverAttachmentId) {
                         <div class="node-card-cover-thumb">
-                          <img
-                            [src]="getCoverPhotoUrl(node.id)"
-                            alt="Cover photo for {{ node.name }}"
+                          <app-auth-image
+                            [src]="getCoverPhotoUrl(node.id, node.coverAttachmentId)"
+                            [alt]="'Cover photo for ' + node.name"
+                            imgClass="node-cover-photo"
+                            fallbackIcon="photo"
                           />
                         </div>
                       }
@@ -824,6 +925,9 @@
                   @for (item of displayedItems(); track item.id) {
                     <mat-card
                       class="item-card"
+                      draggable="true"
+                      (dragstart)="onItemDragStart($event, item)"
+                      (dragend)="onItemDragEnd()"
                       [class.selected-item-card]="isItemSelected(item.id)"
                       [class.kit-item-card]="item.itemType === ItemTypes.Kit"
                       [class.kit-warning-card]="item.isIncompleteKit"
@@ -1060,11 +1164,28 @@
                           </div>
                         }
 
+                        <!-- Primary Item Photo Thumbnail -->
+                        @if (getItemThumbnailUrl(item); as thumbUrl) {
+                          <button
+                            type="button"
+                            class="item-card-photo-wrap"
+                            (click)="openItemDetailDrawer(item)"
+                            [attr.aria-label]="'Inspect ' + item.name"
+                          >
+                            <app-auth-image
+                              [src]="thumbUrl"
+                              [alt]="item.name"
+                              imgClass="item-card-photo-img"
+                              fallbackIcon="inventory_2"
+                            />
+                          </button>
+                        }
+
                         <!-- Item Name & Details -->
                         <button
                           type="button"
                           class="item-name-btn"
-                          (click)="openEditItemDialog(item)"
+                          (click)="openItemDetailDrawer(item)"
                         >
                           {{ item.name }}
                         </button>
@@ -1255,6 +1376,9 @@
                     <tbody>
                       @for (item of displayedItems(); track item.id) {
                         <tr
+                          draggable="true"
+                          (dragstart)="onItemDragStart($event, item)"
+                          (dragend)="onItemDragEnd()"
                           [class.selected-row]="isItemSelected(item.id)"
                           [class.item-dimmed-row]="
                             item.status === ItemStatuses.InUse ||
@@ -1273,18 +1397,31 @@
                             <span class="table-shortcode">{{ item.shortCode }}</span>
                           </td>
                           <td class="col-name">
-                            <button
-                              type="button"
-                              class="table-item-name-btn"
-                              (click)="openEditItemDialog(item)"
-                            >
-                              {{ item.name }}
-                            </button>
-                            @if (item.brand || item.modelNumber) {
-                              <span class="table-brand-sub"
-                                >{{ item.brand }} {{ item.modelNumber }}</span
-                              >
-                            }
+                            <div class="table-name-cell">
+                              @if (getItemThumbnailUrl(item); as thumbUrl) {
+                                <app-auth-image
+                                  class="table-item-thumb"
+                                  [src]="thumbUrl"
+                                  [alt]="item.name"
+                                  imgClass="table-item-thumb-img"
+                                  fallbackIcon="inventory_2"
+                                />
+                              }
+                              <div class="table-name-text">
+                                <button
+                                  type="button"
+                                  class="table-item-name-btn"
+                                  (click)="openItemDetailDrawer(item)"
+                                >
+                                  {{ item.name }}
+                                </button>
+                                @if (item.brand || item.modelNumber) {
+                                  <span class="table-brand-sub"
+                                    >{{ item.brand }} {{ item.modelNumber }}</span
+                                  >
+                                }
+                              </div>
+                            </div>
                           </td>
                           <td class="col-type">
                             <span class="archetype-pill archetype-{{ item.itemType }} mini">
@@ -1454,6 +1591,15 @@
       <span class="node-name">{{ node.name }}</span>
 
       <span class="tree-shortcode-tag">{{ node.shortCode }}</span>
+
+      @if ((node.totalSubtreeItemCount ?? 0) > 0) {
+        <span
+          class="tree-item-count-pill"
+          [matTooltip]="node.totalSubtreeItemCount + ' item(s) in subtree'"
+        >
+          {{ node.totalSubtreeItemCount }}
+        </span>
+      }
 
       @if (node.isPrivate) {
         <mat-icon class="tree-lock-icon" matTooltip="Private">lock</mat-icon>

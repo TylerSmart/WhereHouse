@@ -1,13 +1,4 @@
-import {
-  Component,
-  ElementRef,
-  OnDestroy,
-  OnInit,
-  ViewChild,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
@@ -39,7 +30,17 @@ import {
   ScanResolutionTypes,
 } from '../../../core/models/qrcode.models';
 import { QrCodeService } from '../../../core/services/qrcode/qrcode.service';
+import { OfflineQueueService } from '../../../core/services/offline/offline-queue.service';
 import { CheckoutLoadoutService } from '../../../core/services/checkout-loadout/checkout-loadout.service';
+import { AttachmentService } from '../../../core/services/attachment/attachment.service';
+import { ItemService } from '../../../core/services/item/item.service';
+import { LocationService } from '../../../core/services/location/location.service';
+import { AuthImageComponent } from '../../../shared/components/auth-image/auth-image.component';
+import { CameraBarcodeScannerComponent } from '../../../shared/components/camera-barcode-scanner/camera-barcode-scanner.component';
+import {
+  SearchableSelectComponent,
+  SearchableSelectOption,
+} from '../../../shared/components/searchable-select/searchable-select.component';
 
 export interface ScannerDialogData {
   initialCode?: string | null;
@@ -68,23 +69,29 @@ export type ScannerDialogAction =
     MatTooltipModule,
     MatProgressSpinnerModule,
     MatSnackBarModule,
+    AuthImageComponent,
+    SearchableSelectComponent,
+    CameraBarcodeScannerComponent,
   ],
   selector: 'app-scanner-dialog',
   templateUrl: './scanner-dialog.component.html',
   styleUrl: './scanner-dialog.component.scss',
 })
-export class ScannerDialogComponent implements OnInit, OnDestroy {
+export class ScannerDialogComponent implements OnInit {
   readonly data = inject<ScannerDialogData>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject(MatDialogRef<ScannerDialogComponent>);
   private readonly qrcodeService = inject(QrCodeService);
   private readonly checkoutLoadoutService = inject(CheckoutLoadoutService);
+  private readonly attachmentService = inject(AttachmentService);
+  private readonly locationService = inject(LocationService);
+  private readonly itemService = inject(ItemService);
+  private readonly offlineQueue = inject(OfflineQueueService);
   private readonly snackBar = inject(MatSnackBar);
 
   readonly ResolutionTypes = ScanResolutionTypes;
   readonly TargetTypes = QrTargetTypes;
   readonly OutcomeTypes = BulkAuditOutcomeTypes;
 
-  @ViewChild('videoElement') videoElement?: ElementRef<HTMLVideoElement>;
   @ViewChild('scanInput') scanInput?: ElementRef<HTMLInputElement>;
   @ViewChild('auditInput') auditInput?: ElementRef<HTMLInputElement>;
 
@@ -98,14 +105,19 @@ export class ScannerDialogComponent implements OnInit, OnDestroy {
   readonly cameraActive = signal(false);
 
   // Binding sub-form state
+  readonly bindMode = signal<'existing' | 'create'>('existing');
   readonly bindTargetType = signal<QrTargetType>(QrTargetTypes.LocationNode);
   readonly bindTargetId = signal('');
   readonly bindLabelNote = signal('');
+  readonly createEntityKind = signal<'location' | 'container' | 'item'>('container');
+  readonly createEntityName = signal('');
+  readonly createParentLocationId = signal<string | null>(null);
   readonly isBinding = signal(false);
 
   // Tab 2 Audit Move state
   readonly auditDestinationId = signal('');
   readonly auditCodeInput = signal('');
+  readonly auditCameraMode = signal<'none' | 'destination' | 'continuous'>('none');
   readonly isAuditing = signal(false);
   readonly auditLog = signal<BulkScanAuditItemResultDto[]>([]);
 
@@ -113,6 +125,28 @@ export class ScannerDialogComponent implements OnInit, OnDestroy {
     const id = this.auditDestinationId();
     return this.data.availableLocations.find((l) => l.id === id) ?? null;
   });
+
+  readonly bindLocationOptions = computed<SearchableSelectOption<string>[]>(() =>
+    this.data.availableLocations.map((loc) => ({
+      value: loc.id,
+      label: `${loc.shortCode} — ${loc.name}`,
+      sublabel: loc.fullPath,
+    })),
+  );
+
+  readonly bindItemOptions = computed<SearchableSelectOption<string>[]>(() =>
+    this.data.availableItems.map((itm) => ({
+      value: itm.id,
+      label: `${itm.shortCode} — ${itm.name}`,
+      sublabel: itm.brand || 'No Brand',
+    })),
+  );
+
+  readonly bindTargetOptions = computed<SearchableSelectOption<string>[]>(() =>
+    this.bindTargetType() === QrTargetTypes.LocationNode
+      ? this.bindLocationOptions()
+      : this.bindItemOptions(),
+  );
 
   readonly totalMovedCount = computed(
     () =>
@@ -137,8 +171,10 @@ export class ScannerDialogComponent implements OnInit, OnDestroy {
       ).length,
   );
 
-  private mediaStream: MediaStream | null = null;
-  private cameraScanTimer: ReturnType<typeof setInterval> | null = null;
+  readonly destinationParentOptions = computed<SearchableSelectOption<string | null>[]>(() => [
+    { value: null, label: 'Top-Level (Root Location)' },
+    ...this.bindLocationOptions(),
+  ]);
 
   ngOnInit(): void {
     if (this.data.initialCode && this.data.initialCode.trim()) {
@@ -147,12 +183,9 @@ export class ScannerDialogComponent implements OnInit, OnDestroy {
     }
   }
 
-  ngOnDestroy(): void {
-    this.stopCamera();
-  }
-
   close(): void {
-    this.stopCamera();
+    this.cameraActive.set(false);
+    this.auditCameraMode.set('none');
     this.dialogRef.close();
   }
 
@@ -203,72 +236,132 @@ export class ScannerDialogComponent implements OnInit, OnDestroy {
       });
   }
 
-  // --- Camera controls ---
-  async startCamera(): Promise<void> {
-    try {
-      if (!navigator.mediaDevices?.getUserMedia) {
-        this.snackBar.open('Camera access not supported on this device/browser.', 'Close', {
-          duration: 4000,
+  executeCreateAndBind(): void {
+    const res = this.resolution();
+    const name = this.createEntityName().trim();
+    if (!res || !name) return;
+
+    this.isBinding.set(true);
+    const kind = this.createEntityKind();
+
+    if (kind === 'item') {
+      this.itemService
+        .createItem({
+          name,
+          homeLocationId: this.createParentLocationId(),
+        })
+        .subscribe({
+          next: (createdItem) => {
+            this.qrcodeService
+              .bindQrCode(res.scannedCode, {
+                targetType: QrTargetTypes.Item,
+                targetId: createdItem.id,
+                labelNote: this.bindLabelNote() || null,
+              })
+              .subscribe({
+                next: () => {
+                  this.isBinding.set(false);
+                  this.createEntityName.set('');
+                  this.snackBar.open(`Created "${createdItem.name}" and bound QR sticker!`, 'OK', {
+                    duration: 3000,
+                  });
+                  this.executeScan();
+                },
+                error: (err) => {
+                  this.isBinding.set(false);
+                  this.snackBar.open(
+                    err?.error?.detail || 'Item created, but QR bind failed.',
+                    'Close',
+                    {
+                      duration: 4000,
+                    },
+                  );
+                },
+              });
+          },
+          error: (err) => {
+            this.isBinding.set(false);
+            this.snackBar.open(err?.error?.detail || 'Failed to create item.', 'Close', {
+              duration: 4000,
+            });
+          },
         });
-        return;
-      }
-
-      this.mediaStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' },
-      });
-      this.cameraActive.set(true);
-
-      setTimeout(() => {
-        if (this.videoElement?.nativeElement && this.mediaStream) {
-          this.videoElement.nativeElement.srcObject = this.mediaStream;
-        }
-      }, 50);
-
-      // Check for BarcodeDetector API
-      const BarcodeDetectorGlobal = (
-        window as unknown as {
-          BarcodeDetector?: new (opts?: { formats: string[] }) => {
-            detect: (src: HTMLVideoElement) => Promise<{ rawValue: string }[]>;
-          };
-        }
-      ).BarcodeDetector;
-      if (BarcodeDetectorGlobal) {
-        const detector = new BarcodeDetectorGlobal({
-          formats: ['qr_code', 'code_128', 'ean_13', 'upc_a'],
-        });
-        this.cameraScanTimer = setInterval(async () => {
-          if (this.videoElement?.nativeElement && this.cameraActive()) {
-            try {
-              const barcodes = await detector.detect(this.videoElement.nativeElement);
-              if (barcodes.length > 0 && barcodes[0].rawValue) {
-                this.scanCodeInput.set(barcodes[0].rawValue);
-                this.stopCamera();
-                this.executeScan();
-              }
-            } catch {
-              // Frame scan error, ignore
-            }
-          }
-        }, 500);
-      }
-    } catch {
-      this.cameraActive.set(false);
-      this.snackBar.open('Unable to access camera. Check permissions.', 'Close', {
-        duration: 4000,
-      });
+      return;
     }
+
+    this.locationService
+      .createLocation({
+        name,
+        nodeType: kind === 'container' ? 1 : 0,
+        parentId: this.createParentLocationId(),
+      })
+      .subscribe({
+        next: (createdLoc) => {
+          this.qrcodeService
+            .bindQrCode(res.scannedCode, {
+              targetType: QrTargetTypes.LocationNode,
+              targetId: createdLoc.id,
+              labelNote: this.bindLabelNote() || null,
+            })
+            .subscribe({
+              next: () => {
+                this.isBinding.set(false);
+                this.createEntityName.set('');
+                this.snackBar.open(`Created "${createdLoc.name}" and bound QR sticker!`, 'OK', {
+                  duration: 3000,
+                });
+                this.executeScan();
+              },
+              error: (err) => {
+                this.isBinding.set(false);
+                this.snackBar.open(
+                  err?.error?.detail || 'Location created, but QR bind failed.',
+                  'Close',
+                  {
+                    duration: 4000,
+                  },
+                );
+              },
+            });
+        },
+        error: (err) => {
+          this.isBinding.set(false);
+          this.snackBar.open(err?.error?.detail || 'Failed to create location.', 'Close', {
+            duration: 4000,
+          });
+        },
+      });
   }
 
-  stopCamera(): void {
-    if (this.cameraScanTimer) {
-      clearInterval(this.cameraScanTimer);
-      this.cameraScanTimer = null;
-    }
-    if (this.mediaStream) {
-      this.mediaStream.getTracks().forEach((t) => t.stop());
-      this.mediaStream = null;
-    }
+  // --- Camera controls ---
+  onTab1CameraScanned(code: string): void {
+    this.scanCodeInput.set(code);
     this.cameraActive.set(false);
+    this.executeScan();
+  }
+
+  onAuditCameraScanned(code: string): void {
+    if (this.auditCameraMode() === 'destination') {
+      this.auditCameraMode.set('none');
+      this.qrcodeService.resolveScan(code).subscribe({
+        next: (res) => {
+          if (res.location) {
+            this.auditDestinationId.set(res.location.id);
+            this.snackBar.open(`Destination locked: ${res.location.name}`, 'OK', {
+              duration: 2500,
+            });
+          } else {
+            this.snackBar.open('Scanned code is not a location or container.', 'Close', {
+              duration: 3000,
+            });
+          }
+        },
+      });
+      return;
+    }
+
+    this.auditCodeInput.set(code);
+    this.executeAuditScan();
   }
 
   // --- Actions ---
@@ -445,21 +538,41 @@ export class ScannerDialogComponent implements OnInit, OnDestroy {
   }
 
   quickReturnItem(itm: ItemDto): void {
-    this.checkoutLoadoutService
-      .returnItem(itm.id, {
-        returnNote: 'Returned via QR Scanner',
-      })
-      .subscribe({
-        next: (updated) => {
-          this.snackBar.open(`Returned "${updated.name}" to home bin`, 'OK', { duration: 3000 });
-          this.updateItemInView(updated);
-        },
-        error: (err) => {
-          this.snackBar.open(err.error?.detail || 'Failed to return item', 'OK', {
-            duration: 3000,
-          });
-        },
+    const request = { returnNote: 'Returned via QR Scanner' };
+    if (!this.offlineQueue.refreshOnlineState()) {
+      void this.offlineQueue.enqueue({
+        kind: 'returnItem',
+        itemId: itm.id,
+        itemName: itm.name,
+        request,
       });
+      this.updateItemInView({ ...itm, status: 0 });
+      this.snackBar.open(`Offline: queued return for "${itm.name}".`, 'OK', { duration: 3000 });
+      return;
+    }
+
+    this.checkoutLoadoutService.returnItem(itm.id, request).subscribe({
+      next: (updated) => {
+        this.snackBar.open(`Returned "${updated.name}" to home bin`, 'OK', { duration: 3000 });
+        this.updateItemInView(updated);
+      },
+      error: (err) => {
+        if (this.offlineQueue.isNetworkError(err)) {
+          void this.offlineQueue.enqueue({
+            kind: 'returnItem',
+            itemId: itm.id,
+            itemName: itm.name,
+            request,
+          });
+          this.updateItemInView({ ...itm, status: 0 });
+          this.snackBar.open(`Offline: queued return for "${itm.name}".`, 'OK', { duration: 3000 });
+          return;
+        }
+        this.snackBar.open(err.error?.detail || 'Failed to return item', 'OK', {
+          duration: 3000,
+        });
+      },
+    });
   }
 
   private updateItemInView(updated: ItemDto): void {
@@ -472,5 +585,14 @@ export class ScannerDialogComponent implements OnInit, OnDestroy {
       const updatedList = cur.locationItems.map((i) => (i.id === updated.id ? updated : i));
       this.resolution.set({ ...cur, locationItems: updatedList });
     }
+  }
+
+  getItemThumbnailUrl(item: ItemDto): string | null {
+    if (!item.primaryPhotoAttachmentId) {
+      return null;
+    }
+    return this.attachmentService.getAttachmentContentUrl(item.id, item.primaryPhotoAttachmentId, {
+      thumbnail: true,
+    });
   }
 }

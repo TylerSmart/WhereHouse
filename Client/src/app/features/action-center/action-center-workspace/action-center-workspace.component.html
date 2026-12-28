@@ -135,60 +135,27 @@
 
   @if (activeTab() === 'alerts') {
     <div class="alerts-controls m3-surface-card">
-      <div class="filter-chips-row">
-        <button
-          type="button"
-          class="filter-pill"
-          [class.active]="activeFilter() === 'all'"
-          (click)="activeFilter.set('all')"
-        >
-          All Alerts
-        </button>
-        <button
-          type="button"
-          class="filter-pill"
-          [class.active]="activeFilter() === 'out-of-place'"
-          (click)="activeFilter.set('out-of-place')"
-        >
-          Out of Place ({{ overview()?.outOfPlaceCount ?? 0 }})
-        </button>
-        <button
-          type="button"
-          class="filter-pill"
-          [class.active]="activeFilter() === 'loans'"
-          (click)="activeFilter.set('loans')"
-        >
-          External Loans ({{ overview()?.activeLoansCount ?? 0 }})
-        </button>
-        <button
-          type="button"
-          class="filter-pill"
-          [class.active]="activeFilter() === 'maintenance'"
-          (click)="activeFilter.set('maintenance')"
-        >
-          Maintenance ({{ overview()?.maintenanceDueCount ?? 0 }})
-        </button>
-        <button
-          type="button"
-          class="filter-pill"
-          [class.active]="activeFilter() === 'warranties'"
-          (click)="activeFilter.set('warranties')"
-        >
-          Warranties &amp; Returns ({{ overview()?.expiringCoverageCount ?? 0 }})
-        </button>
-        <button
-          type="button"
-          class="filter-pill"
-          [class.active]="activeFilter() === 'low-stock'"
-          (click)="activeFilter.set('low-stock')"
-        >
-          Low Stock ({{ overview()?.lowStockCount ?? 0 }})
-        </button>
-      </div>
+      <span class="active-filter-hint">
+        Showing:
+        <strong>{{
+          activeFilter() === 'all'
+            ? 'All Alerts'
+            : activeFilter() === 'out-of-place'
+              ? 'Out of Place'
+              : activeFilter() === 'loans'
+                ? 'External Loans'
+                : activeFilter() === 'maintenance'
+                  ? 'Due Maintenance'
+                  : activeFilter() === 'warranties'
+                    ? 'Warranties & Returns'
+                    : 'Low Stock'
+        }}</strong>
+        (click any KPI card above to filter)
+      </span>
 
       <div class="coverage-window-select">
         <span class="window-lbl">Lookahead:</span>
-        @for (days of [14, 30, 60, 90]; track days) {
+        @for (days of [7, 14, 30, 60, 90]; track days) {
           <button
             type="button"
             class="window-chip"
@@ -232,7 +199,15 @@
                     <span class="short-code">{{ item.shortCode }}</span>
                     <span class="days-pill">{{ item.daysOut }}d out</span>
                   </div>
-                  <h3 class="item-title">{{ item.name }}</h3>
+                  <h3 class="item-title">
+                    <button
+                      type="button"
+                      class="item-title-btn"
+                      (click)="inspectItemById(item.itemId)"
+                    >
+                      {{ item.name }}
+                    </button>
+                  </h3>
                   <div class="meta-row">
                     <mat-icon>home</mat-icon>
                     <span>{{ item.homeLocationFullPath || 'Home Location' }}</span>
@@ -285,7 +260,15 @@
                       <span class="status-badge due-soon">Due in {{ loan.daysUntilDue }}d</span>
                     }
                   </div>
-                  <h3 class="item-title">{{ loan.name }}</h3>
+                  <h3 class="item-title">
+                    <button
+                      type="button"
+                      class="item-title-btn"
+                      (click)="inspectItemById(loan.itemId)"
+                    >
+                      {{ loan.name }}
+                    </button>
+                  </h3>
                   <div class="meta-row">
                     <mat-icon>contacts</mat-icon>
                     <span>
@@ -384,7 +367,15 @@
                       {{ cov.alertType === 0 ? 'RETURN WINDOW' : 'WARRANTY' }}
                     </span>
                   </div>
-                  <h3 class="item-title">{{ cov.name }}</h3>
+                  <h3 class="item-title">
+                    <button
+                      type="button"
+                      class="item-title-btn"
+                      (click)="inspectItemById(cov.itemId)"
+                    >
+                      {{ cov.name }}
+                    </button>
+                  </h3>
                   <div class="meta-row">
                     <mat-icon>event</mat-icon>
                     <span>
@@ -406,6 +397,21 @@
                       </span>
                     </div>
                   }
+                  <div class="card-action coverage-actions">
+                    <button mat-stroked-button type="button" (click)="inspectItemById(cov.itemId)">
+                      <mat-icon>visibility</mat-icon>
+                      <span>View Item</span>
+                    </button>
+                    <button
+                      mat-button
+                      type="button"
+                      data-testid="dismiss-coverage-btn"
+                      (click)="dismissCoverageAlert(cov.itemId, cov.alertType)"
+                    >
+                      <mat-icon>notifications_off</mat-icon>
+                      <span>Dismiss</span>
+                    </button>
+                  </div>
                 </article>
               }
             </div>
@@ -417,10 +423,22 @@
           (overview()?.lowStockItems?.length ?? 0) > 0
         ) {
           <section class="alert-section">
-            <h2 class="section-heading">
-              <mat-icon>production_quantity_limits</mat-icon>
-              <span>Low Stock Consumables ({{ overview()?.lowStockCount }})</span>
-            </h2>
+            <div class="section-heading-row">
+              <h2 class="section-heading">
+                <mat-icon>production_quantity_limits</mat-icon>
+                <span>Low Stock Consumables ({{ overview()?.lowStockCount }})</span>
+              </h2>
+              <button
+                mat-stroked-button
+                color="primary"
+                type="button"
+                data-testid="open-shopping-list-btn"
+                (click)="openShoppingListDialog()"
+              >
+                <mat-icon>shopping_cart_checkout</mat-icon>
+                <span>Shopping List</span>
+              </button>
+            </div>
             <div class="card-grid">
               @for (item of overview()?.lowStockItems; track item.itemId) {
                 <article class="alert-card">
@@ -428,7 +446,15 @@
                     <span class="short-code">{{ item.shortCode }}</span>
                     <span class="status-badge overdue">LOW STOCK</span>
                   </div>
-                  <h3 class="item-title">{{ item.name }}</h3>
+                  <h3 class="item-title">
+                    <button
+                      type="button"
+                      class="item-title-btn"
+                      (click)="inspectItemById(item.itemId)"
+                    >
+                      {{ item.name }}
+                    </button>
+                  </h3>
                   <div class="meta-row">
                     <mat-icon>inventory</mat-icon>
                     <span>
@@ -440,17 +466,53 @@
                     <mat-icon>location_on</mat-icon>
                     <span>{{ item.homeLocationFullPath || 'Home Location' }}</span>
                   </div>
-                  <div class="card-action">
+                  <div class="card-action low-stock-actions">
                     <button
                       mat-stroked-button
                       color="primary"
                       type="button"
-                      (click)="quickRestock(item.itemId)"
+                      (click)="quickRestock(item.itemId, 1)"
                     >
-                      <mat-icon>add_circle</mat-icon>
-                      <span>Restock (+1)</span>
+                      +1
+                    </button>
+                    <button mat-stroked-button type="button" (click)="quickRestock(item.itemId, 5)">
+                      +5
+                    </button>
+                    <button
+                      mat-stroked-button
+                      type="button"
+                      (click)="quickRestock(item.itemId, 10)"
+                    >
+                      +10
+                    </button>
+                    <button
+                      mat-button
+                      type="button"
+                      (click)="openSetRestock(item.itemId, item.currentQuantity)"
+                    >
+                      Set Qty
                     </button>
                   </div>
+                  @if (customRestockItemId() === item.itemId) {
+                    <div class="inline-set-qty-row">
+                      <input
+                        type="number"
+                        min="0"
+                        class="inline-qty-input"
+                        [(ngModel)]="customRestockQty"
+                        (keydown.enter)="submitSetRestock(item.itemId)"
+                        aria-label="New stock quantity"
+                      />
+                      <button
+                        mat-flat-button
+                        color="primary"
+                        type="button"
+                        (click)="submitSetRestock(item.itemId)"
+                      >
+                        Apply
+                      </button>
+                    </div>
+                  }
                 </article>
               }
             </div>
@@ -514,20 +576,14 @@
               </div>
 
               <div class="form-grid">
-                <mat-form-field
-                  appearance="outline"
-                  subscriptSizing="dynamic"
-                  class="compact-mat-field"
-                >
-                  <mat-label>Target Inventory Item</mat-label>
-                  <mat-select [(ngModel)]="newScheduleItemId">
-                    @for (itm of availableItems(); track itm.id) {
-                      <mat-option [value]="itm.id">
-                        {{ itm.shortCode }} — {{ itm.name }}
-                      </mat-option>
-                    }
-                  </mat-select>
-                </mat-form-field>
+                <app-searchable-select
+                  data-testid="maint-item-select"
+                  label="Target Inventory Item"
+                  placeholder="Search item..."
+                  [options]="availableItemOptions()"
+                  [(ngModel)]="newScheduleItemId"
+                  [clearable]="false"
+                />
 
                 <mat-form-field
                   appearance="outline"

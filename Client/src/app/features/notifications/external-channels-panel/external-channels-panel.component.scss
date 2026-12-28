@@ -199,3 +199,44 @@
   font-size: 0.78rem;
   color: var(--mat-sys-on-surface-variant);
 }
+
+.ha-snippet-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--mat-sys-surface-container-lowest);
+  border: 1px solid var(--mat-sys-outline-variant);
+}
+
+.ha-snippet-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+
+  h4 {
+    margin: 0 0 2px;
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+
+  p {
+    margin: 0;
+    font-size: 0.78rem;
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.ha-yaml-pre {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface);
+  font-size: 0.76rem;
+  line-height: 1.45;
+  overflow-x: auto;
+}

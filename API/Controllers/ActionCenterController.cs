@@ -37,6 +37,45 @@ public sealed class ActionCenterController(IActionCenterService actionCenterServ
         return Ok(overview);
     }
 
+    [HttpPost("coverages/{itemId:guid}/dismiss")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DismissCoverageAlert(
+        Guid itemId,
+        [FromBody] DismissCoverageAlertRequest request,
+        CancellationToken cancellationToken = default
+    )
+    {
+        try
+        {
+            var dismissed = await actionCenterService.DismissCoverageAlertAsync(
+                CurrentUserId,
+                itemId,
+                request.AlertType,
+                cancellationToken
+            );
+            return dismissed ? NoContent() : NotFound();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = "Invalid Coverage Alert Type",
+                    Detail = ex.Message,
+                }
+            );
+        }
+        catch (ForbiddenException)
+        {
+            return Forbid();
+        }
+    }
+
     [HttpGet("channels")]
     [ProducesResponseType(typeof(IReadOnlyList<NotificationChannelDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetChannels(CancellationToken cancellationToken = default)

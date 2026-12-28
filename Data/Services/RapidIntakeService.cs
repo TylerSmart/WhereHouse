@@ -1,11 +1,16 @@
+using App.Core.Attachments;
 using App.Core.Intake;
 using App.Core.Items;
 using App.Core.QrCodes;
 
 namespace App.Data.Services;
 
-public sealed class RapidIntakeService(IItemService itemService, IQrCodeService qrCodeService)
-    : IRapidIntakeService
+public sealed class RapidIntakeService(
+    IItemService itemService,
+    IQrCodeService qrCodeService,
+    IAttachmentService? attachmentService = null,
+    IThumbnailImportService? thumbnailImportService = null
+) : IRapidIntakeService
 {
     public async Task<ItemDto> CreateRapidItemAsync(
         Guid userId,
@@ -54,6 +59,41 @@ public sealed class RapidIntakeService(IItemService itemService, IQrCodeService 
                 new BindQrCodeRequest(QrTargetType.Item, createdItem.Id),
                 cancellationToken
             );
+        }
+
+        if (
+            !string.IsNullOrWhiteSpace(request.ImportThumbnailUrl)
+            && thumbnailImportService is not null
+            && attachmentService is not null
+        )
+        {
+            var downloaded = await thumbnailImportService.DownloadValidatedThumbnailAsync(
+                request.ImportThumbnailUrl,
+                cancellationToken
+            );
+
+            if (downloaded is not null)
+            {
+                await using var ms = new MemoryStream(downloaded.Bytes);
+                await attachmentService.UploadAttachmentAsync(
+                    userId,
+                    createdItem.Id,
+                    ms,
+                    downloaded.FileName,
+                    downloaded.ContentType,
+                    downloaded.Bytes.Length,
+                    new UploadItemAttachmentRequest(
+                        AttachmentType.Photo,
+                        "Imported product thumbnail",
+                        IsPrimaryPhoto: true
+                    ),
+                    cancellationToken
+                );
+
+                createdItem =
+                    await itemService.GetItemByIdAsync(userId, createdItem.Id, cancellationToken)
+                    ?? createdItem;
+            }
         }
 
         return createdItem;

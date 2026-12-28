@@ -109,18 +109,12 @@ public class SmartSearchAndCommandPaletteE2ETests : WhereHouseE2ETestBase
         var filterBtn = dialog.Locator("button.filter-toggle-btn");
         await filterBtn.ClickAsync();
 
-        // Select Category A
-        var catSelect = dialog.Locator(
-            "mat-select",
-            new() { Has = dialog.Locator("mat-label", new() { HasText = "Category" }) }
-        );
-        if (!await catSelect.IsVisibleAsync())
-        {
-            catSelect = dialog.Locator(".faceted-filter-panel mat-select").Nth(1);
-        }
-        await catSelect.ClickAsync(new() { Force = true });
+        // Select Category A from searchable category picker
+        var catInput = dialog.GetByTestId("search-category-select").Locator("input");
+        await catInput.ClickAsync();
+        await catInput.FillAsync(catA.Name);
 
-        var catOption = Page.Locator("mat-option", new() { HasText = catA.Name });
+        var catOption = Page.Locator("mat-option", new() { HasText = catA.Name }).First;
         await catOption.ClickAsync();
 
         // Verify only Item A renders in results

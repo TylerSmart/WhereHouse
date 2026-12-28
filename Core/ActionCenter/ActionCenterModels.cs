@@ -10,6 +10,7 @@ public enum NotificationChannelType
     Pushover = 2,
     SmtpEmail = 3,
     DiscordWebhook = 4,
+    GenericWebhook = 5,
 }
 
 public enum NotificationEventType
@@ -20,6 +21,9 @@ public enum NotificationEventType
     MaintenanceDueAlert = 3,
     WarrantyReturnExpiryAlert = 4,
     LowStockAlert = 5,
+    ItemCheckedOut = 6,
+    ItemReturned = 7,
+    MaintenanceCompleted = 8,
 }
 
 public enum WarrantyOrReturnAlertType
@@ -81,8 +85,11 @@ public sealed record LowStockItemAlertDto(
     string? HomeLocationFullPath,
     decimal CurrentQuantity,
     decimal MinQuantity,
-    string? Unit
+    string? Unit,
+    string? Retailer = null
 );
+
+public sealed record DismissCoverageAlertRequest(WarrantyOrReturnAlertType AlertType);
 
 public sealed record ActionCenterOverviewDto(
     int TotalAlertsCount,
@@ -212,7 +219,9 @@ public sealed record NotificationDispatchCommand(
     string? SmtpFromAddress,
     bool SmtpUseSsl,
     string Subject,
-    string MessageBody
+    string MessageBody,
+    string? EventName = null,
+    object? EventData = null
 );
 
 public sealed record NotificationTransportOutcome(bool Success, string ResponseSummary);

@@ -28,6 +28,8 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
         builder.UseSetting("Authentication:Oidc:Enabled", "true");
         builder.UseSetting("Authentication:Oidc:ProviderName", "TestOIDC");
         builder.UseSetting("FileStorage:RootPath", _storageRoot);
+        builder.UseSetting("BarcodeLookup:EnableExternalLookup", "false");
+        builder.UseSetting("AiVision:Provider", "Disabled");
     }
 
     protected override void Dispose(bool disposing)

@@ -30,9 +30,12 @@ export interface LocationNodeDto {
   breadcrumbs: LocationBreadcrumbDto[];
   childCount: number;
   itemCount?: number;
+  totalSubtreeItemCount?: number;
   createdAt: string;
   modifiedAt: string;
   coverAttachmentId?: string | null;
+  mapPinX?: number | null;
+  mapPinY?: number | null;
 }
 
 export interface LocationTreeNodeDto {
@@ -51,6 +54,10 @@ export interface LocationTreeNodeDto {
   fullPath: string;
   children: LocationTreeNodeDto[];
   coverAttachmentId?: string | null;
+  mapPinX?: number | null;
+  mapPinY?: number | null;
+  itemCount?: number;
+  totalSubtreeItemCount?: number;
 }
 
 export interface CreateLocationNodeRequest {
@@ -81,4 +88,9 @@ export interface UpdateLocationNodeRequest {
 
 export interface MoveLocationNodeRequest {
   newParentId: string | null;
+}
+
+export interface UpdateLocationPinRequest {
+  mapPinX: number | null;
+  mapPinY: number | null;
 }

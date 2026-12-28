@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
+using UglyToad.PdfPig;
 
 namespace App.Core.Attachments;
 
@@ -54,6 +55,14 @@ public static partial class PdfTextExtractor
 
     private static string? ExtractPdfText(byte[] pdfBytes)
     {
+        // Primary path: full PDF parser with ToUnicode CMap support (CID fonts, modern manuals)
+        var pigText = TryExtractWithPdfPig(pdfBytes);
+        if (!string.IsNullOrWhiteSpace(pigText))
+        {
+            return pigText;
+        }
+
+        // Fallback path: bounded raw stream scanner for minimal/synthetic PDFs without full xref tables
         var sb = new StringBuilder();
         var streamBlocks = ExtractStreams(pdfBytes);
 
@@ -70,7 +79,6 @@ public static partial class PdfTextExtractor
             }
         }
 
-        // Also scan raw bytes outside or inside uncompressed streams for literal string tokens (e.g. (Hello World) Tj)
         if (sb.Length == 0)
         {
             var rawText = ExtractTextFromStream(pdfBytes);
@@ -81,6 +89,42 @@ public static partial class PdfTextExtractor
         }
 
         return NormalizeText(sb.ToString());
+    }
+
+    private static string? TryExtractWithPdfPig(byte[] pdfBytes)
+    {
+        try
+        {
+            using var document = PdfDocument.Open(
+                pdfBytes,
+                new ParsingOptions { UseLenientParsing = true }
+            );
+            var sb = new StringBuilder();
+
+            foreach (var page in document.GetPages())
+            {
+                var pageText = page.Text;
+                if (!string.IsNullOrWhiteSpace(pageText))
+                {
+                    if (sb.Length > 0)
+                    {
+                        sb.Append(' ');
+                    }
+
+                    sb.Append(pageText);
+                    if (sb.Length >= MaxExtractedTextLength)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            return NormalizeText(sb.ToString());
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private static List<byte[]> ExtractStreams(byte[] bytes)
@@ -153,7 +197,6 @@ public static partial class PdfTextExtractor
             return null;
         }
 
-        // Try ZLibStream first
         try
         {
             using var msInput = new MemoryStream(compressedBytes);
@@ -162,7 +205,6 @@ public static partial class PdfTextExtractor
         }
         catch
         {
-            // Fallback: try raw DeflateStream (skipping 2-byte header if present)
             try
             {
                 var offset = (compressedBytes[0] == 0x78) ? 2 : 0;
@@ -216,7 +258,6 @@ public static partial class PdfTextExtractor
         {
             var b = streamBytes[i];
 
-            // Parenthesized string: (Hello World)
             if (b == '(')
             {
                 i++;
@@ -313,7 +354,6 @@ public static partial class PdfTextExtractor
                     sb.Append(' ').Append(text);
                 }
             }
-            // Hex string: <48656C6C6F>
             else if (b == '<' && i + 1 < streamBytes.Length && streamBytes[i + 1] != '<')
             {
                 i++;
@@ -366,15 +406,12 @@ public static partial class PdfTextExtractor
                 bytes[i] = Convert.ToByte(hex.Substring(i * 2, 2), 16);
             }
 
-            // If big-endian UTF-16 marker FE FF
             if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
             {
                 return Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
             }
 
-            // If UTF-8 / ASCII
-            var text = Encoding.UTF8.GetString(bytes);
-            return text;
+            return Encoding.UTF8.GetString(bytes);
         }
         catch
         {

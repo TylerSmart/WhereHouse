@@ -36,7 +36,8 @@ public sealed record LoadoutItemDto(
     decimal QuantityReturned,
     bool HasPreFlightWarning,
     string? PreFlightWarningMessage,
-    int SortOrder
+    int SortOrder,
+    Guid? PrimaryPhotoAttachmentId = null
 );
 
 public sealed record LoadoutPickListStopDto(

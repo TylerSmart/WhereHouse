@@ -31,9 +31,15 @@ import { DISPOSITION_REASON_LABELS, ItemDto } from '../../../core/models/item.mo
 import { LocationNodeDto } from '../../../core/models/location.models';
 import { SmartSearchParams, SmartSearchResponseDto } from '../../../core/models/search.models';
 import { AuthService } from '../../../core/services/auth/auth.service';
+import { AttachmentService } from '../../../core/services/attachment/attachment.service';
 import { LifecycleService } from '../../../core/services/lifecycle/lifecycle.service';
 import { SearchService } from '../../../core/services/search/search.service';
 import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
+import { AuthImageComponent } from '../../../shared/components/auth-image/auth-image.component';
+import {
+  SearchableSelectComponent,
+  SearchableSelectOption,
+} from '../../../shared/components/searchable-select/searchable-select.component';
 
 export interface SmartSearchDialogData {
   availableLocations: LocationNodeDto[];
@@ -43,6 +49,7 @@ export interface SmartSearchDialogData {
 
 export type SmartSearchResultAction =
   | { action: 'selectLocation'; locationId: string }
+  | { action: 'viewItem'; item: ItemDto }
   | { action: 'editItem'; item: ItemDto }
   | { action: 'openAttachments'; item: ItemDto };
 
@@ -112,6 +119,8 @@ type NavigableEntry =
     MatDividerModule,
     MatTooltipModule,
     MatProgressSpinnerModule,
+    AuthImageComponent,
+    SearchableSelectComponent,
   ],
   selector: 'app-smart-search-dialog',
   templateUrl: './smart-search-dialog.component.html',
@@ -123,6 +132,7 @@ export class SmartSearchDialogComponent implements OnInit {
   protected readonly data = inject<SmartSearchDialogData>(MAT_DIALOG_DATA);
   protected readonly dialogRef = inject(MatDialogRef<SmartSearchDialogComponent>);
   private readonly searchService = inject(SearchService);
+  private readonly attachmentService = inject(AttachmentService);
   private readonly lifecycleService = inject(LifecycleService);
   private readonly authService = inject(AuthService);
   private readonly shellCoordinator = inject(ShellCoordinatorService);
@@ -194,6 +204,23 @@ export class SmartSearchDialogComponent implements OnInit {
     const cat = this.data.availableCategories.find((c) => c.id === catId);
     return cat?.attributeTemplates ?? [];
   });
+
+  protected readonly locationOptions = computed<SearchableSelectOption<string | null>[]>(() => [
+    { value: null, label: 'All Locations' },
+    ...this.data.availableLocations.map((loc) => ({
+      value: loc.id,
+      label: loc.fullPath,
+      sublabel: loc.shortCode,
+    })),
+  ]);
+
+  protected readonly categoryOptions = computed<SearchableSelectOption<string | null>[]>(() => [
+    { value: null, label: 'All Categories' },
+    ...this.data.availableCategories.map((cat) => ({
+      value: cat.id,
+      label: cat.name,
+    })),
+  ]);
 
   protected readonly isNumericAttributeSelected = computed<boolean>(() => {
     const attrName = this.selectedAttributeName();
@@ -277,7 +304,7 @@ export class SmartSearchDialogComponent implements OnInit {
         if (target.kind === 'loc') {
           this.chooseLocation(target.id);
         } else {
-          this.editItem(target.item);
+          this.viewItem(target.item);
         }
       } else {
         this.executeSearch();
@@ -444,8 +471,21 @@ export class SmartSearchDialogComponent implements OnInit {
     this.dialogRef.close({ action: 'selectLocation', locationId } as SmartSearchResultAction);
   }
 
+  viewItem(item: ItemDto): void {
+    this.dialogRef.close({ action: 'viewItem', item } as SmartSearchResultAction);
+  }
+
   editItem(item: ItemDto): void {
     this.dialogRef.close({ action: 'editItem', item } as SmartSearchResultAction);
+  }
+
+  getItemThumbnailUrl(item: ItemDto): string | null {
+    if (!item.primaryPhotoAttachmentId) {
+      return null;
+    }
+    return this.attachmentService.getAttachmentContentUrl(item.id, item.primaryPhotoAttachmentId, {
+      thumbnail: true,
+    });
   }
 
   openAttachments(item: ItemDto): void {

@@ -46,9 +46,10 @@ public class MaintenanceAndUpkeepE2ETests : WhereHouseE2ETestBase
         await addBtn.ClickAsync();
 
         // Select item from target inventory dropdown
-        var itemSelect = workspace.Locator(".form-grid mat-select").First;
-        await itemSelect.ClickAsync();
-        var itemOpt = Page.Locator("mat-option", new() { HasText = item.Name });
+        var itemInput = workspace.GetByTestId("maint-item-select").Locator("input");
+        await itemInput.ClickAsync();
+        await itemInput.FillAsync(item.Name);
+        var itemOpt = Page.Locator("mat-option", new() { HasText = item.Name }).First;
         await itemOpt.ClickAsync();
 
         // Click quick preset "Replace Filter (6mo)"

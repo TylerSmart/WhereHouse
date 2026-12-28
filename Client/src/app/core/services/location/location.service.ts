@@ -8,6 +8,7 @@ import {
   LocationTreeNodeDto,
   MoveLocationNodeRequest,
   UpdateLocationNodeRequest,
+  UpdateLocationPinRequest,
 } from '../../models/location.models';
 
 @Service()
@@ -54,6 +55,10 @@ export class LocationService {
     return this.http.patch<LocationNodeDto>(apiUrl(`/locations/${id}/move`), request);
   }
 
+  updateLocationPin(id: string, request: UpdateLocationPinRequest): Observable<LocationNodeDto> {
+    return this.http.patch<LocationNodeDto>(apiUrl(`/locations/${id}/pin`), request);
+  }
+
   deleteLocation(id: string): Observable<void> {
     return this.http.delete<void>(apiUrl(`/locations/${id}`));
   }
@@ -68,7 +73,17 @@ export class LocationService {
     return this.http.delete<LocationNodeDto>(apiUrl(`/locations/${id}/cover-photo`));
   }
 
-  getCoverPhotoUrl(id: string): string {
-    return apiUrl(`/locations/${id}/cover-photo`);
+  getCoverPhotoUrl(id: string, thumbnail = true, versionToken?: string | null): string {
+    const params = new URLSearchParams();
+    if (thumbnail) {
+      params.set('thumbnail', 'true');
+    } else {
+      params.set('inline', 'true');
+    }
+    if (versionToken) {
+      params.set('v', versionToken);
+    }
+    const qs = params.toString();
+    return apiUrl(`/locations/${id}/cover-photo${qs ? `?${qs}` : ''}`);
   }
 }

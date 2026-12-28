@@ -68,9 +68,11 @@ describe('VaultWorkspaceComponent', () => {
 
   const mockIntakeService = {
     exportJsonBundle: vi.fn(),
+    exportFullBackupZip: vi.fn(),
     exportCsv: vi.fn(),
     importJsonBundle: vi.fn(),
     importCsv: vi.fn(),
+    importFullBackupZip: vi.fn(),
   };
 
   const mockLocationService = {
@@ -170,6 +172,12 @@ describe('VaultWorkspaceComponent', () => {
 
     component.onExportCsv(PortabilityEntityTypes.Items);
     expect(mockIntakeService.exportCsv).toHaveBeenCalledWith(PortabilityEntityTypes.Items);
+
+    mockIntakeService.exportFullBackupZip.mockReturnValue(
+      of(new Blob(['zip-backup'], { type: 'application/zip' })),
+    );
+    component.onExportFullZip();
+    expect(mockIntakeService.exportFullBackupZip).toHaveBeenCalled();
   });
 
   it('executes CSV dry-run preview and commit import', () => {

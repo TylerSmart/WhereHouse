@@ -145,12 +145,13 @@ public class CategoriesAndCustomAttributesE2ETests : WhereHouseE2ETestBase
         await nameInput.FillAsync($"Prime Lens 50mm_{suffix}");
 
         // Select Category
-        var catSelect = dialog.Locator("mat-select[formControlName='categoryId']");
-        await catSelect.ClickAsync();
+        var catInput = dialog.GetByTestId("item-category-select").Locator("input");
+        await catInput.ClickAsync();
+        await catInput.FillAsync($"Photography Gear_{suffix}");
         var catOption = Page.Locator(
             "mat-option",
             new() { HasText = $"Photography Gear_{suffix}" }
-        );
+        ).First;
         await catOption.ClickAsync();
         await Expect(Page.Locator(".cdk-overlay-pane mat-option")).ToHaveCountAsync(0);
 

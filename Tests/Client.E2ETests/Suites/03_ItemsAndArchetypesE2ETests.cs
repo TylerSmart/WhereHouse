@@ -141,8 +141,13 @@ public class ItemsAndArchetypesE2ETests : WhereHouseE2ETestBase
         var childChip = kitCard.Locator(".child-chip-btn");
         await Expect(childChip).ToContainTextAsync(child.ShortCode);
 
-        // Click component chip to open child item edit dialog
+        // Click component chip to open Item Detail Drawer, then navigate into Edit dialog
         await childChip.ClickAsync();
+        var drawer = Page.Locator("app-item-detail-drawer");
+        await Expect(drawer).ToBeVisibleAsync();
+        await Expect(drawer).ToContainTextAsync(child.Name);
+
+        await drawer.GetByRole(AriaRole.Button, new() { Name = "Edit Item" }).ClickAsync();
         var editDialog = await WaitForActiveDialogAsync(Page);
         await Expect(editDialog.Locator("input[formControlName='name']"))
             .ToHaveValueAsync(child.Name);

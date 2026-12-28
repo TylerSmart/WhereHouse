@@ -27,7 +27,18 @@ public sealed class LoadoutService(AppDbContext dbContext) : ILoadoutService
             .OrderBy(l => l.Name)
             .ToListAsync(cancellationToken);
 
-        return loadouts.Select(l => MapLoadoutToDto(l, userId, allLocations)).ToList();
+        var loadoutItemIds = loadouts
+            .SelectMany(l => l.Items.Select(li => li.ItemId))
+            .Distinct()
+            .ToList();
+        var primaryPhotosByItem = await FetchPrimaryPhotoMapAsync(
+            loadoutItemIds,
+            cancellationToken
+        );
+
+        return loadouts
+            .Select(l => MapLoadoutToDto(l, userId, allLocations, primaryPhotosByItem))
+            .ToList();
     }
 
     public async Task<LoadoutDto?> GetLoadoutByIdAsync(
@@ -57,7 +68,13 @@ public sealed class LoadoutService(AppDbContext dbContext) : ILoadoutService
             throw new ForbiddenException();
         }
 
-        return MapLoadoutToDto(loadout, userId, allLocations);
+        var loadoutItemIds = loadout.Items.Select(li => li.ItemId).Distinct().ToList();
+        var primaryPhotosByItem = await FetchPrimaryPhotoMapAsync(
+            loadoutItemIds,
+            cancellationToken
+        );
+
+        return MapLoadoutToDto(loadout, userId, allLocations, primaryPhotosByItem);
     }
 
     public async Task<LoadoutDto> CreateLoadoutAsync(
@@ -590,10 +607,42 @@ public sealed class LoadoutService(AppDbContext dbContext) : ILoadoutService
         return await GetLoadoutByIdAsync(userId, id, cancellationToken);
     }
 
+    private async Task<Dictionary<Guid, Guid?>> FetchPrimaryPhotoMapAsync(
+        IReadOnlyCollection<Guid> itemIds,
+        CancellationToken cancellationToken
+    )
+    {
+        if (itemIds.Count == 0)
+        {
+            return [];
+        }
+
+        var rows = await dbContext
+            .ItemAttachments.AsNoTracking()
+            .Where(a =>
+                itemIds.Contains(a.ItemId)
+                && (a.IsPrimaryPhoto || a.AttachmentType == Core.Attachments.AttachmentType.Photo)
+            )
+            .Select(a => new
+            {
+                a.Id,
+                a.ItemId,
+                a.IsPrimaryPhoto,
+            })
+            .ToListAsync(cancellationToken);
+
+        return rows.GroupBy(r => r.ItemId)
+            .ToDictionary(
+                g => g.Key,
+                g => (Guid?)(g.FirstOrDefault(x => x.IsPrimaryPhoto)?.Id ?? g.First().Id)
+            );
+    }
+
     private static LoadoutDto MapLoadoutToDto(
         Loadout loadout,
         Guid userId,
-        IReadOnlyDictionary<Guid, LocationNode> allLocations
+        IReadOnlyDictionary<Guid, LocationNode> allLocations,
+        IReadOnlyDictionary<Guid, Guid?> primaryPhotosByItem
     )
     {
         var items = new List<LoadoutItemDto>();
@@ -678,7 +727,8 @@ public sealed class LoadoutService(AppDbContext dbContext) : ILoadoutService
                     li.QuantityReturned,
                     warningMessage != null,
                     warningMessage,
-                    li.SortOrder
+                    li.SortOrder,
+                    primaryPhotosByItem.GetValueOrDefault(li.ItemId)
                 )
             );
         }
@@ -759,49 +809,5 @@ public sealed class LoadoutService(AppDbContext dbContext) : ILoadoutService
         InventoryItem item,
         Guid userId,
         IReadOnlyDictionary<Guid, LocationNode> allLocations
-    )
-    {
-        if (item.IsPrivate && item.OwnerId != userId)
-        {
-            return false;
-        }
-
-        if (item.HomeLocationId.HasValue)
-        {
-            if (allLocations.TryGetValue(item.HomeLocationId.Value, out var loc))
-            {
-                if (!IsLocationAccessible(loc, userId, allLocations))
-                {
-                    return false;
-                }
-            }
-        }
-
-        return true;
-    }
-
-    private static bool IsLocationAccessible(
-        LocationNode node,
-        Guid userId,
-        IReadOnlyDictionary<Guid, LocationNode> allLocations
-    )
-    {
-        var current = node;
-        while (current is not null)
-        {
-            if (current.IsPrivate && current.OwnerId != userId)
-            {
-                return false;
-            }
-
-            if (!current.ParentId.HasValue)
-            {
-                break;
-            }
-
-            allLocations.TryGetValue(current.ParentId.Value, out current!);
-        }
-
-        return true;
-    }
+    ) => ItemAccessHelper.IsItemAccessible(item, userId, allLocations);
 }

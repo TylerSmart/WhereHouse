@@ -91,6 +91,11 @@ public static class DataServiceCollectionExtensions
         services.AddScoped<IActionCenterService, ActionCenterService>();
         services.AddScoped<IPushNotificationService, PushNotificationService>();
         services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<App.Core.ActionCenter.IWebhookEventService, WebhookEventService>();
+        services.AddScoped<
+            App.Core.Integrations.IHomeAssistantIntegrationService,
+            HomeAssistantIntegrationService
+        >();
 
         if (
             string.Equals(

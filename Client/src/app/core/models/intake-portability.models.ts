@@ -14,6 +14,7 @@ export interface BarcodeProductLookupDto {
   suggestedUnit?: string | null;
   existingItemId?: string | null;
   existingItemShortCode?: string | null;
+  thumbnailUrl?: string | null;
 }
 
 export interface RapidIntakeItemRequest {
@@ -34,6 +35,46 @@ export interface RapidIntakeItemRequest {
   purchasePrice?: number | null;
   isPrivate?: boolean;
   bindQrToken?: string | null;
+  importThumbnailUrl?: string | null;
+}
+
+export type VisionScanMode = 0 | 1 | 2;
+
+export const VisionScanModes = {
+  BinScan: 0 as VisionScanMode,
+  ReceiptScan: 1 as VisionScanMode,
+  NameplateScan: 2 as VisionScanMode,
+} as const;
+
+export interface VisionDetectedItemDto {
+  name: string;
+  suggestedQuantity: number;
+  unit?: string | null;
+  brand?: string | null;
+  modelNumber?: string | null;
+  serialNumber?: string | null;
+  barcodeNumber?: string | null;
+  suggestedCategory?: string | null;
+  description?: string | null;
+  retailer?: string | null;
+  purchaseDate?: string | null;
+  purchasePrice?: number | null;
+  confidence: number;
+}
+
+export interface VisionScanResponseDto {
+  enabled: boolean;
+  provider: string;
+  mode: VisionScanMode;
+  items: VisionDetectedItemDto[];
+  message?: string | null;
+}
+
+export interface VisionStatusDto {
+  enabled: boolean;
+  provider: string;
+  model?: string | null;
+  message?: string | null;
 }
 
 export interface RapidBatchIntakeRequest {
@@ -138,6 +179,11 @@ export interface WhereHouseExportBundleDto {
   categories: CategoryExportRecord[];
   locations: LocationExportRecord[];
   items: ItemExportRecord[];
+  qrCodes?: unknown[] | null;
+  loadouts?: unknown[] | null;
+  maintenanceSchedules?: unknown[] | null;
+  attachments?: unknown[] | null;
+  locationCoverPhotos?: unknown[] | null;
 }
 
 export interface CsvImportRequest {

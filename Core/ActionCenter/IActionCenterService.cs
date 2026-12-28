@@ -8,6 +8,13 @@ public interface IActionCenterService
         CancellationToken cancellationToken = default
     );
 
+    Task<bool> DismissCoverageAlertAsync(
+        Guid userId,
+        Guid itemId,
+        WarrantyOrReturnAlertType alertType,
+        CancellationToken cancellationToken = default
+    );
+
     Task<IReadOnlyList<NotificationChannelDto>> GetChannelsAsync(
         Guid userId,
         CancellationToken cancellationToken = default

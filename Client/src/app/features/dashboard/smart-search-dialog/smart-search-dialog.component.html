@@ -59,28 +59,25 @@
   @if (filtersOpen()) {
     <div class="faceted-filter-panel">
       <div class="filter-grid">
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Location Subtree</mat-label>
-          <mat-select
-            [ngModel]="locationId()"
-            (ngModelChange)="locationId.set($event); executeSearch()"
-          >
-            <mat-option [value]="null">All Locations</mat-option>
-            @for (loc of data.availableLocations; track loc.id) {
-              <mat-option [value]="loc.id">{{ loc.fullPath }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
+        <app-searchable-select
+          data-testid="search-location-select"
+          label="Location Subtree"
+          placeholder="All Locations"
+          [options]="locationOptions()"
+          [ngModel]="locationId()"
+          (ngModelChange)="locationId.set($event); executeSearch()"
+          [clearable]="true"
+        />
 
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Category</mat-label>
-          <mat-select [ngModel]="categoryId()" (ngModelChange)="onCategorySelected($event)">
-            <mat-option [value]="null">All Categories</mat-option>
-            @for (cat of data.availableCategories; track cat.id) {
-              <mat-option [value]="cat.id">{{ cat.name }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
+        <app-searchable-select
+          data-testid="search-category-select"
+          label="Category"
+          placeholder="All Categories"
+          [options]="categoryOptions()"
+          [ngModel]="categoryId()"
+          (ngModelChange)="onCategorySelected($event)"
+          [clearable]="true"
+        />
 
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Member / Owner</mat-label>
@@ -244,10 +241,19 @@
               class="item-row-main-btn"
               role="option"
               [attr.aria-selected]="isResultSelected('item', itm.id)"
-              (click)="editItem(itm)"
+              (click)="viewItem(itm)"
             >
               <div class="item-icon-wrapper type-item">
-                <mat-icon aria-hidden="true">inventory_2</mat-icon>
+                @if (getItemThumbnailUrl(itm); as thumbUrl) {
+                  <app-auth-image
+                    [src]="thumbUrl"
+                    [alt]="itm.name"
+                    imgClass="search-thumb-img"
+                    fallbackIcon="inventory_2"
+                  />
+                } @else {
+                  <mat-icon aria-hidden="true">inventory_2</mat-icon>
+                }
               </div>
               <div class="item-content">
                 <span class="item-title">

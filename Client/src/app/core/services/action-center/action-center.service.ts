@@ -5,11 +5,13 @@ import { apiUrl } from '../../api/api-url';
 import {
   ActionCenterOverviewDto,
   CreateNotificationChannelRequest,
+  DismissCoverageAlertRequest,
   NotificationChannelDto,
   NotificationDeliveryLogDto,
   NotificationDispatchResultDto,
   SendNotificationDigestRequest,
   UpdateNotificationChannelRequest,
+  WarrantyOrReturnAlertType,
 } from '../../models/action-center.models';
 
 @Service()
@@ -19,6 +21,11 @@ export class ActionCenterService {
   getOverview(coverageWindowDays = 30): Observable<ActionCenterOverviewDto> {
     const params = new HttpParams().set('coverageWindowDays', coverageWindowDays.toString());
     return this.http.get<ActionCenterOverviewDto>(apiUrl('/action-center'), { params });
+  }
+
+  dismissCoverageAlert(itemId: string, alertType: WarrantyOrReturnAlertType): Observable<void> {
+    const body: DismissCoverageAlertRequest = { alertType };
+    return this.http.post<void>(apiUrl(`/action-center/coverages/${itemId}/dismiss`), body);
   }
 
   getChannels(): Observable<NotificationChannelDto[]> {

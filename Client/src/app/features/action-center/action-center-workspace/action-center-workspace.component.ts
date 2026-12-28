@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatChipsModule } from '@angular/material/chips';
+import { MatDialog } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -15,7 +16,10 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ActionCenterOverviewDto } from '../../../core/models/action-center.models';
+import {
+  ActionCenterOverviewDto,
+  WarrantyOrReturnAlertType,
+} from '../../../core/models/action-center.models';
 import {
   CompleteMaintenanceTaskRequest,
   CreateMaintenanceScheduleRequest,
@@ -32,8 +36,19 @@ import { AccountService } from '../../../core/services/account/account.service';
 import { ActionCenterService } from '../../../core/services/action-center/action-center.service';
 import { CheckoutLoadoutService } from '../../../core/services/checkout-loadout/checkout-loadout.service';
 import { ItemService } from '../../../core/services/item/item.service';
+import { OfflineQueueService } from '../../../core/services/offline/offline-queue.service';
 import { MaintenanceService } from '../../../core/services/maintenance/maintenance.service';
+import { LabelQueueService } from '../../../core/services/qrcode/label-queue.service';
 import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
+import {
+  ItemDetailDrawerAction,
+  ItemDetailDrawerComponent,
+} from '../../dashboard/item-detail-drawer/item-detail-drawer.component';
+import {
+  SearchableSelectComponent,
+  SearchableSelectOption,
+} from '../../../shared/components/searchable-select/searchable-select.component';
+import { ShoppingListDialogComponent } from '../shopping-list-dialog/shopping-list-dialog.component';
 
 export type ActionCenterTab = 'alerts' | 'maintenance';
 export type ActionCenterAlertFilter =
@@ -67,6 +82,7 @@ interface MaintenancePreset {
     MatDividerModule,
     MatTooltipModule,
     MatProgressSpinnerModule,
+    SearchableSelectComponent,
   ],
 })
 export class ActionCenterWorkspaceComponent implements OnInit {
@@ -75,13 +91,26 @@ export class ActionCenterWorkspaceComponent implements OnInit {
   private readonly checkoutLoadoutService = inject(CheckoutLoadoutService);
   private readonly maintenanceService = inject(MaintenanceService);
   private readonly itemService = inject(ItemService);
+  private readonly offlineQueue = inject(OfflineQueueService);
   private readonly shellCoordinator = inject(ShellCoordinatorService);
+  private readonly labelQueueService = inject(LabelQueueService);
+  private readonly dialog = inject(MatDialog);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly availableItems = computed(() => this.shellCoordinator.allItems());
+  protected readonly availableItemOptions = computed<SearchableSelectOption<string>[]>(() =>
+    this.availableItems().map((itm) => ({
+      value: itm.id,
+      label: `${itm.shortCode} — ${itm.name}`,
+      sublabel: itm.homeLocationFullPath || undefined,
+    })),
+  );
+
+  readonly customRestockItemId = signal<string | null>(null);
+  customRestockQty: number | null = null;
 
   readonly activeTab = signal<ActionCenterTab>('alerts');
   readonly activeFilter = signal<ActionCenterAlertFilter>('all');
@@ -243,15 +272,31 @@ export class ActionCenterWorkspaceComponent implements OnInit {
   }
 
   quickReturnItem(itemId: string): void {
+    if (!this.offlineQueue.refreshOnlineState()) {
+      void this.offlineQueue.enqueue({ kind: 'returnItem', itemId, request: {} });
+      this.snackBar.open('Offline: return queued until connection is restored.', 'Close', {
+        duration: 3000,
+      });
+      return;
+    }
+
     this.checkoutLoadoutService.returnItem(itemId, {}).subscribe({
       next: () => {
         this.snackBar.open('Item returned to home bin successfully.', 'Close', { duration: 3000 });
         this.loadOverview();
       },
-      error: (err) =>
+      error: (err) => {
+        if (this.offlineQueue.isNetworkError(err)) {
+          void this.offlineQueue.enqueue({ kind: 'returnItem', itemId, request: {} });
+          this.snackBar.open('Offline: return queued until connection is restored.', 'Close', {
+            duration: 3000,
+          });
+          return;
+        }
         this.snackBar.open(err?.error?.detail || 'Failed to return item.', 'Close', {
           duration: 4000,
-        }),
+        });
+      },
     });
   }
 
@@ -268,15 +313,152 @@ export class ActionCenterWorkspaceComponent implements OnInit {
     });
   }
 
-  quickRestock(itemId: string): void {
-    this.itemService.adjustQuantity(itemId, { delta: 1 }).subscribe({
+  quickRestock(itemId: string, delta = 1): void {
+    if (!this.offlineQueue.refreshOnlineState()) {
+      void this.offlineQueue.enqueue({
+        kind: 'adjustQuantity',
+        itemId,
+        request: { delta },
+      });
+      this.snackBar.open(`Offline: queued +${delta} restock.`, 'Close', { duration: 3000 });
+      return;
+    }
+
+    this.itemService.adjustQuantity(itemId, { delta }).subscribe({
       next: () => {
-        this.snackBar.open('Stock incremented by +1.', 'Close', { duration: 3000 });
+        this.snackBar.open(`Stock incremented by +${delta}.`, 'Close', { duration: 3000 });
+        this.loadOverview();
+      },
+      error: (err) => {
+        if (this.offlineQueue.isNetworkError(err)) {
+          void this.offlineQueue.enqueue({
+            kind: 'adjustQuantity',
+            itemId,
+            request: { delta },
+          });
+          this.snackBar.open(`Offline: queued +${delta} restock.`, 'Close', { duration: 3000 });
+          return;
+        }
+        this.snackBar.open(err?.error?.detail || 'Failed to adjust stock.', 'Close', {
+          duration: 4000,
+        });
+      },
+    });
+  }
+
+  openSetRestock(itemId: string, currentQty: number): void {
+    if (this.customRestockItemId() === itemId) {
+      this.customRestockItemId.set(null);
+      return;
+    }
+    this.customRestockItemId.set(itemId);
+    this.customRestockQty = currentQty;
+  }
+
+  submitSetRestock(itemId: string): void {
+    const qty = Number(this.customRestockQty);
+    if (Number.isNaN(qty) || qty < 0) {
+      return;
+    }
+    if (!this.offlineQueue.refreshOnlineState()) {
+      void this.offlineQueue.enqueue({
+        kind: 'adjustQuantity',
+        itemId,
+        request: { absoluteQuantity: qty },
+      });
+      this.customRestockItemId.set(null);
+      this.snackBar.open(`Offline: queued stock set to ${qty}.`, 'Close', { duration: 3000 });
+      return;
+    }
+
+    this.itemService.adjustQuantity(itemId, { absoluteQuantity: qty }).subscribe({
+      next: () => {
+        this.customRestockItemId.set(null);
+        this.snackBar.open(`Stock set to ${qty}.`, 'Close', { duration: 3000 });
+        this.loadOverview();
+      },
+      error: (err) => {
+        if (this.offlineQueue.isNetworkError(err)) {
+          void this.offlineQueue.enqueue({
+            kind: 'adjustQuantity',
+            itemId,
+            request: { absoluteQuantity: qty },
+          });
+          this.customRestockItemId.set(null);
+          this.snackBar.open(`Offline: queued stock set to ${qty}.`, 'Close', { duration: 3000 });
+          return;
+        }
+        this.snackBar.open(err?.error?.detail || 'Failed to update stock.', 'Close', {
+          duration: 4000,
+        });
+      },
+    });
+  }
+
+  openShoppingListDialog(): void {
+    const lowItems = this.overview()?.lowStockItems ?? [];
+    this.dialog.open(ShoppingListDialogComponent, {
+      width: '640px',
+      maxWidth: '96vw',
+      autoFocus: 'dialog',
+      data: { items: lowItems },
+    });
+  }
+
+  dismissCoverageAlert(itemId: string, alertType: WarrantyOrReturnAlertType): void {
+    this.actionCenterService.dismissCoverageAlert(itemId, alertType).subscribe({
+      next: () => {
+        this.snackBar.open('Coverage alert dismissed.', 'OK', { duration: 2500 });
         this.loadOverview();
       },
       error: (err) =>
-        this.snackBar.open(err?.error?.detail || 'Failed to adjust stock.', 'Close', {
-          duration: 4000,
+        this.snackBar.open(err?.error?.detail || 'Failed to dismiss alert.', 'Close', {
+          duration: 3500,
+        }),
+    });
+  }
+
+  inspectItemById(itemId: string): void {
+    this.itemService.getItemById(itemId).subscribe({
+      next: (item) => {
+        const ref = this.dialog.open<
+          ItemDetailDrawerComponent,
+          { item: typeof item },
+          ItemDetailDrawerAction | undefined
+        >(ItemDetailDrawerComponent, {
+          panelClass: 'item-detail-drawer-panel',
+          position: { right: '0', top: '0' },
+          maxWidth: '100vw',
+          autoFocus: 'dialog',
+          data: { item },
+        });
+
+        ref.afterClosed().subscribe((action) => {
+          if (!action) {
+            return;
+          }
+          if (action.action === 'mutated') {
+            this.loadOverview();
+            if (this.activeTab() === 'maintenance') {
+              this.loadMaintenanceSummary();
+            }
+          } else if (action.action === 'selectLocation') {
+            void this.router.navigate(['/dashboard'], {
+              queryParams: { nodeId: action.locationId },
+            });
+          } else if (action.action === 'editItem') {
+            void this.router.navigate(['/dashboard']).then(() => {
+              setTimeout(() => this.shellCoordinator.editItem(action.item), 0);
+            });
+          } else if (action.action === 'printLabel') {
+            this.labelQueueService.enqueueLabels([action.label]);
+            void this.router.navigate(['/labels']);
+          }
+        });
+      },
+      error: (err) =>
+        this.snackBar.open(err?.error?.detail || 'Failed to load item details.', 'Close', {
+          duration: 3500,
         }),
     });
   }

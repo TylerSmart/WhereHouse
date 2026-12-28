@@ -28,49 +28,49 @@ public sealed class CategoryService(AppDbContext dbContext) : ICategoryService
                 i.HomeLocationId,
                 i.IsPrivate,
                 i.OwnerId,
+                i.SharedWithUserIdsJson,
             })
             .ToListAsync(cancellationToken);
 
         var allLocations = await dbContext
             .LocationNodes.AsNoTracking()
-            .Select(l => new
-            {
-                l.Id,
-                l.ParentId,
-                l.IsPrivate,
-                l.OwnerId,
-            })
             .ToDictionaryAsync(l => l.Id, cancellationToken);
+        var accessibleLocationIds = ItemAccessHelper.ComputeAccessibleLocationIds(
+            allLocations.Values,
+            userId
+        );
 
-        bool IsItemAccessible(Guid? homeLocationId, bool isPrivate, Guid ownerId)
+        bool IsItemAccessible(
+            Guid? homeLocationId,
+            bool isPrivate,
+            Guid ownerId,
+            string? sharedWithUserIdsJson
+        )
         {
-            if (isPrivate && ownerId != userId)
+            if (
+                !ItemAccessHelper.IsItemDirectlyAccessible(
+                    isPrivate,
+                    ownerId,
+                    sharedWithUserIdsJson,
+                    userId
+                )
+            )
             {
                 return false;
             }
 
-            var currentLocId = homeLocationId;
-            while (currentLocId.HasValue)
-            {
-                if (!allLocations.TryGetValue(currentLocId.Value, out var loc))
-                {
-                    break;
-                }
-
-                if (loc.IsPrivate && loc.OwnerId != userId)
-                {
-                    return false;
-                }
-
-                currentLocId = loc.ParentId;
-            }
-
-            return true;
+            return !homeLocationId.HasValue || accessibleLocationIds.Contains(homeLocationId.Value);
         }
 
         var itemCounts = allItems
             .Where(i =>
-                i.CategoryId.HasValue && IsItemAccessible(i.HomeLocationId, i.IsPrivate, i.OwnerId)
+                i.CategoryId.HasValue
+                && IsItemAccessible(
+                    i.HomeLocationId,
+                    i.IsPrivate,
+                    i.OwnerId,
+                    i.SharedWithUserIdsJson
+                )
             )
             .GroupBy(i => i.CategoryId!.Value)
             .ToDictionary(g => g.Key, g => g.Count());
@@ -103,45 +103,29 @@ public sealed class CategoryService(AppDbContext dbContext) : ICategoryService
                 i.HomeLocationId,
                 i.IsPrivate,
                 i.OwnerId,
+                i.SharedWithUserIdsJson,
             })
             .ToListAsync(cancellationToken);
 
         var allLocations = await dbContext
             .LocationNodes.AsNoTracking()
-            .Select(l => new
-            {
-                l.Id,
-                l.ParentId,
-                l.IsPrivate,
-                l.OwnerId,
-            })
             .ToDictionaryAsync(l => l.Id, cancellationToken);
+        var accessibleLocationIds = ItemAccessHelper.ComputeAccessibleLocationIds(
+            allLocations.Values,
+            userId
+        );
 
         var accessibleCount = allItems.Count(i =>
-        {
-            if (i.IsPrivate && i.OwnerId != userId)
-            {
-                return false;
-            }
-
-            var currentLocId = i.HomeLocationId;
-            while (currentLocId.HasValue)
-            {
-                if (!allLocations.TryGetValue(currentLocId.Value, out var loc))
-                {
-                    break;
-                }
-
-                if (loc.IsPrivate && loc.OwnerId != userId)
-                {
-                    return false;
-                }
-
-                currentLocId = loc.ParentId;
-            }
-
-            return true;
-        });
+            ItemAccessHelper.IsItemDirectlyAccessible(
+                i.IsPrivate,
+                i.OwnerId,
+                i.SharedWithUserIdsJson,
+                userId
+            )
+            && (
+                !i.HomeLocationId.HasValue || accessibleLocationIds.Contains(i.HomeLocationId.Value)
+            )
+        );
 
         return MapToDto(category, accessibleCount);
     }

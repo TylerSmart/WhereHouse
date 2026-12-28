@@ -214,4 +214,36 @@ describe('IntakePortabilityService', () => {
     expect(req.request.method).toBe('POST');
     req.flush(mockResult);
   });
+
+  it('should export full backup zip as blob and import zip via multipart form', () => {
+    const zipBlob = new Blob(['PK-zip'], { type: 'application/zip' });
+    service.exportFullBackupZip().subscribe((blob) => {
+      expect(blob.size).toBeGreaterThan(0);
+    });
+
+    const exportReq = httpTesting.expectOne(apiUrl('/portability/export/zip'));
+    expect(exportReq.request.method).toBe('GET');
+    expect(exportReq.request.responseType).toBe('blob');
+    exportReq.flush(zipBlob);
+
+    const file = new File(['PK-zip'], 'backup.zip', { type: 'application/zip' });
+    const mockResult: ImportResultDto = {
+      dryRun: true,
+      totalRowsProcessed: 1,
+      createdCount: 1,
+      updatedCount: 0,
+      skippedCount: 0,
+      errorCount: 0,
+      rows: [],
+    };
+
+    service.importFullBackupZip(file, true, true).subscribe((res) => {
+      expect(res).toEqual(mockResult);
+    });
+
+    const importReq = httpTesting.expectOne(apiUrl('/portability/import/zip'));
+    expect(importReq.request.method).toBe('POST');
+    expect(importReq.request.body instanceof FormData).toBe(true);
+    importReq.flush(mockResult);
+  });
 });

@@ -29,8 +29,10 @@ import {
   DustCollectorInsightsDto,
   GraveyardSummaryDto,
 } from '../../../core/models/lifecycle.models';
+import { AttachmentService } from '../../../core/services/attachment/attachment.service';
 import { LifecycleService } from '../../../core/services/lifecycle/lifecycle.service';
 import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
+import { AuthImageComponent } from '../../../shared/components/auth-image/auth-image.component';
 import {
   StageArchiveDialogComponent,
   StageArchiveDialogData,
@@ -56,12 +58,14 @@ export type DeclutterTab = 'staged' | 'dust' | 'graveyard';
     MatCardModule,
     MatTooltipModule,
     MatProgressSpinnerModule,
+    AuthImageComponent,
   ],
   selector: 'app-declutter-workspace',
   templateUrl: './declutter-workspace.component.html',
   styleUrl: './declutter-workspace.component.scss',
 })
 export class DeclutterWorkspaceComponent implements OnInit {
+  private readonly attachmentService = inject(AttachmentService);
   private readonly lifecycleService = inject(LifecycleService);
   private readonly shellCoordinator = inject(ShellCoordinatorService);
   private readonly dialog = inject(MatDialog);
@@ -390,6 +394,15 @@ export class DeclutterWorkspaceComponent implements OnInit {
         this.shellCoordinator.requestRefresh();
         this.loadActiveTabData();
       }
+    });
+  }
+
+  getItemThumbnailUrl(item: ItemDto): string | null {
+    if (!item.primaryPhotoAttachmentId) {
+      return null;
+    }
+    return this.attachmentService.getAttachmentContentUrl(item.id, item.primaryPhotoAttachmentId, {
+      thumbnail: true,
     });
   }
 }

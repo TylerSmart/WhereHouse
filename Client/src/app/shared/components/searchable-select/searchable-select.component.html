@@ -1,6 +1,7 @@
 <mat-form-field
   [appearance]="appearance()"
   [subscriptSizing]="subscriptSizing()"
+  [floatLabel]="placeholder() ? 'always' : 'auto'"
   class="searchable-select-field"
   [class.has-selection]="hasValue()"
 >

@@ -7,6 +7,12 @@
 .searchable-select-field {
   width: 100%;
 
+  // Ensure unfilled floating labels never intercept clicks aimed at the search input
+  ::ng-deep .mdc-floating-label,
+  ::ng-deep .mdc-notched-outline {
+    pointer-events: none;
+  }
+
   // Suffix icons alignment (single horizontal row)
   .suffix-action-wrapper {
     display: inline-flex;

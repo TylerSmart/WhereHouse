@@ -66,4 +66,29 @@ describe('ExternalChannelsPanelComponent', () => {
     expect(mockActionCenterService.sendDigest).toHaveBeenCalledTimes(1);
     expect(mockNotificationService.refreshUnreadCountSafe).toHaveBeenCalledTimes(1);
   });
+
+  it('toggles Home Assistant REST sensor snippet and creates GenericWebhook channels', () => {
+    expect(component['haSnippetOpen']()).toBe(false);
+    component['haSnippetOpen'].set(true);
+    fixture.detectChanges();
+
+    expect(component['homeAssistantYamlSnippet']).toContain(
+      '/api/integrations/home-assistant/summary',
+    );
+
+    component['newChannelName'] = 'Home Assistant Webhook';
+    component['newChannelType'] = 5;
+    component['newEndpointUrl'] = 'https://ha.example.com/api/webhook/wh';
+    component['newAccessTokenOrKey'] = 'secret-key';
+    component['saveNewChannel']();
+
+    expect(mockActionCenterService.createChannel).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Home Assistant Webhook',
+        channelType: 5,
+        endpointUrl: 'https://ha.example.com/api/webhook/wh',
+        accessTokenOrKey: 'secret-key',
+      }),
+    );
+  });
 });

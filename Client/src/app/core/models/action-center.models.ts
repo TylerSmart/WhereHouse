@@ -6,6 +6,7 @@ export const NotificationChannelTypes = {
   Pushover: 2,
   SmtpEmail: 3,
   DiscordWebhook: 4,
+  GenericWebhook: 5,
 } as const;
 
 export type NotificationChannelType =
@@ -17,6 +18,7 @@ export const NOTIFICATION_CHANNEL_LABELS: Record<NotificationChannelType, string
   [NotificationChannelTypes.Pushover]: 'Pushover',
   [NotificationChannelTypes.SmtpEmail]: 'Email (SMTP)',
   [NotificationChannelTypes.DiscordWebhook]: 'Discord Webhook',
+  [NotificationChannelTypes.GenericWebhook]: 'Generic Webhook (HMAC)',
 };
 
 export const NotificationEventTypes = {
@@ -26,6 +28,9 @@ export const NotificationEventTypes = {
   MaintenanceDueAlert: 3,
   WarrantyReturnExpiryAlert: 4,
   LowStockAlert: 5,
+  ItemCheckedOut: 6,
+  ItemReturned: 7,
+  MaintenanceCompleted: 8,
 } as const;
 
 export type NotificationEventType =
@@ -93,6 +98,11 @@ export interface LowStockItemAlertDto {
   currentQuantity: number;
   minQuantity: number;
   unit?: string | null;
+  retailer?: string | null;
+}
+
+export interface DismissCoverageAlertRequest {
+  alertType: WarrantyOrReturnAlertType;
 }
 
 export interface ActionCenterOverviewDto {

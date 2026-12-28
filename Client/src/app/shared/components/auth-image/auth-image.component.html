@@ -1,0 +1,13 @@
+@if (resolvedUrl() && !failed()) {
+  <img
+    [src]="resolvedUrl()"
+    [alt]="alt()"
+    [class]="'auth-img ' + imgClass()"
+    [attr.loading]="loading()"
+    (error)="onImageError()"
+  />
+} @else if (fallbackIcon()) {
+  <span class="auth-img-fallback" aria-hidden="true">
+    <mat-icon>{{ fallbackIcon() }}</mat-icon>
+  </span>
+}

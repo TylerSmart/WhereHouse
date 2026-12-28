@@ -102,6 +102,7 @@ export interface LoadoutItemDto {
   hasPreFlightWarning: boolean;
   preFlightWarningMessage: string | null;
   sortOrder: number;
+  primaryPhotoAttachmentId?: string | null;
 }
 
 export interface LoadoutPickListStopDto {

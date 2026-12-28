@@ -170,7 +170,9 @@ public sealed class AttachmentsController(IAttachmentService attachmentService) 
     public async Task<IActionResult> GetAttachmentContent(
         Guid itemId,
         Guid attachmentId,
-        CancellationToken cancellationToken
+        [FromQuery] bool inline = false,
+        [FromQuery] bool thumbnail = false,
+        CancellationToken cancellationToken = default
     )
     {
         try
@@ -179,6 +181,7 @@ public sealed class AttachmentsController(IAttachmentService attachmentService) 
                 CurrentUserId,
                 itemId,
                 attachmentId,
+                thumbnail,
                 cancellationToken
             );
 
@@ -197,6 +200,24 @@ public sealed class AttachmentsController(IAttachmentService attachmentService) 
             var contentType = string.IsNullOrWhiteSpace(result.ContentType)
                 ? "application/octet-stream"
                 : result.ContentType;
+
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+
+            var normalizedMime = contentType.Split(';', 2)[0].Trim();
+            var isSafeInlineMime =
+                normalizedMime.Equals("image/jpeg", StringComparison.OrdinalIgnoreCase)
+                || normalizedMime.Equals("image/png", StringComparison.OrdinalIgnoreCase)
+                || normalizedMime.Equals("image/webp", StringComparison.OrdinalIgnoreCase)
+                || normalizedMime.Equals("image/gif", StringComparison.OrdinalIgnoreCase)
+                || normalizedMime.Equals("image/avif", StringComparison.OrdinalIgnoreCase)
+                || normalizedMime.Equals("application/pdf", StringComparison.OrdinalIgnoreCase)
+                || normalizedMime.Equals("text/plain", StringComparison.OrdinalIgnoreCase);
+
+            if (thumbnail || (inline && isSafeInlineMime))
+            {
+                Response.Headers.CacheControl = "private, max-age=86400";
+                return File(result.Content, contentType);
+            }
 
             return File(result.Content, contentType, result.FileName);
         }

@@ -18,6 +18,10 @@ public sealed class ItemAttachmentConfiguration : IEntityTypeConfiguration<ItemA
 
         builder.Property(x => x.StorageRelativePath).IsRequired().HasMaxLength(500);
 
+        builder.Property(x => x.ThumbnailRelativePath).HasMaxLength(500);
+
+        builder.Property(x => x.ThumbnailContentType).HasMaxLength(100);
+
         builder.Property(x => x.Notes).HasMaxLength(500);
 
         builder.Property(x => x.ExtractedText).HasMaxLength(32000);

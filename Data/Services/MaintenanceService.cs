@@ -1,3 +1,4 @@
+using App.Core.ActionCenter;
 using App.Core.Exceptions;
 using App.Core.Maintenance;
 using App.Data.Entities;
@@ -5,7 +6,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace App.Data.Services;
 
-public sealed class MaintenanceService(AppDbContext dbContext) : IMaintenanceService
+public sealed class MaintenanceService(
+    AppDbContext dbContext,
+    IWebhookEventService? webhookEventService = null
+) : IMaintenanceService
 {
     public async Task<MaintenanceSummaryDto> GetSummaryAsync(
         Guid userId,
@@ -36,22 +40,17 @@ public sealed class MaintenanceService(AppDbContext dbContext) : IMaintenanceSer
 
         var accessibleSchedules = allSchedules
             .Where(s =>
-            {
-                if (s.Item.IsPrivate && s.Item.OwnerId != userId)
-                {
-                    return false;
-                }
-
-                if (
-                    s.Item.HomeLocationId.HasValue
-                    && !accessibleLocationIds.Contains(s.Item.HomeLocationId.Value)
+                ItemAccessHelper.IsItemDirectlyAccessible(
+                    s.Item.IsPrivate,
+                    s.Item.OwnerId,
+                    s.Item.SharedWithUserIdsJson,
+                    userId
                 )
-                {
-                    return false;
-                }
-
-                return true;
-            })
+                && (
+                    !s.Item.HomeLocationId.HasValue
+                    || accessibleLocationIds.Contains(s.Item.HomeLocationId.Value)
+                )
+            )
             .ToList();
 
         var scheduleDtos = accessibleSchedules
@@ -115,20 +114,7 @@ public sealed class MaintenanceService(AppDbContext dbContext) : IMaintenanceSer
                     return false;
                 }
 
-                if (itm.IsPrivate && itm.OwnerId != userId)
-                {
-                    return false;
-                }
-
-                if (
-                    itm.HomeLocationId.HasValue
-                    && !accessibleLocationIds.Contains(itm.HomeLocationId.Value)
-                )
-                {
-                    return false;
-                }
-
-                return true;
+                return ItemAccessHelper.IsItemAccessible(itm, userId, accessibleLocationIds);
             })
             .Take(20)
             .Select(MapLogToDto)
@@ -363,6 +349,38 @@ public sealed class MaintenanceService(AppDbContext dbContext) : IMaintenanceSer
             .ToListAsync(cancellationToken);
         var locationMap = allLocations.ToDictionary(l => l.Id);
 
+        if (webhookEventService is not null)
+        {
+            var isPrivate =
+                schedule.Item.IsPrivate
+                || ItemAccessHelper.IsLocationChainPrivate(
+                    schedule.Item.HomeLocationId,
+                    locationMap
+                );
+            await webhookEventService.EmitEventAsync(
+                new InventoryEventPayload(
+                    EventName: "maintenance.completed",
+                    EventType: NotificationEventType.MaintenanceCompleted,
+                    Subject: $"Maintenance Completed — {schedule.Item.Name}",
+                    MessageBody: $"Task '{schedule.Title}' completed for {schedule.Item.Name} ({schedule.Item.ShortCode}). Next due {schedule.NextDueAt:MMM d, yyyy}.",
+                    ActorUserId: userId,
+                    IsPrivateItem: isPrivate,
+                    Metadata: new
+                    {
+                        scheduleId = schedule.Id,
+                        scheduleTitle = schedule.Title,
+                        itemId = schedule.Item.Id,
+                        itemShortCode = schedule.Item.ShortCode,
+                        itemName = schedule.Item.Name,
+                        completedAt,
+                        nextDueAt = schedule.NextDueAt,
+                        cost = request.Cost,
+                    }
+                ),
+                cancellationToken
+            );
+        }
+
         return MapScheduleToDto(schedule, locationMap, DateTimeOffset.UtcNow);
     }
 
@@ -469,7 +487,14 @@ public sealed class MaintenanceService(AppDbContext dbContext) : IMaintenanceSer
         CancellationToken cancellationToken
     )
     {
-        if (item.IsPrivate && item.OwnerId != userId)
+        if (
+            !ItemAccessHelper.IsItemDirectlyAccessible(
+                item.IsPrivate,
+                item.OwnerId,
+                item.SharedWithUserIdsJson,
+                userId
+            )
+        )
         {
             throw new ForbiddenException(
                 "You do not have permission to access maintenance schedules for this private item."
@@ -478,22 +503,21 @@ public sealed class MaintenanceService(AppDbContext dbContext) : IMaintenanceSer
 
         if (item.HomeLocationId.HasValue)
         {
-            var allLocations = await dbContext
+            var locationMap = await dbContext
                 .LocationNodes.AsNoTracking()
-                .ToListAsync(cancellationToken);
+                .ToDictionaryAsync(n => n.Id, cancellationToken);
 
-            var locationMap = allLocations.ToDictionary(n => n.Id);
-            var currentId = item.HomeLocationId;
-
-            while (currentId.HasValue && locationMap.TryGetValue(currentId.Value, out var loc))
+            if (
+                !ItemAccessHelper.VerifyLocationChainAccessible(
+                    item.HomeLocationId,
+                    userId,
+                    locationMap
+                )
+            )
             {
-                if (loc.IsPrivate && loc.OwnerId != userId)
-                {
-                    throw new ForbiddenException(
-                        "You do not have permission to access maintenance schedules for this item stored in a private location."
-                    );
-                }
-                currentId = loc.ParentId;
+                throw new ForbiddenException(
+                    "You do not have permission to access maintenance schedules for this item stored in a private location."
+                );
             }
         }
     }

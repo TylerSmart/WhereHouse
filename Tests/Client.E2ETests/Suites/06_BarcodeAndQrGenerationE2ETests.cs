@@ -52,9 +52,10 @@ public class BarcodeAndQrGenerationE2ETests : WhereHouseE2ETestBase
         await Expect(workspace).ToBeVisibleAsync();
 
         // Add container to queue
-        var locSelect = workspace.Locator("mat-select").First;
-        await locSelect.ClickAsync(new() { Force = true });
-        var locOption = Page.Locator("mat-option", new() { HasText = loc.Name });
+        var locInput = workspace.GetByTestId("label-location-select").Locator("input");
+        await locInput.ClickAsync();
+        await locInput.FillAsync(loc.Name);
+        var locOption = Page.Locator("mat-option", new() { HasText = loc.Name }).First;
         await locOption.ClickAsync();
 
         // Verify label appears in preview

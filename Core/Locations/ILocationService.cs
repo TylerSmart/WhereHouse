@@ -41,6 +41,13 @@ public interface ILocationService
         CancellationToken cancellationToken = default
     );
 
+    Task<LocationNodeDto?> UpdateLocationPinAsync(
+        Guid userId,
+        Guid id,
+        UpdateLocationPinRequest request,
+        CancellationToken cancellationToken = default
+    );
+
     Task<bool> DeleteLocationNodeAsync(
         Guid userId,
         Guid id,
@@ -60,6 +67,7 @@ public interface ILocationService
     Task<(Stream Content, string ContentType, string FileName)?> GetCoverPhotoAsync(
         Guid userId,
         Guid locationId,
+        bool thumbnail = false,
         CancellationToken cancellationToken = default
     );
 

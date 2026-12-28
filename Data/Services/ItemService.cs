@@ -1,3 +1,4 @@
+using App.Core.ActionCenter;
 using App.Core.Authentication;
 using App.Core.Exceptions;
 using App.Core.Items;
@@ -8,8 +9,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace App.Data.Services;
 
-public sealed class ItemService(AppDbContext dbContext, IFileStorageService fileStorageService)
-    : IItemService
+public sealed class ItemService(
+    AppDbContext dbContext,
+    IFileStorageService fileStorageService,
+    IWebhookEventService? webhookEventService = null
+) : IItemService
 {
     public async Task<IReadOnlyList<ItemDto>> GetItemsAsync(
         Guid userId,
@@ -27,6 +31,10 @@ public sealed class ItemService(AppDbContext dbContext, IFileStorageService file
             .LocationNodes.AsNoTracking()
             .ToListAsync(cancellationToken);
         var locationDict = allLocations.ToDictionary(l => l.Id);
+        var accessibleLocationIds = ItemAccessHelper.ComputeAccessibleLocationIds(
+            allLocations,
+            userId
+        );
 
         var query = dbContext
             .InventoryItems.AsNoTracking()
@@ -35,7 +43,6 @@ public sealed class ItemService(AppDbContext dbContext, IFileStorageService file
             .Include(i => i.ParentItem)
             .Include(i => i.AttributeValues)
             .Include(i => i.ChildItems)
-            .Include(i => i.Attachments)
             .AsQueryable();
 
         if (categoryId.HasValue)
@@ -57,47 +64,47 @@ public sealed class ItemService(AppDbContext dbContext, IFileStorageService file
             query = query.Where(i => i.Status != ItemStatus.Archived);
         }
 
-        var itemsList = await query.ToListAsync(cancellationToken);
-
-        // Filter by accessibility
-        var accessibleItems = itemsList
-            .Where(i => IsItemAccessible(i, userId, locationDict))
-            .ToList();
-
-        // Subtree location filtering
         if (locationId.HasValue)
         {
             if (includeSubtreeLocations)
             {
-                var subtreeLocationIds = GetLocationSubtreeIds(locationId.Value, allLocations);
-                accessibleItems = accessibleItems
-                    .Where(i =>
-                        i.HomeLocationId.HasValue
-                        && subtreeLocationIds.Contains(i.HomeLocationId.Value)
-                    )
-                    .ToList();
+                var subtreeLocationIds = ItemAccessHelper.ComputeSubtreeLocationIds(
+                    allLocations,
+                    locationId.Value
+                );
+                subtreeLocationIds.IntersectWith(accessibleLocationIds);
+                query = query.Where(i =>
+                    i.HomeLocationId.HasValue && subtreeLocationIds.Contains(i.HomeLocationId.Value)
+                );
             }
             else
             {
-                accessibleItems = accessibleItems
-                    .Where(i => i.HomeLocationId == locationId.Value)
-                    .ToList();
+                if (!accessibleLocationIds.Contains(locationId.Value))
+                {
+                    return [];
+                }
+
+                query = query.Where(i => i.HomeLocationId == locationId.Value);
             }
         }
 
-        // Low stock filter
         if (lowStockOnly == true)
         {
-            accessibleItems = accessibleItems
-                .Where(i =>
-                    i.ItemType == ItemType.Quantity
-                    && (
-                        (i.MinQuantity.HasValue && i.CurrentQuantity <= i.MinQuantity.Value)
-                        || i.CurrentQuantity <= 0
-                    )
+            query = query.Where(i =>
+                i.ItemType == ItemType.Quantity
+                && (
+                    (i.MinQuantity.HasValue && i.CurrentQuantity <= i.MinQuantity.Value)
+                    || i.CurrentQuantity <= 0
                 )
-                .ToList();
+            );
         }
+
+        var itemsList = await query.ToListAsync(cancellationToken);
+
+        // Filter by spatial + SharedWithUserIds accessibility
+        var accessibleItems = itemsList
+            .Where(i => ItemAccessHelper.IsItemAccessible(i, userId, accessibleLocationIds))
+            .ToList();
 
         // Search query filter
         if (!string.IsNullOrWhiteSpace(search))
@@ -118,8 +125,47 @@ public sealed class ItemService(AppDbContext dbContext, IFileStorageService file
                 .ToList();
         }
 
+        // Fetch lightweight attachment counts and primary photo IDs without pulling 32 KB ExtractedText columns
+        var itemIds = accessibleItems.Select(i => i.Id).ToList();
+        var attachmentMeta =
+            itemIds.Count == 0
+                ? []
+                : await dbContext
+                    .ItemAttachments.AsNoTracking()
+                    .Where(a => itemIds.Contains(a.ItemId))
+                    .Select(a => new
+                    {
+                        a.Id,
+                        a.ItemId,
+                        a.AttachmentType,
+                        a.IsPrimaryPhoto,
+                    })
+                    .ToListAsync(cancellationToken);
+
+        var attachmentSummaryByItem = attachmentMeta
+            .GroupBy(a => a.ItemId)
+            .ToDictionary(
+                g => g.Key,
+                g =>
+                    (
+                        Count: g.Count(),
+                        PrimaryPhotoId: (Guid?)(
+                            g.FirstOrDefault(a => a.IsPrimaryPhoto)?.Id
+                            ?? g.FirstOrDefault(a =>
+                                a.AttachmentType == Core.Attachments.AttachmentType.Photo
+                            )?.Id
+                        )
+                    )
+            );
+
         return accessibleItems
-            .Select(i => MapToDto(i, locationDict, userId))
+            .Select(i =>
+            {
+                var summary = attachmentSummaryByItem.TryGetValue(i.Id, out var s)
+                    ? s
+                    : (Count: 0, PrimaryPhotoId: (Guid?)null);
+                return MapToDto(i, locationDict, userId, summary.Count, summary.PrimaryPhotoId);
+            })
             .OrderBy(i => i.Name)
             .ToList();
     }
@@ -450,6 +496,14 @@ public sealed class ItemService(AppDbContext dbContext, IFileStorageService file
             : request.Retailer.Trim();
         item.PurchasePrice = request.PurchasePrice;
         item.EstimatedReplacementValue = request.EstimatedReplacementValue;
+        if (item.ReturnWindowEndDate != request.ReturnWindowEndDate)
+        {
+            item.ReturnWindowAlertDismissedAt = null;
+        }
+        if (item.WarrantyExpirationDate != request.WarrantyExpirationDate)
+        {
+            item.WarrantyAlertDismissedAt = null;
+        }
         item.ReturnWindowEndDate = request.ReturnWindowEndDate;
         item.WarrantyExpirationDate = request.WarrantyExpirationDate;
         item.WarrantyNotes = string.IsNullOrWhiteSpace(request.WarrantyNotes)
@@ -518,6 +572,9 @@ public sealed class ItemService(AppDbContext dbContext, IFileStorageService file
             throw new ForbiddenException();
         }
 
+        var previousQuantity = item.CurrentQuantity;
+        var wasLowStock = item.MinQuantity.HasValue && previousQuantity <= item.MinQuantity.Value;
+
         if (request.AbsoluteQuantity.HasValue)
         {
             item.CurrentQuantity = Math.Max(0, request.AbsoluteQuantity.Value);
@@ -529,6 +586,39 @@ public sealed class ItemService(AppDbContext dbContext, IFileStorageService file
 
         item.LastTouchedAt = DateTimeOffset.UtcNow;
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        var isNowLowStock =
+            item.MinQuantity.HasValue && item.CurrentQuantity <= item.MinQuantity.Value;
+        if (
+            webhookEventService is not null
+            && isNowLowStock
+            && (!wasLowStock || item.CurrentQuantity < previousQuantity)
+        )
+        {
+            var isPrivate =
+                item.IsPrivate
+                || ItemAccessHelper.IsLocationChainPrivate(item.HomeLocationId, allLocations);
+            await webhookEventService.EmitEventAsync(
+                new InventoryEventPayload(
+                    EventName: "item.low_stock",
+                    EventType: NotificationEventType.LowStockAlert,
+                    Subject: $"Low Stock — {item.Name}",
+                    MessageBody: $"{item.Name} ({item.ShortCode}) is at {item.CurrentQuantity} {item.Unit ?? "units"} (minimum: {item.MinQuantity}).",
+                    ActorUserId: userId,
+                    IsPrivateItem: isPrivate,
+                    Metadata: new
+                    {
+                        itemId = item.Id,
+                        shortCode = item.ShortCode,
+                        name = item.Name,
+                        currentQuantity = item.CurrentQuantity,
+                        minQuantity = item.MinQuantity,
+                        unit = item.Unit,
+                    }
+                ),
+                cancellationToken
+            );
+        }
 
         return (await GetItemByIdAsync(userId, item.Id, cancellationToken))!;
     }
@@ -681,6 +771,13 @@ public sealed class ItemService(AppDbContext dbContext, IFileStorageService file
         foreach (var att in attachments)
         {
             await fileStorageService.DeleteFileAsync(att.StorageRelativePath, cancellationToken);
+            if (!string.IsNullOrWhiteSpace(att.ThumbnailRelativePath))
+            {
+                await fileStorageService.DeleteFileAsync(
+                    att.ThumbnailRelativePath,
+                    cancellationToken
+                );
+            }
         }
 
         var boundQrCodes = await dbContext
@@ -861,60 +958,13 @@ public sealed class ItemService(AppDbContext dbContext, IFileStorageService file
         InventoryItem item,
         Guid userId,
         IReadOnlyDictionary<Guid, LocationNode> allLocations
-    )
-    {
-        if (item.IsPrivate && item.OwnerId != userId)
-        {
-            var isShared =
-                !string.IsNullOrWhiteSpace(item.SharedWithUserIdsJson)
-                && item.SharedWithUserIdsJson.Contains(
-                    userId.ToString(),
-                    StringComparison.OrdinalIgnoreCase
-                );
-            if (!isShared)
-            {
-                return false;
-            }
-        }
-
-        if (item.HomeLocationId.HasValue)
-        {
-            if (allLocations.TryGetValue(item.HomeLocationId.Value, out var loc))
-            {
-                if (!IsLocationAccessible(loc, userId, allLocations))
-                {
-                    return false;
-                }
-            }
-        }
-
-        return true;
-    }
+    ) => ItemAccessHelper.IsItemAccessible(item, userId, allLocations);
 
     private static bool IsLocationAccessible(
         LocationNode node,
         Guid userId,
         IReadOnlyDictionary<Guid, LocationNode> allLocations
-    )
-    {
-        var current = node;
-        while (current is not null)
-        {
-            if (current.IsPrivate && current.OwnerId != userId)
-            {
-                return false;
-            }
-
-            if (!current.ParentId.HasValue)
-            {
-                break;
-            }
-
-            allLocations.TryGetValue(current.ParentId.Value, out current!);
-        }
-
-        return true;
-    }
+    ) => ItemAccessHelper.IsLocationAccessible(node, userId, allLocations);
 
     private static HashSet<Guid> GetLocationSubtreeIds(
         Guid rootId,
@@ -951,7 +1001,9 @@ public sealed class ItemService(AppDbContext dbContext, IFileStorageService file
     private static ItemDto MapToDto(
         InventoryItem item,
         IReadOnlyDictionary<Guid, LocationNode> allLocations,
-        Guid userId
+        Guid userId,
+        int? attachmentCountOverride = null,
+        Guid? primaryPhotoIdOverride = null
     )
     {
         var aliases = !string.IsNullOrWhiteSpace(item.Aliases)
@@ -1077,11 +1129,15 @@ public sealed class ItemService(AppDbContext dbContext, IFileStorageService file
             ))
             .ToList();
 
-        var primaryPhoto =
-            item.Attachments.FirstOrDefault(a => a.IsPrimaryPhoto)?.Id
-            ?? item.Attachments.FirstOrDefault(a =>
-                a.AttachmentType == Core.Attachments.AttachmentType.Photo
-            )?.Id;
+        var attachmentCount = attachmentCountOverride ?? item.Attachments.Count;
+        var primaryPhoto = attachmentCountOverride.HasValue
+            ? primaryPhotoIdOverride
+            : (
+                item.Attachments.FirstOrDefault(a => a.IsPrimaryPhoto)?.Id
+                ?? item.Attachments.FirstOrDefault(a =>
+                    a.AttachmentType == Core.Attachments.AttachmentType.Photo
+                )?.Id
+            );
 
         var isOverdueLoan =
             item.Status == ItemStatus.LoanedOut
@@ -1131,7 +1187,7 @@ public sealed class ItemService(AppDbContext dbContext, IFileStorageService file
             item.LastTouchedAt,
             item.CreatedAt,
             item.ModifiedAt,
-            item.Attachments.Count,
+            attachmentCount,
             primaryPhoto,
             item.BarcodeNumber,
             item.CheckedOutByUserId,

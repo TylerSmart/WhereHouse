@@ -197,6 +197,15 @@
                   (change)="toggleStagedSelection(item.id)"
                   [attr.aria-label]="'Select ' + item.name"
                 />
+                @if (getItemThumbnailUrl(item); as thumbUrl) {
+                  <app-auth-image
+                    class="item-row-thumb"
+                    [src]="thumbUrl"
+                    [alt]="item.name"
+                    imgClass="item-row-thumb-img"
+                    fallbackIcon="inventory_2"
+                  />
+                }
                 <div class="item-info-col">
                   <div class="item-header-line">
                     <span class="item-code">{{ item.shortCode }}</span>
@@ -334,6 +343,15 @@
                 <div class="group-items-list">
                   @for (entry of group.items; track entry.item.id) {
                     <div class="dust-item-row">
+                      @if (getItemThumbnailUrl(entry.item); as thumbUrl) {
+                        <app-auth-image
+                          class="item-row-thumb"
+                          [src]="thumbUrl"
+                          [alt]="entry.item.name"
+                          imgClass="item-row-thumb-img"
+                          fallbackIcon="inventory_2"
+                        />
+                      }
                       <div class="dust-item-info">
                         <div class="dust-title-line">
                           <span class="item-code">{{ entry.item.shortCode }}</span>
@@ -503,6 +521,15 @@
           <div class="items-list">
             @for (item of gy.items; track item.id) {
               <div class="item-card-row archived-row">
+                @if (getItemThumbnailUrl(item); as thumbUrl) {
+                  <app-auth-image
+                    class="item-row-thumb"
+                    [src]="thumbUrl"
+                    [alt]="item.name"
+                    imgClass="item-row-thumb-img"
+                    fallbackIcon="inventory_2"
+                  />
+                }
                 <div class="item-info-col">
                   <div class="item-header-line">
                     <span class="item-code">{{ item.shortCode }}</span>

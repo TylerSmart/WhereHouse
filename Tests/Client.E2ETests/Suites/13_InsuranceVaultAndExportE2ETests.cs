@@ -112,9 +112,9 @@ public class InsuranceVaultAndExportE2ETests : WhereHouseE2ETestBase
         await Expect(workspace).ToBeVisibleAsync();
 
         // Filter location scope to Garage
-        var locSelect = workspace.Locator(".loc-field mat-select");
-        await locSelect.ClickAsync();
-        await Page.Locator("mat-option", new() { HasText = locGarage.Name }).ClickAsync();
+        var locInput = workspace.GetByTestId("vault-location-select").Locator("input");
+        await locInput.ClickAsync();
+        await Page.Locator("mat-option", new() { HasText = locGarage.Name }).First.ClickAsync();
 
         // Table should show Garage item but NOT Office item
         var sawRow = workspace.Locator(
@@ -130,11 +130,11 @@ public class InsuranceVaultAndExportE2ETests : WhereHouseE2ETestBase
 
         // Reset location scope to All Household Locations
         await Page.WaitForTimeoutAsync(150);
-        await locSelect.ClickAsync();
+        await locInput.ClickAsync();
         var allLocOption = Page.Locator(
             "mat-option",
             new() { HasText = "All Household Locations" }
-        );
+        ).First;
         await allLocOption.WaitForAsync(new() { State = WaitForSelectorState.Visible });
         await allLocOption.ClickAsync();
 

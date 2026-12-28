@@ -360,4 +360,82 @@ public sealed class NotificationDispatcherTests
         Assert.IsTrue(subExampleResult.Success);
         StringAssert.Contains(subExampleResult.ResponseSummary, "Simulated 200 OK");
     }
+
+    [TestMethod]
+    public async Task DispatchAsync_GenericWebhook_AttachesHmacSha256AndRespectsPrivateNetworkOptIn()
+    {
+        HttpRequestMessage? capturedRequest = null;
+        string? capturedBody = null;
+        var handler = new MockHttpMessageHandler(
+            async (req, ct) =>
+            {
+                capturedRequest = req;
+                capturedBody = await req.Content!.ReadAsStringAsync(ct);
+                return new HttpResponseMessage(HttpStatusCode.Accepted);
+            }
+        );
+
+        var publicDispatcher = new NotificationDispatcher(new HttpClient(handler));
+        var command = new NotificationDispatchCommand(
+            NotificationChannelType.GenericWebhook,
+            "Home Assistant",
+            "https://hooks.my-ha.org/api/webhook/wherehouse",
+            "super-secret-hmac",
+            null,
+            null,
+            null,
+            null,
+            null,
+            true,
+            "Low Stock — M4 Screws",
+            "Only 2 left.",
+            EventName: "item.low_stock",
+            EventData: new { itemShortCode = "ITM-007", currentQuantity = 2 }
+        );
+
+        var publicResult = await publicDispatcher.DispatchAsync(command);
+        Assert.IsTrue(publicResult.Success);
+        Assert.IsNotNull(capturedRequest);
+        Assert.IsNotNull(capturedBody);
+        StringAssert.Contains(capturedBody, "\"event\":\"item.low_stock\"");
+        StringAssert.Contains(capturedBody, "\"itemShortCode\":\"ITM-007\"");
+        Assert.IsTrue(
+            capturedRequest.Headers.TryGetValues("X-WhereHouse-Signature", out var sigHeaders)
+        );
+        var sig = sigHeaders.Single();
+        StringAssert.StartsWith(sig, "sha256=");
+        var expectedHex = Convert.ToHexStringLower(
+            System.Security.Cryptography.HMACSHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes("super-secret-hmac"),
+                System.Text.Encoding.UTF8.GetBytes(capturedBody)
+            )
+        );
+        Assert.AreEqual($"sha256={expectedHex}", sig);
+
+        // Private LAN IP blocked by default
+        var lanCommand = command with
+        {
+            EndpointUrl = "http://192.168.1.50:8123/api/webhook/wh",
+        };
+        var blockedResult = await publicDispatcher.DispatchAsync(lanCommand);
+        Assert.IsFalse(blockedResult.Success);
+
+        // Private LAN IP allowed when Notifications:AllowPrivateNetworkWebhooks = true
+        var optInDispatcher = new NotificationDispatcher(
+            new HttpClient(handler),
+            Microsoft.Extensions.Options.Options.Create(
+                new NotificationDispatcherOptions { AllowPrivateNetworkWebhooks = true }
+            )
+        );
+        var lanResult = await optInDispatcher.DispatchAsync(lanCommand);
+        Assert.IsTrue(lanResult.Success);
+
+        // Cloud metadata link-local IP remains blocked even with LAN opt-in
+        var metadataCommand = command with
+        {
+            EndpointUrl = "http://169.254.169.254/latest/meta-data",
+        };
+        var metadataResult = await optInDispatcher.DispatchAsync(metadataCommand);
+        Assert.IsFalse(metadataResult.Success);
+    }
 }

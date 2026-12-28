@@ -116,12 +116,11 @@ public class ScannerAndAuditScanE2ETests : WhereHouseE2ETestBase
         await Expect(Page.Locator(".cdk-overlay-pane mat-option")).ToHaveCountAsync(0);
 
         // Select the item
-        var itemSelect = unassignedCard
-            .Locator("mat-form-field", new() { HasText = "Select Item" })
-            .Locator("mat-select");
-        await Expect(itemSelect).ToBeVisibleAsync();
-        await itemSelect.ClickAsync();
-        var itemOption = Page.Locator("mat-option", new() { HasText = item.Name });
+        var targetInput = unassignedCard.GetByTestId("scanner-bind-target-select").Locator("input");
+        await Expect(targetInput).ToBeVisibleAsync();
+        await targetInput.ClickAsync();
+        await targetInput.FillAsync(item.Name);
+        var itemOption = Page.Locator("mat-option", new() { HasText = item.Name }).First;
         await itemOption.ClickAsync();
 
         // Click Bind Sticker button
@@ -171,9 +170,10 @@ public class ScannerAndAuditScanE2ETests : WhereHouseE2ETestBase
         await auditTab.ClickAsync();
 
         // Select destination location
-        var destSelect = dialog.Locator(".dest-selector mat-select");
-        await destSelect.ClickAsync(new() { Force = true });
-        var destOption = Page.Locator("mat-option", new() { HasText = destination.Name });
+        var destInput = dialog.GetByTestId("scanner-audit-dest-select").Locator("input");
+        await destInput.ClickAsync();
+        await destInput.FillAsync(destination.Name);
+        var destOption = Page.Locator("mat-option", new() { HasText = destination.Name }).First;
         await destOption.ClickAsync();
 
         // Scan item into destination

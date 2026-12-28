@@ -42,6 +42,11 @@ import {
 } from '../../../core/models/item.models';
 import { LocationNodeDto } from '../../../core/models/location.models';
 import { IntakePortabilityService } from '../../../core/services/intake-portability/intake-portability.service';
+import { CameraBarcodeScannerComponent } from '../../../shared/components/camera-barcode-scanner/camera-barcode-scanner.component';
+import {
+  SearchableSelectComponent,
+  SearchableSelectOption,
+} from '../../../shared/components/searchable-select/searchable-select.component';
 
 export interface ItemDialogData {
   item?: ItemDto;
@@ -73,6 +78,8 @@ export type ItemDialogResult =
     MatDividerModule,
     MatTooltipModule,
     MatDatepickerModule,
+    SearchableSelectComponent,
+    CameraBarcodeScannerComponent,
   ],
   providers: [provideNativeDateAdapter()],
   selector: 'app-item-dialog',
@@ -96,12 +103,41 @@ export class ItemDialogComponent implements OnInit {
   protected readonly isEditMode = !!this.data.item;
   protected readonly isCloneMode = !this.data.item && !!this.data.cloneFromItem;
   protected readonly isLookingUpBarcode = signal(false);
+  protected readonly isScanningVision = signal(false);
+  protected readonly showBarcodeCamera = signal(false);
   protected readonly householdUsers = signal<UserSummaryDto[]>([]);
 
   protected form!: FormGroup;
 
   protected readonly selectedCategory = signal<CategoryDto | null>(null);
   protected readonly selectedCategoryTemplates = signal<CategoryAttributeTemplateDto[]>([]);
+
+  protected readonly locationOptions: SearchableSelectOption<string | null>[] = [
+    { value: null, label: 'Unassigned' },
+    ...this.data.availableLocations.map((loc) => ({
+      value: loc.id,
+      label: `[${loc.shortCode}] ${loc.fullPath}`,
+      sublabel: loc.nodeType === 1 ? 'Movable Container' : 'Fixed Location',
+    })),
+  ];
+
+  protected readonly categoryOptions: SearchableSelectOption<string | null>[] = [
+    { value: null, label: 'None' },
+    ...this.data.availableCategories.map((cat) => ({
+      value: cat.id,
+      label: cat.name,
+    })),
+  ];
+
+  protected readonly parentItemOptions: SearchableSelectOption<string | null>[] = [
+    { value: null, label: 'None' },
+    ...this.data.availableParentItems
+      .filter((p) => p.id !== this.data.item?.id)
+      .map((p) => ({
+        value: p.id,
+        label: `[${p.shortCode}] ${p.name}`,
+      })),
+  ];
 
   get attributeValuesArray(): FormArray {
     return this.form.get('attributeValues') as FormArray;
@@ -281,6 +317,79 @@ export class ItemDialogComponent implements OnInit {
       error: () => {
         this.isLookingUpBarcode.set(false);
         this.snackBar.open('Failed to lookup barcode.', 'Dismiss', { duration: 3000 });
+      },
+    });
+  }
+
+  onCameraBarcodeScanned(code: string): void {
+    this.showBarcodeCamera.set(false);
+    this.form.patchValue({ barcodeNumber: code });
+    this.onLookupBarcode();
+  }
+
+  onVisionFileSelected(event: Event, nameplate = false): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file || typeof this.intakeService.scanReceiptPhoto !== 'function') {
+      return;
+    }
+
+    this.isScanningVision.set(true);
+    this.intakeService.scanReceiptPhoto(file, nameplate).subscribe({
+      next: (resp) => {
+        this.isScanningVision.set(false);
+        input.value = '';
+        if (!resp.enabled) {
+          this.snackBar.open(resp.message || 'AI Vision scanning is not configured.', 'OK', {
+            duration: 4000,
+          });
+          return;
+        }
+        const hit = resp.items?.[0];
+        if (!hit) {
+          this.snackBar.open('No product or receipt details detected in photo.', 'OK', {
+            duration: 3000,
+          });
+          return;
+        }
+        const patch: Record<string, unknown> = {};
+        if (!this.form.get('name')?.value && hit.name) patch['name'] = hit.name;
+        if (!this.form.get('brand')?.value && hit.brand) patch['brand'] = hit.brand;
+        if (!this.form.get('modelNumber')?.value && hit.modelNumber) {
+          patch['modelNumber'] = hit.modelNumber;
+        }
+        if (!this.form.get('serialNumber')?.value && hit.serialNumber) {
+          patch['serialNumber'] = hit.serialNumber;
+        }
+        if (!this.form.get('barcodeNumber')?.value && hit.barcodeNumber) {
+          patch['barcodeNumber'] = hit.barcodeNumber;
+        }
+        if (!this.form.get('retailer')?.value && hit.retailer) patch['retailer'] = hit.retailer;
+        if (
+          !this.form.get('purchasePrice')?.value &&
+          hit.purchasePrice !== null &&
+          hit.purchasePrice !== undefined
+        ) {
+          patch['purchasePrice'] = hit.purchasePrice;
+        }
+        if (!this.form.get('purchaseDate')?.value && hit.purchaseDate) {
+          patch['purchaseDate'] = this.toDate(hit.purchaseDate);
+        }
+        this.form.patchValue(patch);
+        this.snackBar.open(
+          `Populated fields from ${nameplate ? 'nameplate' : 'receipt'} scan!`,
+          'OK',
+          {
+            duration: 3000,
+          },
+        );
+      },
+      error: (err) => {
+        this.isScanningVision.set(false);
+        input.value = '';
+        this.snackBar.open(err?.error?.detail || 'Failed to analyze image.', 'Close', {
+          duration: 3500,
+        });
       },
     });
   }

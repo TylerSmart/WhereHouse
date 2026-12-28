@@ -21,6 +21,7 @@ import { LocationNodeType, LocationNodeTypes } from '../../../core/models/locati
 import { AccountService } from '../../../core/services/account/account.service';
 import { AuthService } from '../../../core/services/auth/auth.service';
 import { CheckoutLoadoutService } from '../../../core/services/checkout-loadout/checkout-loadout.service';
+import { OfflineQueueService } from '../../../core/services/offline/offline-queue.service';
 import { PwaService } from '../../../core/services/pwa/pwa.service';
 import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
 import { ThemeMode, ThemeService } from '../../../core/services/theme/theme.service';
@@ -70,6 +71,7 @@ export class AppShellComponent implements OnInit {
   protected readonly authService = inject(AuthService);
   protected readonly accountService = inject(AccountService);
   protected readonly pwaService = inject(PwaService);
+  protected readonly offlineQueue = inject(OfflineQueueService);
   protected readonly themeService = inject(ThemeService);
   protected readonly shellCoordinator = inject(ShellCoordinatorService);
   private readonly checkoutLoadoutService = inject(CheckoutLoadoutService);
@@ -180,6 +182,14 @@ export class AppShellComponent implements OnInit {
 
   onLogout(): void {
     this.authService.logout();
+  }
+
+  async onSyncOfflineQueue(): Promise<void> {
+    await this.offlineQueue.syncNow();
+  }
+
+  async onClearOfflineQueue(): Promise<void> {
+    await this.offlineQueue.clearQueue();
   }
 
   private remountActiveView(): void {

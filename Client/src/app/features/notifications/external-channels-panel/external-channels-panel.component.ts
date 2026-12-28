@@ -69,8 +69,45 @@ export class ExternalChannelsPanelComponent implements OnInit {
   protected readonly deliveries = signal<NotificationDeliveryLogDto[]>([]);
   protected readonly showDeliveryLog = signal(false);
   protected readonly channelFormOpen = signal(false);
+  protected readonly haSnippetOpen = signal(false);
   protected readonly isSendingDigest = signal(false);
   protected readonly isTestingChannel = signal<Record<string, boolean>>({});
+
+  protected get homeAssistantYamlSnippet(): string {
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'http://localhost:5325';
+    return [
+      'sensor:',
+      '  - platform: rest',
+      '    name: WhereHouse Inventory Summary',
+      `    resource: ${origin}/api/integrations/home-assistant/summary`,
+      '    headers:',
+      '      Authorization: "Bearer YOUR_WHEREHOUSE_PAT"',
+      '    value_template: "{{ value_json.activeItemsCount }}"',
+      '    json_attributes:',
+      '      - checkedOutCount',
+      '      - overdueLoansCount',
+      '      - lowStockCount',
+      '      - maintenanceDueCount',
+      '      - expiringCoverageCount',
+      '      - totalEstimatedValue',
+      '      - nextDueMaintenance',
+      '    scan_interval: 300',
+    ].join('\n');
+  }
+
+  protected async copyHomeAssistantYaml(): Promise<void> {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(this.homeAssistantYamlSnippet);
+      }
+      this.snackBar.open('Home Assistant YAML copied to clipboard.', 'Close', { duration: 3000 });
+    } catch {
+      this.snackBar.open('Could not access clipboard automatically.', 'Close', { duration: 3000 });
+    }
+  }
 
   protected newChannelName = '';
   protected newChannelType: NotificationChannelType = NotificationChannelTypes.Ntfy;

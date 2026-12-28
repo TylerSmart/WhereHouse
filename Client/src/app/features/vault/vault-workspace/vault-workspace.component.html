@@ -48,33 +48,25 @@
     <div class="vault-card">
       <div class="filters-bar">
         <div class="filter-row">
-          <mat-form-field
-            appearance="outline"
-            subscriptSizing="dynamic"
-            class="loc-field compact-mat-field"
-          >
-            <mat-label>Location Scope</mat-label>
-            <mat-select [(ngModel)]="selectedLocationId" (ngModelChange)="loadPreview()">
-              <mat-option [value]="null">All Household Locations</mat-option>
-              @for (loc of availableLocations(); track loc.id) {
-                <mat-option [value]="loc.id">{{ loc.shortCode }} — {{ loc.name }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
+          <app-searchable-select
+            class="loc-field"
+            data-testid="vault-location-select"
+            label="Location Scope"
+            placeholder="All Household Locations"
+            [options]="locationOptions()"
+            [(ngModel)]="selectedLocationId"
+            (ngModelChange)="loadPreview()"
+          />
 
-          <mat-form-field
-            appearance="outline"
-            subscriptSizing="dynamic"
-            class="cat-field compact-mat-field"
-          >
-            <mat-label>Category</mat-label>
-            <mat-select [(ngModel)]="selectedCategoryId" (ngModelChange)="loadPreview()">
-              <mat-option [value]="null">All Categories</mat-option>
-              @for (cat of availableCategories(); track cat.id) {
-                <mat-option [value]="cat.id">{{ cat.name }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
+          <app-searchable-select
+            class="cat-field"
+            data-testid="vault-category-select"
+            label="Category"
+            placeholder="All Categories"
+            [options]="categoryOptions()"
+            [(ngModel)]="selectedCategoryId"
+            (ngModelChange)="loadPreview()"
+          />
 
           <mat-form-field
             appearance="outline"
@@ -282,11 +274,12 @@
             <div class="export-cards-grid">
               <div class="export-card primary-card">
                 <div class="card-header">
-                  <mat-icon>folder_zip</mat-icon>
+                  <mat-icon>archive</mat-icon>
                   <div>
-                    <h3 class="card-title">Full WhereHouse JSON Backup</h3>
+                    <h3 class="card-title">Full Disaster-Recovery Backup (.ZIP)</h3>
                     <p class="card-desc">
-                      Complete database snapshot (Categories, Locations, Items &amp; Attributes).
+                      Complete snapshot including Categories, Locations, Items, Photos &amp; PDFs,
+                      Cover Photos, QR Bindings, Loadouts, and Maintenance Schedules.
                     </p>
                   </div>
                 </div>
@@ -294,6 +287,29 @@
                   type="button"
                   mat-flat-button
                   color="primary"
+                  data-testid="export-full-zip-btn"
+                  [disabled]="isLoading()"
+                  (click)="onExportFullZip()"
+                >
+                  <mat-icon>folder_zip</mat-icon>
+                  <span>Download Full Backup (.zip)</span>
+                </button>
+              </div>
+
+              <div class="export-card">
+                <div class="card-header">
+                  <mat-icon>data_object</mat-icon>
+                  <div>
+                    <h3 class="card-title">WhereHouse JSON Snapshot</h3>
+                    <p class="card-desc">
+                      Metadata bundle (Categories, Locations, Items, QRs, Loadouts &amp;
+                      Maintenance).
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  mat-stroked-button
                   [disabled]="isLoading()"
                   (click)="onExportJson()"
                 >
@@ -380,7 +396,8 @@
                   (selectionChange)="onFormatChange($event.value)"
                 >
                   <mat-option value="csv">CSV Spreadsheet</mat-option>
-                  <mat-option value="json">Full JSON Bundle (.json)</mat-option>
+                  <mat-option value="json">JSON Snapshot (.json)</mat-option>
+                  <mat-option value="zip">Full Backup Archive (.zip)</mat-option>
                 </mat-select>
               </mat-form-field>
 
@@ -420,32 +437,50 @@
                   #fileInput
                   type="file"
                   class="hidden-file-input"
-                  [accept]="importFormat() === 'csv' ? '.csv,text/csv' : '.json,application/json'"
+                  [accept]="
+                    importFormat() === 'csv'
+                      ? '.csv,text/csv'
+                      : importFormat() === 'zip'
+                        ? '.zip,application/zip'
+                        : '.json,application/json'
+                  "
                   (change)="onFileSelected($event)"
                 />
                 <button mat-stroked-button type="button" (click)="fileInput.click()">
                   <mat-icon>upload_file</mat-icon>
-                  <span>Select {{ importFormat() === 'csv' ? 'CSV' : 'JSON' }} File</span>
+                  <span>
+                    Select
+                    {{
+                      importFormat() === 'csv'
+                        ? 'CSV'
+                        : importFormat() === 'zip'
+                          ? 'Backup ZIP'
+                          : 'JSON'
+                    }}
+                    File
+                  </span>
                 </button>
                 @if (selectedFileName()) {
                   <span class="file-name-pill">{{ selectedFileName() }}</span>
                 }
               </div>
 
-              <mat-form-field
-                appearance="outline"
-                subscriptSizing="dynamic"
-                class="full-width compact-mat-field"
-              >
-                <mat-label>Or Paste Raw Content Here</mat-label>
-                <textarea
-                  matInput
-                  [rows]="importFormat() === 'csv' ? 5 : 4"
-                  [value]="rawContent()"
-                  (input)="onRawContentChange($event)"
-                  placeholder="Paste CSV rows or JSON content here..."
-                ></textarea>
-              </mat-form-field>
+              @if (importFormat() !== 'zip') {
+                <mat-form-field
+                  appearance="outline"
+                  subscriptSizing="dynamic"
+                  class="full-width compact-mat-field"
+                >
+                  <mat-label>Or Paste Raw Content Here</mat-label>
+                  <textarea
+                    matInput
+                    [rows]="importFormat() === 'csv' ? 5 : 4"
+                    [value]="rawContent()"
+                    (input)="onRawContentChange($event)"
+                    placeholder="Paste CSV rows or JSON content here..."
+                  ></textarea>
+                </mat-form-field>
+              }
             </div>
 
             @if (importFormat() === 'csv' && detectedHeaders().length > 0) {

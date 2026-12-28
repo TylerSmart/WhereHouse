@@ -39,6 +39,10 @@ import { LocationService } from '../../../core/services/location/location.servic
 import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
 import { AuthService } from '../../../core/services/auth/auth.service';
 import { CategoryManagerDialogComponent } from '../../dashboard/category-manager-dialog/category-manager-dialog.component';
+import {
+  SearchableSelectComponent,
+  SearchableSelectOption,
+} from '../../../shared/components/searchable-select/searchable-select.component';
 
 export type VaultSection = 'insurance' | 'portability';
 
@@ -98,6 +102,7 @@ const CATEGORY_TARGET_FIELDS: TargetFieldDef[] = [
     MatTooltipModule,
     MatProgressBarModule,
     MatProgressSpinnerModule,
+    SearchableSelectComponent,
   ],
   selector: 'app-vault-workspace',
   templateUrl: './vault-workspace.component.html',
@@ -124,6 +129,23 @@ export class VaultWorkspaceComponent implements OnInit {
   readonly availableLocations = signal<LocationNodeDto[]>([]);
   readonly availableCategories = signal<CategoryDto[]>([]);
 
+  protected readonly locationOptions = computed<SearchableSelectOption<string | null>[]>(() => [
+    { value: null, label: 'All Household Locations' },
+    ...this.availableLocations().map((loc) => ({
+      value: loc.id,
+      label: `${loc.shortCode} — ${loc.name}`,
+      sublabel: loc.fullPath,
+    })),
+  ]);
+
+  protected readonly categoryOptions = computed<SearchableSelectOption<string | null>[]>(() => [
+    { value: null, label: 'All Categories' },
+    ...this.availableCategories().map((cat) => ({
+      value: cat.id,
+      label: cat.name,
+    })),
+  ]);
+
   // Insurance Vault State
   protected readonly loading = signal<boolean>(false);
   protected readonly exporting = signal<boolean>(false);
@@ -139,12 +161,13 @@ export class VaultWorkspaceComponent implements OnInit {
   // Data Portability State
   protected readonly isLoading = signal<boolean>(false);
   protected readonly hasImported = signal<boolean>(false);
-  protected readonly importFormat = signal<'csv' | 'json'>('csv');
+  protected readonly importFormat = signal<'csv' | 'json' | 'zip'>('csv');
   protected readonly selectedEntityType = signal<PortabilityEntityType>(
     PortabilityEntityTypes.Items,
   );
   protected readonly updateExisting = signal<boolean>(true);
   protected readonly selectedFileName = signal<string | null>(null);
+  protected readonly selectedZipFile = signal<File | null>(null);
   protected readonly rawContent = signal<string>('');
   protected readonly detectedHeaders = signal<string[]>([]);
   protected readonly columnMapping = signal<Record<string, string>>({});
@@ -161,7 +184,11 @@ export class VaultWorkspaceComponent implements OnInit {
     }
   });
 
-  protected readonly hasContent = computed(() => this.rawContent().trim().length > 0);
+  protected readonly hasContent = computed(() =>
+    this.importFormat() === 'zip'
+      ? this.selectedZipFile() !== null
+      : this.rawContent().trim().length > 0,
+  );
 
   protected readonly canCommit = computed(() => {
     const res = this.previewResult();
@@ -265,8 +292,10 @@ export class VaultWorkspaceComponent implements OnInit {
     });
   }
 
-  onFormatChange(format: 'csv' | 'json'): void {
+  onFormatChange(format: 'csv' | 'json' | 'zip'): void {
     this.importFormat.set(format);
+    this.selectedZipFile.set(null);
+    this.selectedFileName.set(null);
     this.previewResult.set(null);
   }
 
@@ -293,6 +322,14 @@ export class VaultWorkspaceComponent implements OnInit {
     }
 
     this.selectedFileName.set(file.name);
+    this.previewResult.set(null);
+
+    if (this.importFormat() === 'zip') {
+      this.selectedZipFile.set(file);
+      return;
+    }
+
+    this.selectedZipFile.set(null);
     const reader = new FileReader();
     reader.onload = () => {
       const text = reader.result as string;
@@ -314,6 +351,28 @@ export class VaultWorkspaceComponent implements OnInit {
         updated[targetKey] = csvHeader;
       }
       return updated;
+    });
+  }
+
+  onExportFullZip(): void {
+    this.isLoading.set(true);
+    this.intakeService.exportFullBackupZip().subscribe({
+      next: (blob) => {
+        this.isLoading.set(false);
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `wherehouse-full-backup-${new Date().toISOString().slice(0, 10)}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+        this.snackBar.open('Full backup ZIP exported successfully.', 'OK', { duration: 3000 });
+      },
+      error: () => {
+        this.isLoading.set(false);
+        this.snackBar.open('Failed to export full backup ZIP.', 'Dismiss', { duration: 3000 });
+      },
     });
   }
 
@@ -445,6 +504,20 @@ export class VaultWorkspaceComponent implements OnInit {
   }
 
   private executeImport(dryRun: boolean): void {
+    if (this.importFormat() === 'zip') {
+      const zipFile = this.selectedZipFile();
+      if (!zipFile) {
+        return;
+      }
+
+      this.isLoading.set(true);
+      this.intakeService.importFullBackupZip(zipFile, dryRun, this.updateExisting()).subscribe({
+        next: (res) => this.handleImportResult(res, dryRun),
+        error: (err) => this.handleImportError(err),
+      });
+      return;
+    }
+
     const content = this.rawContent().trim();
     if (!content) {
       return;

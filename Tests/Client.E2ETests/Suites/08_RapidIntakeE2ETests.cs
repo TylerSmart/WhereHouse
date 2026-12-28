@@ -43,9 +43,10 @@ public class RapidIntakeE2ETests : WhereHouseE2ETestBase
         var dialog = await WaitForActiveDialogAsync(Page);
 
         // Lock Location to Storage Tote
-        var locField = dialog.Locator(".context-controls mat-form-field").First;
-        await locField.ClickAsync();
-        var locOption = Page.Locator("mat-option", new() { HasText = bin.Name });
+        var locInput = dialog.GetByTestId("intake-location-select").Locator("input");
+        await locInput.ClickAsync();
+        await locInput.FillAsync(bin.Name);
+        var locOption = Page.Locator("mat-option", new() { HasText = bin.Name }).First;
         await locOption.ClickAsync();
 
         // Add first item: Screwdriver
@@ -105,7 +106,9 @@ public class RapidIntakeE2ETests : WhereHouseE2ETestBase
         await barcodeInput.FillAsync(barcode);
 
         // Click lookup button
-        var lookupBtn = dialog.Locator(".barcode-field button");
+        var lookupBtn = dialog.Locator(
+            ".barcode-field button[aria-label='Lookup product info by barcode']"
+        );
         await lookupBtn.ClickAsync();
 
         // Assert auto-populated name and brand
@@ -141,9 +144,10 @@ public class RapidIntakeE2ETests : WhereHouseE2ETestBase
         var dialog = await WaitForActiveDialogAsync(Page);
 
         // Lock Location
-        var locField = dialog.Locator(".context-controls mat-form-field").First;
-        await locField.ClickAsync();
-        var locOption = Page.Locator("mat-option", new() { HasText = bin.Name });
+        var locInput = dialog.GetByTestId("intake-location-select").Locator("input");
+        await locInput.ClickAsync();
+        await locInput.FillAsync(bin.Name);
+        var locOption = Page.Locator("mat-option", new() { HasText = bin.Name }).First;
         await locOption.ClickAsync();
 
         // Switch Default Type to Quantity / Bulk

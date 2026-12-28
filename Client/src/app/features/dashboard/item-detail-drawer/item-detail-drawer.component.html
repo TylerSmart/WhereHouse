@@ -1,0 +1,495 @@
+<div class="drawer-shell">
+  <header class="drawer-header">
+    <div class="header-meta">
+      <div class="code-row">
+        <span class="shortcode-pill">{{ item().shortCode }}</span>
+        <span class="archetype-badge">{{ getArchetypeLabel(item().itemType) }}</span>
+        <span class="status-badge status-{{ item().status }}">
+          {{ getStatusLabel(item().status) }}
+        </span>
+        @if (item().isPrivate) {
+          <span class="private-pill" matTooltip="Secret / Gift Mode">
+            <mat-icon>lock</mat-icon>
+            <span>Private</span>
+          </span>
+        }
+      </div>
+      <h2 class="drawer-title">{{ item().name }}</h2>
+      @if (item().brand || item().modelNumber) {
+        <p class="drawer-subtitle">{{ item().brand }} {{ item().modelNumber }}</p>
+      }
+    </div>
+
+    <div class="header-buttons">
+      <button mat-flat-button color="primary" type="button" (click)="onEdit()">
+        <mat-icon>edit</mat-icon>
+        <span>Edit</span>
+      </button>
+      <button
+        mat-icon-button
+        type="button"
+        class="close-btn"
+        (click)="close()"
+        aria-label="Close item details"
+      >
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+  </header>
+
+  <mat-dialog-content class="drawer-content">
+    <!-- Hero Photo Gallery -->
+    <section class="hero-gallery-section" aria-label="Item photos">
+      @if (activeHeroPhotoUrl(); as heroUrl) {
+        <div class="hero-photo-frame">
+          <app-auth-image
+            [src]="heroUrl"
+            [alt]="item().name"
+            fallbackIcon="inventory_2"
+            loading="eager"
+          />
+        </div>
+      } @else {
+        <div class="hero-empty-frame">
+          <mat-icon>photo_camera</mat-icon>
+          <span>No photos attached yet</span>
+        </div>
+      }
+
+      <div class="gallery-strip">
+        @for (photo of photoAttachments(); track photo.id) {
+          <button
+            type="button"
+            class="thumb-chip"
+            [class.active]="selectedPhotoId() === photo.id"
+            (click)="selectHeroPhoto(photo.id)"
+            [attr.aria-label]="'View photo ' + photo.fileName"
+          >
+            <app-auth-image
+              [src]="getThumbnailUrl(photo.id)"
+              [alt]="photo.fileName"
+              fallbackIcon="photo"
+            />
+          </button>
+        }
+
+        <input
+          #quickPhotoInput
+          type="file"
+          accept="image/*"
+          capture="environment"
+          class="hidden-file-input"
+          (change)="onQuickPhotoSelected($event)"
+        />
+        <button
+          type="button"
+          mat-stroked-button
+          class="add-photo-chip"
+          [disabled]="uploadingPhoto()"
+          (click)="quickPhotoInput.click()"
+        >
+          @if (uploadingPhoto()) {
+            <mat-progress-spinner diameter="16" mode="indeterminate" />
+          } @else {
+            <mat-icon>add_a_photo</mat-icon>
+          }
+          <span>Add Photo</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Location Breadcrumb -->
+    <section class="location-banner">
+      <div class="loc-info">
+        <mat-icon>place</mat-icon>
+        <div>
+          <span class="loc-label">Home Location</span>
+          <strong class="loc-path">{{ item().homeLocationFullPath || 'Unassigned' }}</strong>
+        </div>
+      </div>
+      @if (item().homeLocationId) {
+        <button mat-stroked-button type="button" (click)="onJumpToLocation()">
+          <mat-icon>my_location</mat-icon>
+          <span>Open Bin</span>
+        </button>
+      }
+    </section>
+
+    <!-- 1-Tap Quick Actions -->
+    <section class="quick-actions-grid" aria-label="Quick actions">
+      @if (item().status === ItemStatuses.InPlace) {
+        <button mat-flat-button color="primary" type="button" (click)="onQuickGrab()">
+          <mat-icon>outbox</mat-icon>
+          <span>Grab (In Use)</span>
+        </button>
+        <button mat-stroked-button type="button" (click)="onOpenCheckoutDialog()">
+          <mat-icon>person_search</mat-icon>
+          <span>Loan Out...</span>
+        </button>
+      } @else if (
+        item().status === ItemStatuses.InUse || item().status === ItemStatuses.LoanedOut
+      ) {
+        <button mat-flat-button color="primary" type="button" (click)="onQuickReturn()">
+          <mat-icon>move_to_inbox</mat-icon>
+          <span>Return to Home</span>
+        </button>
+        <button mat-stroked-button type="button" (click)="onOpenCheckoutDialog()">
+          <mat-icon>info</mat-icon>
+          <span>Loan Details...</span>
+        </button>
+      }
+
+      <button mat-stroked-button type="button" (click)="onToggleCart()">
+        <mat-icon>{{
+          checkoutLoadoutService.isInCart(item().id) ? 'remove_shopping_cart' : 'add_shopping_cart'
+        }}</mat-icon>
+        <span>{{
+          checkoutLoadoutService.isInCart(item().id) ? 'In Project Cart' : 'Add to Cart'
+        }}</span>
+      </button>
+
+      <button mat-stroked-button type="button" (click)="onPrintLabel()">
+        <mat-icon>print</mat-icon>
+        <span>Print Label</span>
+      </button>
+
+      <button mat-stroked-button type="button" (click)="onCopyDeepLink()">
+        <mat-icon>link</mat-icon>
+        <span>Copy Scan Link</span>
+      </button>
+
+      @if (nfcService.isSupported()) {
+        <button mat-stroked-button type="button" (click)="onWriteNfcTag()">
+          <mat-icon>nfc</mat-icon>
+          <span>Write NFC Tag</span>
+        </button>
+      }
+
+      <button mat-stroked-button type="button" (click)="onOpenMaintenance()">
+        <mat-icon>build_circle</mat-icon>
+        <span>Maintenance</span>
+      </button>
+    </section>
+
+    <!-- Quantity Stepper (for Quantity items) -->
+    @if (item().itemType === ItemTypes.Quantity) {
+      <section class="qty-card">
+        <div class="qty-info">
+          <span class="section-eyebrow">Stock Level</span>
+          <div class="qty-readout">
+            <strong>{{ item().currentQuantity }}</strong>
+            <span>{{ item().unit || 'units' }}</span>
+            @if (item().isLowStock) {
+              <span class="low-stock-tag">LOW STOCK (Min: {{ item().minQuantity ?? 0 }})</span>
+            }
+          </div>
+        </div>
+
+        <div class="qty-controls">
+          <button
+            mat-icon-button
+            type="button"
+            class="compact-icon-btn"
+            [disabled]="item().currentQuantity <= 0"
+            (click)="onAdjustQty(-1)"
+            aria-label="Decrease quantity"
+          >
+            <mat-icon>remove</mat-icon>
+          </button>
+          <button
+            mat-icon-button
+            type="button"
+            class="compact-icon-btn"
+            (click)="onAdjustQty(1)"
+            aria-label="Increase quantity"
+          >
+            <mat-icon>add</mat-icon>
+          </button>
+          <button mat-button type="button" (click)="editingQty.set(!editingQty())">Set Qty</button>
+        </div>
+
+        @if (editingQty()) {
+          <div class="set-qty-row">
+            <mat-form-field
+              appearance="outline"
+              subscriptSizing="dynamic"
+              class="compact-mat-field"
+            >
+              <mat-label>Quantity</mat-label>
+              <input matInput type="number" min="0" step="1" [(ngModel)]="customQtyInput" />
+            </mat-form-field>
+            <button mat-flat-button color="primary" type="button" (click)="onSetQty()">
+              Apply
+            </button>
+          </div>
+        }
+      </section>
+    }
+
+    <!-- Incomplete Kit Warnings -->
+    @if (item().isIncompleteKit && item().incompleteKitWarnings.length > 0) {
+      <div class="kit-warning-box" role="alert">
+        <mat-icon>warning</mat-icon>
+        <div>
+          <strong>Incomplete Kit</strong>
+          <ul>
+            @for (w of item().incompleteKitWarnings; track w) {
+              <li>{{ w }}</li>
+            }
+          </ul>
+        </div>
+      </div>
+    }
+
+    <!-- Description & Specs -->
+    @if (item().description) {
+      <section class="detail-section">
+        <h3 class="section-heading">Notes &amp; Description</h3>
+        <p class="desc-copy">{{ item().description }}</p>
+      </section>
+    }
+
+    <section class="detail-section">
+      <h3 class="section-heading">Specifications &amp; Ownership</h3>
+      <div class="specs-grid">
+        <div class="spec-cell">
+          <span class="spec-label">Condition</span>
+          <span class="spec-val">{{ getConditionLabel(item().condition) }}</span>
+        </div>
+        @if (item().categoryName) {
+          <div class="spec-cell">
+            <span class="spec-label">Category</span>
+            <span class="spec-val">{{ item().categoryName }}</span>
+          </div>
+        }
+        @if (item().serialNumber) {
+          <div class="spec-cell">
+            <span class="spec-label">Serial #</span>
+            <code class="spec-val">{{ item().serialNumber }}</code>
+          </div>
+        }
+        @if (item().barcodeNumber) {
+          <div class="spec-cell">
+            <span class="spec-label">Barcode / UPC</span>
+            <code class="spec-val">{{ item().barcodeNumber }}</code>
+          </div>
+        }
+        @if (item().purchaseDate) {
+          <div class="spec-cell">
+            <span class="spec-label">Purchased</span>
+            <span class="spec-val">
+              {{ item().purchaseDate | date: 'mediumDate' }}
+              @if (item().retailer) {
+                ({{ item().retailer }})
+              }
+            </span>
+          </div>
+        }
+        @if (item().purchasePrice !== null && item().purchasePrice !== undefined) {
+          <div class="spec-cell">
+            <span class="spec-label">Purchase Price</span>
+            <span class="spec-val">{{ item().purchasePrice | currency }}</span>
+          </div>
+        }
+        @if (
+          item().estimatedReplacementValue !== null &&
+          item().estimatedReplacementValue !== undefined
+        ) {
+          <div class="spec-cell">
+            <span class="spec-label">Replacement Value</span>
+            <span class="spec-val">{{ item().estimatedReplacementValue | currency }}</span>
+          </div>
+        }
+        @if (item().warrantyExpirationDate) {
+          <div class="spec-cell">
+            <span class="spec-label">Warranty Expires</span>
+            <span class="spec-val">{{ item().warrantyExpirationDate | date: 'mediumDate' }}</span>
+          </div>
+        }
+        @if (item().returnWindowEndDate) {
+          <div class="spec-cell">
+            <span class="spec-label">Return Deadline</span>
+            <span class="spec-val">{{ item().returnWindowEndDate | date: 'mediumDate' }}</span>
+          </div>
+        }
+      </div>
+
+      @if (item().attributeValues.length > 0 || item().tags.length > 0) {
+        <div class="pills-row">
+          @for (attr of item().attributeValues; track attr.id) {
+            <span class="meta-pill">
+              <strong>{{ attr.attributeName }}:</strong> {{ attr.value }} {{ attr.unit || '' }}
+            </span>
+          }
+          @for (tag of item().tags; track tag) {
+            <span class="tag-pill">#{{ tag }}</span>
+          }
+        </div>
+      }
+    </section>
+
+    <!-- Child Components -->
+    @if (item().childItems.length > 0) {
+      <section class="detail-section">
+        <h3 class="section-heading">Member Components ({{ item().childItems.length }})</h3>
+        <div class="children-list">
+          @for (child of item().childItems; track child.id) {
+            <button type="button" class="child-row-btn" (click)="openChildItem(child.id)">
+              <span class="child-code">{{ child.shortCode }}</span>
+              <span class="child-name">{{ child.name }}</span>
+              <span class="child-status">{{ getStatusLabel(child.status) }}</span>
+              <mat-icon>chevron_right</mat-icon>
+            </button>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- Attachments & Inline PDF / Image Preview -->
+    <section class="detail-section">
+      <div class="section-row-head">
+        <h3 class="section-heading">Attachments &amp; Manuals ({{ attachments().length }})</h3>
+        <button mat-button type="button" (click)="onOpenAttachmentsManager()">
+          <mat-icon>folder_open</mat-icon>
+          <span>Manage Files</span>
+        </button>
+      </div>
+
+      @if (attachments().length === 0) {
+        <p class="muted-empty">No receipts, manuals, or files uploaded yet.</p>
+      } @else {
+        <div class="attachments-list">
+          @for (att of attachments(); track att.id) {
+            <div class="attachment-row">
+              <div class="att-main">
+                <mat-icon>{{
+                  isPdfAttachment(att)
+                    ? 'picture_as_pdf'
+                    : isImageAttachment(att)
+                      ? 'photo'
+                      : 'description'
+                }}</mat-icon>
+                <div class="att-text">
+                  <span class="att-name">{{ att.fileName }}</span>
+                  @if (att.notes) {
+                    <span class="att-notes">{{ att.notes }}</span>
+                  }
+                </div>
+              </div>
+
+              <div class="att-actions">
+                <button mat-stroked-button type="button" (click)="toggleInlinePreview(att)">
+                  <mat-icon>{{
+                    previewAttachment()?.id === att.id ? 'visibility_off' : 'visibility'
+                  }}</mat-icon>
+                  <span>{{ previewAttachment()?.id === att.id ? 'Hide' : 'Preview' }}</span>
+                </button>
+                <button
+                  mat-icon-button
+                  type="button"
+                  class="compact-icon-btn"
+                  (click)="downloadAttachment(att)"
+                  aria-label="Download {{ att.fileName }}"
+                >
+                  <mat-icon>download</mat-icon>
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+
+        @if (previewAttachment(); as activeAtt) {
+          <div class="inline-preview-box">
+            <div class="preview-header">
+              <span>Previewing: {{ activeAtt.fileName }}</span>
+              <button
+                mat-icon-button
+                type="button"
+                class="compact-icon-btn"
+                (click)="closeInlinePreview()"
+                aria-label="Close inline preview"
+              >
+                <mat-icon>close</mat-icon>
+              </button>
+            </div>
+
+            @if (previewLoading()) {
+              <div class="preview-loading">
+                <mat-progress-spinner diameter="28" mode="indeterminate" />
+              </div>
+            } @else if (previewTextContent() !== null) {
+              <pre class="text-preview-pane">{{ previewTextContent() }}</pre>
+            } @else if (previewSafeUrl(); as safeUrl) {
+              @if (isImageAttachment(activeAtt)) {
+                <img [src]="safeUrl" [alt]="activeAtt.fileName" class="inline-image-preview" />
+              } @else {
+                <iframe
+                  [src]="safeUrl"
+                  [title]="activeAtt.fileName"
+                  class="inline-pdf-frame"
+                ></iframe>
+              }
+            }
+          </div>
+        }
+      }
+    </section>
+
+    <!-- Maintenance Schedules & Unified Activity Timeline -->
+    @if (maintenanceSchedules().length > 0) {
+      <section class="detail-section">
+        <h3 class="section-heading">Maintenance Schedules ({{ maintenanceSchedules().length }})</h3>
+        <div class="schedules-mini-list">
+          @for (sched of maintenanceSchedules(); track sched.id) {
+            <div class="sched-row">
+              <div>
+                <strong>{{ sched.title }}</strong>
+                <span class="sched-due">Next: {{ sched.nextDueAt | date: 'mediumDate' }}</span>
+              </div>
+              <span class="due-chip">{{ dueStatusLabels[sched.dueStatus] }}</span>
+            </div>
+          }
+        </div>
+      </section>
+    }
+
+    <section class="detail-section">
+      <h3 class="section-heading">Activity Timeline</h3>
+      @if (loading()) {
+        <div class="timeline-loading">
+          <mat-progress-spinner diameter="24" mode="indeterminate" />
+          <span>Loading timeline...</span>
+        </div>
+      } @else if (timeline().length === 0) {
+        <p class="muted-empty">No checkouts, loans, or maintenance events recorded yet.</p>
+      } @else {
+        <div class="timeline-list">
+          @for (entry of timeline(); track entry.id) {
+            <div class="timeline-item kind-{{ entry.kind }}">
+              <div class="timeline-icon">
+                <mat-icon>{{ entry.icon }}</mat-icon>
+              </div>
+              <div class="timeline-body">
+                <div class="timeline-top">
+                  <strong>{{ entry.title }}</strong>
+                  <span class="timeline-time">{{ entry.timestamp | date: 'mediumDate' }}</span>
+                </div>
+                @if (entry.subtitle) {
+                  <p class="timeline-sub">{{ entry.subtitle }}</p>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end" class="drawer-footer">
+    <button mat-button type="button" (click)="close()">Close</button>
+    <button mat-flat-button color="primary" type="button" (click)="onEdit()">
+      <mat-icon>edit</mat-icon>
+      <span>Edit Item</span>
+    </button>
+  </mat-dialog-actions>
+</div>

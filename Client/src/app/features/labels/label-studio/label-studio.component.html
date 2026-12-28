@@ -34,34 +34,23 @@
       <mat-tab-group animationDuration="150ms">
         <mat-tab label="Add Items & Containers">
           <div class="tab-pane">
-            <mat-form-field
-              appearance="outline"
-              subscriptSizing="dynamic"
-              class="compact-mat-field"
-            >
-              <mat-label>Add Container / Location</mat-label>
-              <mat-select
-                [ngModel]="selectedLocationId()"
-                (ngModelChange)="addLocationToQueue($event)"
-              >
-                @for (loc of availableLocations(); track loc.id) {
-                  <mat-option [value]="loc.id">{{ loc.shortCode }} — {{ loc.name }}</mat-option>
-                }
-              </mat-select>
-            </mat-form-field>
+            <app-searchable-select
+              data-testid="label-location-select"
+              label="Add Container / Location"
+              placeholder="Search containers & locations..."
+              [options]="locationOptions()"
+              [ngModel]="selectedLocationId()"
+              (ngModelChange)="addLocationToQueue($event)"
+            />
 
-            <mat-form-field
-              appearance="outline"
-              subscriptSizing="dynamic"
-              class="compact-mat-field"
-            >
-              <mat-label>Add Cataloged Item</mat-label>
-              <mat-select [ngModel]="selectedItemId()" (ngModelChange)="addItemToQueue($event)">
-                @for (itm of availableItems(); track itm.id) {
-                  <mat-option [value]="itm.id">{{ itm.shortCode }} — {{ itm.name }}</mat-option>
-                }
-              </mat-select>
-            </mat-form-field>
+            <app-searchable-select
+              data-testid="label-item-select"
+              label="Add Cataloged Item"
+              placeholder="Search cataloged items..."
+              [options]="itemOptions()"
+              [ngModel]="selectedItemId()"
+              (ngModelChange)="addItemToQueue($event)"
+            />
           </div>
         </mat-tab>
 
@@ -209,6 +198,28 @@
             <div class="queue-item-row">
               <span class="q-code">{{ item.code }}</span>
               <span class="q-title">{{ item.title }}</span>
+              <button
+                type="button"
+                mat-icon-button
+                class="compact-icon-btn"
+                (click)="copyDeepLink(item.code)"
+                matTooltip="Copy scan deep link"
+                aria-label="Copy scan deep link"
+              >
+                <mat-icon>link</mat-icon>
+              </button>
+              @if (nfcService.isSupported()) {
+                <button
+                  type="button"
+                  mat-icon-button
+                  class="compact-icon-btn"
+                  (click)="writeNfcTag(item.code)"
+                  matTooltip="Write NFC Tag"
+                  aria-label="Write NFC Tag"
+                >
+                  <mat-icon>nfc</mat-icon>
+                </button>
+              }
               <button
                 type="button"
                 mat-icon-button

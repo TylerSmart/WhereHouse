@@ -26,10 +26,11 @@
   @if (location().coverAttachmentId) {
     <div class="current-photo-card">
       <div class="photo-preview-wrap">
-        <img
+        <app-auth-image
           [src]="coverPhotoUrl()"
-          alt="Cover photo for {{ location().name }}"
-          class="cover-photo-img"
+          [alt]="'Cover photo for ' + location().name"
+          imgClass="cover-photo-img"
+          fallbackIcon="photo"
         />
       </div>
       <div class="photo-actions">

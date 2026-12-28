@@ -36,7 +36,10 @@ public sealed record LocationNodeDto(
     int ItemCount,
     DateTimeOffset CreatedAt,
     DateTimeOffset ModifiedAt,
-    string? CoverAttachmentId = null
+    string? CoverAttachmentId = null,
+    double? MapPinX = null,
+    double? MapPinY = null,
+    int TotalSubtreeItemCount = 0
 );
 
 public sealed record LocationTreeNodeDto(
@@ -54,7 +57,11 @@ public sealed record LocationTreeNodeDto(
     Guid OwnerId,
     string FullPath,
     IReadOnlyList<LocationTreeNodeDto> Children,
-    string? CoverAttachmentId = null
+    string? CoverAttachmentId = null,
+    double? MapPinX = null,
+    double? MapPinY = null,
+    int ItemCount = 0,
+    int TotalSubtreeItemCount = 0
 );
 
 public sealed record CreateLocationNodeRequest(
@@ -84,6 +91,8 @@ public sealed record UpdateLocationNodeRequest(
 );
 
 public sealed record MoveLocationNodeRequest(Guid? NewParentId);
+
+public sealed record UpdateLocationPinRequest(double? MapPinX, double? MapPinY);
 
 public static partial class LocationShortCodeGenerator
 {

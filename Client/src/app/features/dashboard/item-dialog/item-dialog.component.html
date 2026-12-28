@@ -112,56 +112,38 @@
 
     <!-- Home Location & Category Selectors -->
     <div class="form-row">
-      <mat-form-field
-        appearance="outline"
-        class="half-width compact-mat-field"
-        subscriptSizing="dynamic"
-      >
-        <mat-label>Home Location / Container</mat-label>
-        <mat-select formControlName="homeLocationId">
-          <mat-option [value]="null"><em>Unassigned</em></mat-option>
-          @for (loc of data.availableLocations; track loc.id) {
-            <mat-option [value]="loc.id"> [{{ loc.shortCode }}] {{ loc.fullPath }} </mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
+      <app-searchable-select
+        class="half-width"
+        data-testid="item-location-select"
+        label="Home Location / Container"
+        placeholder="Unassigned"
+        [options]="locationOptions"
+        formControlName="homeLocationId"
+        [clearable]="true"
+      />
 
-      <mat-form-field
-        appearance="outline"
-        class="half-width compact-mat-field"
-        subscriptSizing="dynamic"
-      >
-        <mat-label>Category</mat-label>
-        <mat-select formControlName="categoryId">
-          <mat-option [value]="null"><em>None</em></mat-option>
-          @for (cat of data.availableCategories; track cat.id) {
-            <mat-option [value]="cat.id">
-              {{ cat.name }}
-            </mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
+      <app-searchable-select
+        class="half-width"
+        data-testid="item-category-select"
+        label="Category"
+        placeholder="None"
+        [options]="categoryOptions"
+        formControlName="categoryId"
+        [clearable]="true"
+      />
     </div>
 
     <!-- Parent Item / Kit Selector (if Nested or child member) -->
     @if (isNestedOrChild()) {
-      <mat-form-field
-        appearance="outline"
-        class="full-width compact-mat-field"
-        subscriptSizing="dynamic"
-      >
-        <mat-label>Parent Kit or Primary Asset</mat-label>
-        <mat-select formControlName="parentItemId">
-          <mat-option [value]="null"><em>None</em></mat-option>
-          @for (p of data.availableParentItems; track p.id) {
-            @if (p.id !== data.item?.id) {
-              <mat-option [value]="p.id">
-                [{{ p.shortCode }}] {{ p.name }} ({{ getItemTypeName(p.itemType) }})
-              </mat-option>
-            }
-          }
-        </mat-select>
-      </mat-form-field>
+      <app-searchable-select
+        class="full-width"
+        data-testid="item-parent-select"
+        label="Parent Kit or Primary Asset"
+        placeholder="None"
+        [options]="parentItemOptions"
+        formControlName="parentItemId"
+        [clearable]="true"
+      />
     }
 
     <!-- Quantity Section (highlighted for Quantity archetype) -->
@@ -258,7 +240,7 @@
       }
     </div>
 
-    <!-- Retail Barcode (UPC / EAN) with Lookup Button -->
+    <!-- Retail Barcode (UPC / EAN) with Lookup, Camera & Vision Scan -->
     <div class="form-row">
       <mat-form-field
         appearance="outline"
@@ -273,18 +255,78 @@
           maxlength="64"
           (keydown.enter)="$event.preventDefault(); onLookupBarcode()"
         />
-        <button
-          mat-icon-button
-          matSuffix
-          type="button"
-          [disabled]="isLookingUpBarcode() || !form.get('barcodeNumber')?.value"
-          (click)="onLookupBarcode()"
-          matTooltip="Lookup product info by UPC/EAN"
-        >
-          <mat-icon>manage_search</mat-icon>
-        </button>
+        <div matSuffix class="barcode-suffix-actions">
+          <button
+            mat-icon-button
+            type="button"
+            class="compact-icon-btn"
+            (click)="showBarcodeCamera.set(!showBarcodeCamera())"
+            matTooltip="Scan barcode with camera"
+            aria-label="Scan barcode with camera"
+          >
+            <mat-icon>qr_code_scanner</mat-icon>
+          </button>
+          <button
+            mat-icon-button
+            type="button"
+            class="compact-icon-btn"
+            [disabled]="isLookingUpBarcode() || !form.get('barcodeNumber')?.value"
+            (click)="onLookupBarcode()"
+            matTooltip="Lookup product info by UPC/EAN"
+            aria-label="Lookup barcode"
+          >
+            <mat-icon>manage_search</mat-icon>
+          </button>
+        </div>
         <mat-hint>Scanned retail barcode for auto-fill &amp; scanner lookup</mat-hint>
       </mat-form-field>
+    </div>
+
+    @if (showBarcodeCamera()) {
+      <app-camera-barcode-scanner
+        mode="single"
+        label="Point camera at product barcode or ISBN"
+        (codeScanned)="onCameraBarcodeScanned($event)"
+        (closed)="showBarcodeCamera.set(false)"
+      />
+    }
+
+    <div class="vision-autofill-row">
+      <input
+        #receiptInput
+        type="file"
+        accept="image/*"
+        capture="environment"
+        class="hidden-file-input"
+        (change)="onVisionFileSelected($event, false)"
+      />
+      <input
+        #plateInput
+        type="file"
+        accept="image/*"
+        capture="environment"
+        class="hidden-file-input"
+        (change)="onVisionFileSelected($event, true)"
+      />
+      <button
+        mat-stroked-button
+        type="button"
+        data-testid="scan-receipt-nameplate-btn"
+        [disabled]="isScanningVision()"
+        (click)="receiptInput.click()"
+      >
+        <mat-icon>receipt_long</mat-icon>
+        <span>{{ isScanningVision() ? 'Scanning Photo...' : 'Scan Receipt (AI)' }}</span>
+      </button>
+      <button
+        mat-stroked-button
+        type="button"
+        [disabled]="isScanningVision()"
+        (click)="plateInput.click()"
+      >
+        <mat-icon>qr_code_2</mat-icon>
+        <span>Scan Nameplate / Serial</span>
+      </button>
     </div>
 
     <!-- Brand, Model, Serial # -->

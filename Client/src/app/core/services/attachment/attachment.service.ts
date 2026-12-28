@@ -41,8 +41,28 @@ export class AttachmentService {
     return this.http.post<ItemAttachmentDto>(apiUrl(`/items/${itemId}/attachments`), formData);
   }
 
-  downloadAttachment(itemId: string, attachmentId: string): Observable<Blob> {
-    return this.http.get(apiUrl(`/items/${itemId}/attachments/${attachmentId}/content`), {
+  getAttachmentContentUrl(
+    itemId: string,
+    attachmentId: string,
+    options?: { inline?: boolean; thumbnail?: boolean },
+  ): string {
+    const params = new URLSearchParams();
+    if (options?.inline) {
+      params.set('inline', 'true');
+    }
+    if (options?.thumbnail) {
+      params.set('thumbnail', 'true');
+    }
+    const qs = params.toString();
+    return apiUrl(`/items/${itemId}/attachments/${attachmentId}/content${qs ? `?${qs}` : ''}`);
+  }
+
+  downloadAttachment(
+    itemId: string,
+    attachmentId: string,
+    options?: { inline?: boolean; thumbnail?: boolean },
+  ): Observable<Blob> {
+    return this.http.get(this.getAttachmentContentUrl(itemId, attachmentId, options), {
       responseType: 'blob',
     });
   }

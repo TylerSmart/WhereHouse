@@ -23,6 +23,7 @@ public interface IAttachmentService
         Guid userId,
         Guid itemId,
         Guid attachmentId,
+        bool thumbnail = false,
         CancellationToken cancellationToken = default
     );
 

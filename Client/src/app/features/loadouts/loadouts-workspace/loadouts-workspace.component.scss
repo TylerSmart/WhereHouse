@@ -293,6 +293,16 @@
   font-size: 0.85rem;
 }
 
+.item-mini-thumb {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  overflow: hidden;
+  flex-shrink: 0;
+  display: block;
+  border: 1px solid var(--mat-sys-outline-variant);
+}
+
 .item-id,
 .code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;

@@ -1,5 +1,4 @@
 using App.Core.Attachments;
-using App.Core.Categories;
 using App.Core.Items;
 using App.Core.Locations;
 using App.Core.Search;
@@ -10,6 +9,16 @@ namespace App.Data.Services;
 
 public sealed class SearchService(AppDbContext dbContext) : ISearchService
 {
+    private sealed record AttachmentSearchMeta(
+        Guid Id,
+        Guid ItemId,
+        AttachmentType AttachmentType,
+        bool IsPrimaryPhoto,
+        string FileName,
+        string? Notes,
+        string? ExtractedText
+    );
+
     public async Task<SmartSearchResponseDto> SearchAsync(
         Guid userId,
         SmartSearchQuery searchQuery,
@@ -23,7 +32,10 @@ public sealed class SearchService(AppDbContext dbContext) : ISearchService
             .ToListAsync(cancellationToken);
 
         var locationMap = allLocations.ToDictionary(n => n.Id);
-        var accessibleLocationIds = ComputeAccessibleLocationIds(allLocations, userId);
+        var accessibleLocationIds = ItemAccessHelper.ComputeAccessibleLocationIds(
+            allLocations,
+            userId
+        );
 
         HashSet<Guid>? subtreeLocationIds = null;
         if (searchQuery.LocationId.HasValue)
@@ -40,16 +52,11 @@ public sealed class SearchService(AppDbContext dbContext) : ISearchService
                 );
             }
 
-            subtreeLocationIds = ComputeSubtreeLocationIds(allLocations, targetId);
+            subtreeLocationIds = ItemAccessHelper.ComputeSubtreeLocationIds(allLocations, targetId);
             subtreeLocationIds.IntersectWith(accessibleLocationIds);
         }
 
         var rawQuery = searchQuery.Query?.Trim() ?? string.Empty;
-        var tokens = string.IsNullOrWhiteSpace(rawQuery)
-            ? Array.Empty<string>()
-            : rawQuery
-                .ToLowerInvariant()
-                .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
         var isItemSpecificSearch =
             searchQuery.CategoryId.HasValue
@@ -62,303 +69,326 @@ public sealed class SearchService(AppDbContext dbContext) : ISearchService
         var matchingLocations = new List<LocationSearchHitDto>();
         if (!isItemSpecificSearch)
         {
+            // Fetch non-archived item counts grouped by HomeLocationId in one query (eliminates N+1)
+            var rawLocationItems = await dbContext
+                .InventoryItems.AsNoTracking()
+                .Where(i => i.HomeLocationId.HasValue && i.Status != ItemStatus.Archived)
+                .Select(i => new
+                {
+                    HomeLocationId = i.HomeLocationId!.Value,
+                    i.IsPrivate,
+                    i.OwnerId,
+                    i.SharedWithUserIdsJson,
+                })
+                .ToListAsync(cancellationToken);
+
+            var itemCountByLocation = rawLocationItems
+                .Where(i =>
+                    ItemAccessHelper.IsItemDirectlyAccessible(
+                        i.IsPrivate,
+                        i.OwnerId,
+                        i.SharedWithUserIdsJson,
+                        userId
+                    )
+                )
+                .GroupBy(i => i.HomeLocationId)
+                .ToDictionary(g => g.Key, g => g.Count());
+
+            var childCountByLocation = allLocations
+                .Where(c => c.ParentId.HasValue && accessibleLocationIds.Contains(c.Id))
+                .GroupBy(c => c.ParentId!.Value)
+                .ToDictionary(g => g.Key, g => g.Count());
+
             var candidateLocations = allLocations.Where(l =>
                 accessibleLocationIds.Contains(l.Id)
                 && (subtreeLocationIds == null || subtreeLocationIds.Contains(l.Id))
             );
 
+            var scoredLocations = new List<(LocationSearchHitDto Hit, int Score)>();
             foreach (var loc in candidateLocations)
             {
                 var fullPath = BuildFullPath(loc, locationMap);
-                if (tokens.Length > 0)
+                var score = SearchQueryMatcher.RankDirectField;
+
+                if (!string.IsNullOrWhiteSpace(rawQuery))
                 {
-                    var matchesAllTokens = tokens.All(t =>
-                        loc.Name.Contains(t, StringComparison.OrdinalIgnoreCase)
-                        || loc.ShortCode.Contains(t, StringComparison.OrdinalIgnoreCase)
-                        || (
-                            loc.Description != null
-                            && loc.Description.Contains(t, StringComparison.OrdinalIgnoreCase)
-                        )
-                        || (
-                            loc.ContainerStyle != null
-                            && loc.ContainerStyle.Contains(t, StringComparison.OrdinalIgnoreCase)
-                        )
-                        || (
-                            loc.ColorLabel != null
-                            && loc.ColorLabel.Contains(t, StringComparison.OrdinalIgnoreCase)
-                        )
-                        || fullPath.Contains(t, StringComparison.OrdinalIgnoreCase)
+                    score = SearchQueryMatcher.ScoreEntityMatch(
+                        rawQuery,
+                        loc.ShortCode,
+                        loc.Name,
+                        [loc.Description, loc.ContainerStyle, loc.ColorLabel, fullPath]
                     );
 
-                    if (!matchesAllTokens)
+                    if (score == SearchQueryMatcher.NoMatch)
                     {
                         continue;
                     }
                 }
 
-                var childCount = allLocations.Count(c => c.ParentId == loc.Id);
-                var itemCount = await dbContext
-                    .InventoryItems.AsNoTracking()
-                    .CountAsync(
-                        i =>
-                            i.HomeLocationId == loc.Id
-                            && (!i.IsPrivate || i.OwnerId == userId)
-                            && i.Status != ItemStatus.Archived,
-                        cancellationToken
-                    );
-
-                matchingLocations.Add(
-                    new LocationSearchHitDto(
-                        loc.Id,
-                        loc.ParentId,
-                        loc.Name,
-                        loc.Description,
-                        loc.NodeType,
-                        loc.ShortCode,
-                        loc.Icon,
-                        loc.ContainerStyle,
-                        loc.PrimaryColor,
-                        loc.AccentColor,
-                        loc.ColorLabel,
-                        loc.IsPrivate,
-                        fullPath,
-                        itemCount,
-                        childCount
+                scoredLocations.Add(
+                    (
+                        new LocationSearchHitDto(
+                            loc.Id,
+                            loc.ParentId,
+                            loc.Name,
+                            loc.Description,
+                            loc.NodeType,
+                            loc.ShortCode,
+                            loc.Icon,
+                            loc.ContainerStyle,
+                            loc.PrimaryColor,
+                            loc.AccentColor,
+                            loc.ColorLabel,
+                            loc.IsPrivate,
+                            fullPath,
+                            itemCountByLocation.GetValueOrDefault(loc.Id, 0),
+                            childCountByLocation.GetValueOrDefault(loc.Id, 0)
+                        ),
+                        score
                     )
                 );
             }
 
-            matchingLocations = matchingLocations
-                .OrderBy(l => l.NodeType)
-                .ThenBy(l => l.Name, StringComparer.OrdinalIgnoreCase)
+            matchingLocations = scoredLocations
+                .OrderBy(x => x.Score)
+                .ThenBy(x => x.Hit.NodeType)
+                .ThenBy(x => x.Hit.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(x => x.Hit)
                 .Take(25)
                 .ToList();
         }
 
-        var allItems = await dbContext
+        // Push structural/facet predicates into SQL before loading items
+        var itemQuery = dbContext
             .InventoryItems.AsNoTracking()
             .Include(x => x.Category)
             .Include(x => x.ParentItem)
             .Include(x => x.AttributeValues)
-            .Include(x => x.Attachments)
             .Include(x => x.ChildItems)
-            .ToListAsync(cancellationToken);
+            .AsQueryable();
 
-        var candidateItems = allItems.Where(i =>
+        if (searchQuery.OwnerUserId.HasValue)
         {
-            if (i.IsPrivate && i.OwnerId != userId)
+            itemQuery = itemQuery.Where(i => i.OwnerId == searchQuery.OwnerUserId.Value);
+        }
+
+        if (subtreeLocationIds != null)
+        {
+            itemQuery = itemQuery.Where(i =>
+                i.HomeLocationId.HasValue && subtreeLocationIds.Contains(i.HomeLocationId.Value)
+            );
+        }
+
+        if (searchQuery.CategoryId.HasValue)
+        {
+            itemQuery = itemQuery.Where(i => i.CategoryId == searchQuery.CategoryId.Value);
+        }
+
+        if (searchQuery.ItemType.HasValue)
+        {
+            itemQuery = itemQuery.Where(i => i.ItemType == searchQuery.ItemType.Value);
+        }
+
+        if (searchQuery.Status.HasValue)
+        {
+            itemQuery = itemQuery.Where(i => i.Status == searchQuery.Status.Value);
+        }
+        else if (!searchQuery.IncludeArchived)
+        {
+            itemQuery = itemQuery.Where(i => i.Status != ItemStatus.Archived);
+        }
+
+        if (searchQuery.OutOfPlaceOnly)
+        {
+            itemQuery = itemQuery.Where(i =>
+                i.Status == ItemStatus.InUse || i.Status == ItemStatus.LoanedOut
+            );
+        }
+
+        if (searchQuery.LowStockOnly)
+        {
+            itemQuery = itemQuery.Where(i =>
+                i.ItemType == ItemType.Quantity
+                && i.MinQuantity.HasValue
+                && i.CurrentQuantity <= i.MinQuantity.Value
+            );
+        }
+
+        if (!string.IsNullOrWhiteSpace(searchQuery.AttributeName))
+        {
+            var targetAttrLower = searchQuery.AttributeName.Trim().ToLower();
+            itemQuery = itemQuery.Where(i =>
+                i.AttributeValues.Any(av => av.AttributeName.ToLower() == targetAttrLower)
+            );
+        }
+
+        var prefilteredItems = await itemQuery.ToListAsync(cancellationToken);
+
+        var candidateItems = prefilteredItems
+            .Where(i =>
             {
-                var isShared =
-                    !string.IsNullOrWhiteSpace(i.SharedWithUserIdsJson)
-                    && i.SharedWithUserIdsJson.Contains(
-                        userId.ToString(),
-                        StringComparison.OrdinalIgnoreCase
+                if (!ItemAccessHelper.IsItemAccessible(i, userId, accessibleLocationIds))
+                {
+                    return false;
+                }
+
+                if (!string.IsNullOrWhiteSpace(searchQuery.AttributeName))
+                {
+                    var targetAttr = searchQuery.AttributeName.Trim();
+                    var matchingVal = i.AttributeValues.FirstOrDefault(av =>
+                        av.AttributeName.Equals(targetAttr, StringComparison.OrdinalIgnoreCase)
                     );
-                if (!isShared)
-                {
-                    return false;
-                }
-            }
 
-            if (searchQuery.OwnerUserId.HasValue && i.OwnerId != searchQuery.OwnerUserId.Value)
-            {
-                return false;
-            }
+                    if (matchingVal == null)
+                    {
+                        return false;
+                    }
 
-            if (
-                i.HomeLocationId.HasValue && !accessibleLocationIds.Contains(i.HomeLocationId.Value)
-            )
-            {
-                return false;
-            }
-
-            if (
-                subtreeLocationIds != null
-                && (
-                    !i.HomeLocationId.HasValue
-                    || !subtreeLocationIds.Contains(i.HomeLocationId.Value)
-                )
-            )
-            {
-                return false;
-            }
-
-            if (searchQuery.CategoryId.HasValue && i.CategoryId != searchQuery.CategoryId.Value)
-            {
-                return false;
-            }
-
-            if (searchQuery.ItemType.HasValue && i.ItemType != searchQuery.ItemType.Value)
-            {
-                return false;
-            }
-
-            if (searchQuery.Status.HasValue && i.Status != searchQuery.Status.Value)
-            {
-                return false;
-            }
-
-            if (
-                searchQuery.OutOfPlaceOnly
-                && i.Status != ItemStatus.InUse
-                && i.Status != ItemStatus.LoanedOut
-            )
-            {
-                return false;
-            }
-
-            if (
-                searchQuery.LowStockOnly
-                && (
-                    i.ItemType != ItemType.Quantity
-                    || !i.MinQuantity.HasValue
-                    || i.CurrentQuantity > i.MinQuantity.Value
-                )
-            )
-            {
-                return false;
-            }
-
-            if (!string.IsNullOrWhiteSpace(searchQuery.AttributeName))
-            {
-                var targetAttr = searchQuery.AttributeName.Trim();
-                var matchingVal = i.AttributeValues.FirstOrDefault(av =>
-                    av.AttributeName.Equals(targetAttr, StringComparison.OrdinalIgnoreCase)
-                );
-
-                if (matchingVal == null)
-                {
-                    return false;
-                }
-
-                if (
-                    !string.IsNullOrWhiteSpace(searchQuery.AttributeValue)
-                    && !matchingVal.Value.Contains(
-                        searchQuery.AttributeValue.Trim(),
-                        StringComparison.OrdinalIgnoreCase
+                    if (
+                        !string.IsNullOrWhiteSpace(searchQuery.AttributeValue)
+                        && !matchingVal.Value.Contains(
+                            searchQuery.AttributeValue.Trim(),
+                            StringComparison.OrdinalIgnoreCase
+                        )
                     )
-                )
-                {
-                    return false;
-                }
-
-                if (
-                    searchQuery.AttributeMinNumber.HasValue
-                    || searchQuery.AttributeMaxNumber.HasValue
-                )
-                {
-                    if (!decimal.TryParse(matchingVal.Value, out var numVal))
                     {
                         return false;
                     }
 
                     if (
                         searchQuery.AttributeMinNumber.HasValue
-                        && numVal < searchQuery.AttributeMinNumber.Value
+                        || searchQuery.AttributeMaxNumber.HasValue
                     )
                     {
-                        return false;
-                    }
+                        if (!decimal.TryParse(matchingVal.Value, out var numVal))
+                        {
+                            return false;
+                        }
 
-                    if (
-                        searchQuery.AttributeMaxNumber.HasValue
-                        && numVal > searchQuery.AttributeMaxNumber.Value
-                    )
-                    {
-                        return false;
+                        if (
+                            searchQuery.AttributeMinNumber.HasValue
+                            && numVal < searchQuery.AttributeMinNumber.Value
+                        )
+                        {
+                            return false;
+                        }
+
+                        if (
+                            searchQuery.AttributeMaxNumber.HasValue
+                            && numVal > searchQuery.AttributeMaxNumber.Value
+                        )
+                        {
+                            return false;
+                        }
                     }
+                }
+
+                return true;
+            })
+            .ToList();
+
+        // Project attachment metadata; only pull 32 KB ExtractedText column when requested & searching
+        var candidateIds = candidateItems.Select(i => i.Id).ToList();
+        var includeExtractedText =
+            searchQuery.IncludeAttachmentText && !string.IsNullOrWhiteSpace(rawQuery);
+
+        var attachmentRows =
+            candidateIds.Count == 0
+                ? []
+                : await dbContext
+                    .ItemAttachments.AsNoTracking()
+                    .Where(a => candidateIds.Contains(a.ItemId))
+                    .Select(a => new AttachmentSearchMeta(
+                        a.Id,
+                        a.ItemId,
+                        a.AttachmentType,
+                        a.IsPrimaryPhoto,
+                        a.FileName,
+                        a.Notes,
+                        includeExtractedText ? a.ExtractedText : null
+                    ))
+                    .ToListAsync(cancellationToken);
+
+        var attachmentsByItem = attachmentRows
+            .GroupBy(a => a.ItemId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<AttachmentSearchMeta>)g.ToList());
+
+        var activeScored = new List<(ItemDto Dto, int Score)>();
+        var archivedDtos = new List<ItemDto>();
+
+        foreach (var itm in candidateItems)
+        {
+            var itemAtts = attachmentsByItem.GetValueOrDefault(itm.Id, []);
+            var score = SearchQueryMatcher.RankDirectField;
+
+            if (!string.IsNullOrWhiteSpace(rawQuery))
+            {
+                var homePath =
+                    itm.HomeLocationId.HasValue
+                    && locationMap.TryGetValue(itm.HomeLocationId.Value, out var loc)
+                        ? BuildFullPath(loc, locationMap)
+                        : string.Empty;
+
+                var directFields = new List<string?>(
+                    16 + itm.AttributeValues.Count * 2 + itemAtts.Count * 2
+                )
+                {
+                    itm.Description,
+                    itm.Aliases,
+                    itm.Tags,
+                    itm.Brand,
+                    itm.ModelNumber,
+                    itm.SerialNumber,
+                    itm.BarcodeNumber,
+                    itm.Category?.Name,
+                    homePath,
+                    itm.DispositionNote,
+                    itm.StagingListingNotes,
+                };
+
+                foreach (var av in itm.AttributeValues)
+                {
+                    directFields.Add(av.AttributeName);
+                    directFields.Add(av.Value);
+                }
+
+                foreach (var a in itemAtts)
+                {
+                    directFields.Add(a.FileName);
+                    if (!string.IsNullOrWhiteSpace(a.Notes))
+                    {
+                        directFields.Add(a.Notes);
+                    }
+                }
+
+                var attachmentTexts = includeExtractedText
+                    ? itemAtts
+                        .Where(a => !string.IsNullOrWhiteSpace(a.ExtractedText))
+                        .Select(a => a.ExtractedText)
+                        .ToList()
+                    : null;
+
+                score = SearchQueryMatcher.ScoreEntityMatch(
+                    rawQuery,
+                    itm.ShortCode,
+                    itm.Name,
+                    directFields,
+                    attachmentTexts
+                );
+
+                if (score == SearchQueryMatcher.NoMatch)
+                {
+                    continue;
                 }
             }
 
-            return true;
-        });
-
-        var matchedItems = new List<InventoryItem>();
-        foreach (var itm in candidateItems)
-        {
-            if (tokens.Length == 0)
-            {
-                matchedItems.Add(itm);
-                continue;
-            }
-
-            var homePath =
-                itm.HomeLocationId.HasValue
-                && locationMap.TryGetValue(itm.HomeLocationId.Value, out var loc)
-                    ? BuildFullPath(loc, locationMap)
-                    : string.Empty;
-
-            var matchesAllTokens = tokens.All(t =>
-                itm.Name.Contains(t, StringComparison.OrdinalIgnoreCase)
-                || itm.ShortCode.Contains(t, StringComparison.OrdinalIgnoreCase)
-                || (
-                    itm.Description != null
-                    && itm.Description.Contains(t, StringComparison.OrdinalIgnoreCase)
-                )
-                || (
-                    itm.Aliases != null
-                    && itm.Aliases.Contains(t, StringComparison.OrdinalIgnoreCase)
-                )
-                || (itm.Tags != null && itm.Tags.Contains(t, StringComparison.OrdinalIgnoreCase))
-                || (itm.Brand != null && itm.Brand.Contains(t, StringComparison.OrdinalIgnoreCase))
-                || (
-                    itm.ModelNumber != null
-                    && itm.ModelNumber.Contains(t, StringComparison.OrdinalIgnoreCase)
-                )
-                || (
-                    itm.SerialNumber != null
-                    && itm.SerialNumber.Contains(t, StringComparison.OrdinalIgnoreCase)
-                )
-                || (
-                    itm.BarcodeNumber != null
-                    && itm.BarcodeNumber.Contains(t, StringComparison.OrdinalIgnoreCase)
-                )
-                || (
-                    itm.Category != null
-                    && itm.Category.Name.Contains(t, StringComparison.OrdinalIgnoreCase)
-                )
-                || homePath.Contains(t, StringComparison.OrdinalIgnoreCase)
-                || itm.AttributeValues.Any(av =>
-                    av.AttributeName.Contains(t, StringComparison.OrdinalIgnoreCase)
-                    || av.Value.Contains(t, StringComparison.OrdinalIgnoreCase)
-                )
-                || itm.Attachments.Any(a =>
-                    a.FileName.Contains(t, StringComparison.OrdinalIgnoreCase)
-                    || (a.Notes != null && a.Notes.Contains(t, StringComparison.OrdinalIgnoreCase))
-                    || (
-                        searchQuery.IncludeAttachmentText
-                        && a.ExtractedText != null
-                        && a.ExtractedText.Contains(t, StringComparison.OrdinalIgnoreCase)
-                    )
-                )
-                || (
-                    itm.DispositionNote != null
-                    && itm.DispositionNote.Contains(t, StringComparison.OrdinalIgnoreCase)
-                )
-                || (
-                    itm.StagingListingNotes != null
-                    && itm.StagingListingNotes.Contains(t, StringComparison.OrdinalIgnoreCase)
-                )
-            );
-
-            if (matchesAllTokens)
-            {
-                matchedItems.Add(itm);
-            }
-        }
-
-        var activeDtos = new List<ItemDto>();
-        var archivedDtos = new List<ItemDto>();
-
-        foreach (var itm in matchedItems)
-        {
-            var dto = MapItemToDto(itm, locationMap, userId, accessibleLocationIds);
+            var dto = MapItemToDto(itm, itemAtts, locationMap, userId, accessibleLocationIds);
 
             if (itm.Status == ItemStatus.Archived)
             {
                 if (searchQuery.Status == ItemStatus.Archived)
                 {
-                    activeDtos.Add(dto);
+                    activeScored.Add((dto, score));
                 }
                 else if (searchQuery.IncludeArchived)
                 {
@@ -367,31 +397,14 @@ public sealed class SearchService(AppDbContext dbContext) : ISearchService
             }
             else
             {
-                activeDtos.Add(dto);
+                activeScored.Add((dto, score));
             }
         }
 
-        activeDtos = activeDtos
-            .OrderBy(i =>
-            {
-                if (!string.IsNullOrWhiteSpace(rawQuery))
-                {
-                    if (i.ShortCode.Equals(rawQuery, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return 0;
-                    }
-                    if (i.Name.StartsWith(rawQuery, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return 1;
-                    }
-                    if (i.Name.Contains(rawQuery, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return 2;
-                    }
-                }
-                return 3;
-            })
-            .ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
+        var activeDtos = activeScored
+            .OrderBy(x => x.Score)
+            .ThenBy(x => x.Dto.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(x => x.Dto)
             .ToList();
 
         archivedDtos = archivedDtos.OrderByDescending(i => i.ModifiedAt).ToList();
@@ -405,65 +418,6 @@ public sealed class SearchService(AppDbContext dbContext) : ISearchService
             archivedDtos,
             total
         );
-    }
-
-    private static HashSet<Guid> ComputeAccessibleLocationIds(
-        IEnumerable<LocationNode> allNodes,
-        Guid userId
-    )
-    {
-        var nodeMap = allNodes.ToDictionary(n => n.Id);
-        var accessible = new HashSet<Guid>();
-
-        foreach (var node in nodeMap.Values)
-        {
-            var current = node;
-            var isAccessible = true;
-
-            while (current != null)
-            {
-                if (current.IsPrivate && current.OwnerId != userId)
-                {
-                    isAccessible = false;
-                    break;
-                }
-                current = current.ParentId.HasValue
-                    ? nodeMap.GetValueOrDefault(current.ParentId.Value)
-                    : null;
-            }
-
-            if (isAccessible)
-            {
-                accessible.Add(node.Id);
-            }
-        }
-
-        return accessible;
-    }
-
-    private static HashSet<Guid> ComputeSubtreeLocationIds(
-        IEnumerable<LocationNode> allNodes,
-        Guid rootId
-    )
-    {
-        var lookup = allNodes.ToLookup(n => n.ParentId);
-        var result = new HashSet<Guid> { rootId };
-        var queue = new Queue<Guid>();
-        queue.Enqueue(rootId);
-
-        while (queue.Count > 0)
-        {
-            var current = queue.Dequeue();
-            foreach (var child in lookup[current])
-            {
-                if (result.Add(child.Id))
-                {
-                    queue.Enqueue(child.Id);
-                }
-            }
-        }
-
-        return result;
     }
 
     private static string BuildFullPath(
@@ -490,6 +444,7 @@ public sealed class SearchService(AppDbContext dbContext) : ISearchService
 
     private static ItemDto MapItemToDto(
         InventoryItem item,
+        IReadOnlyList<AttachmentSearchMeta> attachments,
         IReadOnlyDictionary<Guid, LocationNode> locationMap,
         Guid userId,
         IReadOnlySet<Guid> accessibleLocationIds
@@ -515,13 +470,15 @@ public sealed class SearchService(AppDbContext dbContext) : ISearchService
             && item.CurrentQuantity <= item.MinQuantity.Value;
 
         var accessibleChildren = item
-            .ChildItems.Where(c => IsChildItemAccessible(c, userId, accessibleLocationIds))
+            .ChildItems.Where(c =>
+                ItemAccessHelper.IsItemAccessible(c, userId, accessibleLocationIds)
+            )
             .ToList();
         var (isIncompleteKit, warnings) = CalculateKitStatus(item, accessibleChildren);
 
         var primaryPhoto =
-            item.Attachments.FirstOrDefault(a => a.IsPrimaryPhoto)?.Id
-            ?? item.Attachments.FirstOrDefault(a => a.AttachmentType == AttachmentType.Photo)?.Id;
+            attachments.FirstOrDefault(a => a.IsPrimaryPhoto)?.Id
+            ?? attachments.FirstOrDefault(a => a.AttachmentType == AttachmentType.Photo)?.Id;
 
         return new ItemDto(
             item.Id,
@@ -596,7 +553,7 @@ public sealed class SearchService(AppDbContext dbContext) : ISearchService
             item.LastTouchedAt,
             item.CreatedAt,
             item.ModifiedAt,
-            item.Attachments.Count,
+            attachments.Count,
             primaryPhoto,
             item.BarcodeNumber,
             item.CheckedOutByUserId,
@@ -622,37 +579,6 @@ public sealed class SearchService(AppDbContext dbContext) : ISearchService
             item.ArchivedByUsername,
             ItemService.DeserializeSharedUserIds(item.SharedWithUserIdsJson)
         );
-    }
-
-    private static bool IsChildItemAccessible(
-        InventoryItem child,
-        Guid userId,
-        IReadOnlySet<Guid> accessibleLocationIds
-    )
-    {
-        if (child.IsPrivate && child.OwnerId != userId)
-        {
-            var isShared =
-                !string.IsNullOrWhiteSpace(child.SharedWithUserIdsJson)
-                && child.SharedWithUserIdsJson.Contains(
-                    userId.ToString(),
-                    StringComparison.OrdinalIgnoreCase
-                );
-            if (!isShared)
-            {
-                return false;
-            }
-        }
-
-        if (
-            child.HomeLocationId.HasValue
-            && !accessibleLocationIds.Contains(child.HomeLocationId.Value)
-        )
-        {
-            return false;
-        }
-
-        return true;
     }
 
     private static (bool IsIncomplete, IReadOnlyList<string> Warnings) CalculateKitStatus(

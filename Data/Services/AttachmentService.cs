@@ -8,7 +8,8 @@ namespace App.Data.Services;
 
 public sealed class AttachmentService(
     AppDbContext dbContext,
-    IFileStorageService fileStorageService
+    IFileStorageService fileStorageService,
+    IImageProcessingService? imageProcessingService = null
 ) : IAttachmentService
 {
     private const long MaxAllowedFileSizeBytes = 50L * 1024L * 1024L; // 50 MB
@@ -74,6 +75,29 @@ public sealed class AttachmentService(
             cancellationToken
         );
 
+        string? thumbnailRelativePath = null;
+        string? thumbnailContentType = null;
+        if (imageProcessingService is not null && request.AttachmentType == AttachmentType.Photo)
+        {
+            var thumb = await imageProcessingService.TryGenerateThumbnailAsync(
+                fileBytes,
+                contentType,
+                cancellationToken: cancellationToken
+            );
+            if (thumb is not null)
+            {
+                await using var thumbStream = new MemoryStream(thumb.Bytes);
+                var thumbBaseName = Path.GetFileNameWithoutExtension(originalFileName);
+                var storedThumb = await fileStorageService.SaveFileAsync(
+                    thumbStream,
+                    $"{thumbBaseName}_thumb{thumb.FileExtension}",
+                    cancellationToken
+                );
+                thumbnailRelativePath = storedThumb.StorageRelativePath;
+                thumbnailContentType = thumb.ContentType;
+            }
+        }
+
         string? extractedText = null;
         if (!string.IsNullOrWhiteSpace(request.ExtractedTextOverride))
         {
@@ -113,6 +137,8 @@ public sealed class AttachmentService(
                 : contentType.Trim(),
             FileSizeBytes = stored.FileSizeBytes,
             StorageRelativePath = stored.StorageRelativePath,
+            ThumbnailRelativePath = thumbnailRelativePath,
+            ThumbnailContentType = thumbnailContentType,
             Notes = request.Notes?.Trim(),
             ExtractedText = extractedText,
             IsPrimaryPhoto = shouldBePrimary,
@@ -131,6 +157,7 @@ public sealed class AttachmentService(
         Guid userId,
         Guid itemId,
         Guid attachmentId,
+        bool thumbnail = false,
         CancellationToken cancellationToken = default
     )
     {
@@ -150,6 +177,24 @@ public sealed class AttachmentService(
         if (attachment is null)
         {
             return null;
+        }
+
+        if (thumbnail && !string.IsNullOrWhiteSpace(attachment.ThumbnailRelativePath))
+        {
+            var thumbStream = await fileStorageService.OpenReadAsync(
+                attachment.ThumbnailRelativePath,
+                cancellationToken
+            );
+            if (thumbStream is not null)
+            {
+                var thumbName = $"{Path.GetFileNameWithoutExtension(attachment.FileName)}.webp";
+                return new AttachmentContentResult(
+                    thumbStream,
+                    thumbName,
+                    attachment.ThumbnailContentType ?? "image/webp",
+                    thumbStream.CanSeek ? thumbStream.Length : 0L
+                );
+            }
         }
 
         var stream = await fileStorageService.OpenReadAsync(
@@ -252,6 +297,13 @@ public sealed class AttachmentService(
         await dbContext.SaveChangesAsync(cancellationToken);
 
         await fileStorageService.DeleteFileAsync(attachment.StorageRelativePath, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(attachment.ThumbnailRelativePath))
+        {
+            await fileStorageService.DeleteFileAsync(
+                attachment.ThumbnailRelativePath,
+                cancellationToken
+            );
+        }
 
         return true;
     }
@@ -272,7 +324,14 @@ public sealed class AttachmentService(
             return null;
         }
 
-        if (item.IsPrivate && item.OwnerId != userId)
+        if (
+            !ItemAccessHelper.IsItemDirectlyAccessible(
+                item.IsPrivate,
+                item.OwnerId,
+                item.SharedWithUserIdsJson,
+                userId
+            )
+        )
         {
             throw new ForbiddenException(
                 "You do not have permission to access attachments for this private item."
@@ -283,20 +342,19 @@ public sealed class AttachmentService(
         {
             var allLocations = await dbContext
                 .LocationNodes.AsNoTracking()
-                .ToListAsync(cancellationToken);
+                .ToDictionaryAsync(n => n.Id, cancellationToken);
 
-            var locationMap = allLocations.ToDictionary(n => n.Id);
-            var currentId = item.HomeLocationId;
-
-            while (currentId.HasValue && locationMap.TryGetValue(currentId.Value, out var loc))
+            if (
+                !ItemAccessHelper.VerifyLocationChainAccessible(
+                    item.HomeLocationId,
+                    userId,
+                    allLocations
+                )
+            )
             {
-                if (loc.IsPrivate && loc.OwnerId != userId)
-                {
-                    throw new ForbiddenException(
-                        "You do not have permission to access attachments for this item stored in a private location."
-                    );
-                }
-                currentId = loc.ParentId;
+                throw new ForbiddenException(
+                    "You do not have permission to access attachments for this item stored in a private location."
+                );
             }
         }
 

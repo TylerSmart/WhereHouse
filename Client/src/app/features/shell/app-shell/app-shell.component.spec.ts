@@ -8,6 +8,7 @@ import { AccountService } from '../../../core/services/account/account.service';
 import { AuthService } from '../../../core/services/auth/auth.service';
 import { CheckoutLoadoutService } from '../../../core/services/checkout-loadout/checkout-loadout.service';
 import { NotificationService } from '../../../core/services/notification/notification.service';
+import { OfflineQueueService } from '../../../core/services/offline/offline-queue.service';
 import { PwaService } from '../../../core/services/pwa/pwa.service';
 import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
 import { ThemeService } from '../../../core/services/theme/theme.service';
@@ -31,6 +32,10 @@ describe('AppShellComponent', () => {
   const mockCanCheckForUpdate = signal<boolean>(false);
   const mockIsCheckingForUpdate = signal<boolean>(false);
   const mockUnreadCount = signal<number>(0);
+  const mockOfflineOnline = signal<boolean>(true);
+  const mockOfflinePending = signal<number>(0);
+  const mockOfflineSyncing = signal<boolean>(false);
+  const mockOfflineError = signal<string | null>(null);
 
   const mockAuthService = {
     currentUser: () => ({ id: 'u1', username: 'warehouse_pro', email: 'pro@wherehouse.local' }),
@@ -78,6 +83,15 @@ describe('AppShellComponent', () => {
     clearAppBadge: vi.fn().mockResolvedValue(undefined),
   };
 
+  const mockOfflineQueue = {
+    isOnline: mockOfflineOnline.asReadonly(),
+    pendingCount: mockOfflinePending.asReadonly(),
+    isSyncing: mockOfflineSyncing.asReadonly(),
+    lastSyncError: mockOfflineError.asReadonly(),
+    syncNow: vi.fn().mockResolvedValue(0),
+    clearQueue: vi.fn().mockResolvedValue(undefined),
+  };
+
   const mockDialog = {
     open: vi.fn().mockReturnValue({ afterClosed: () => of(undefined) }),
     openDialogs: [] as { componentInstance: unknown; close: ReturnType<typeof vi.fn> }[],
@@ -93,6 +107,12 @@ describe('AppShellComponent', () => {
     mockCanCheckForUpdate.set(false);
     mockIsCheckingForUpdate.set(false);
     mockUnreadCount.set(0);
+    mockOfflineOnline.set(true);
+    mockOfflinePending.set(0);
+    mockOfflineSyncing.set(false);
+    mockOfflineError.set(null);
+    mockOfflineQueue.syncNow.mockClear();
+    mockOfflineQueue.clearQueue.mockClear();
     mockAuthService.logout.mockClear();
     mockNotificationService.refreshUnreadCountSafe.mockClear();
     mockAuthService.retryConnectionNow.mockClear();
@@ -111,6 +131,7 @@ describe('AppShellComponent', () => {
         { provide: ThemeService, useValue: mockThemeService },
         { provide: CheckoutLoadoutService, useValue: mockCheckoutLoadoutService },
         { provide: PwaService, useValue: mockPwaService },
+        { provide: OfflineQueueService, useValue: mockOfflineQueue },
       ],
     }).compileComponents();
 
@@ -246,5 +267,26 @@ describe('AppShellComponent', () => {
 
     expect(document.querySelector('[data-testid="pwa-check-update-menu-item"]')).toBeNull();
     expect(document.querySelector('[data-testid="pwa-update-menu-item"]')).toBeTruthy();
+  });
+
+  it('shows offline sync banner when offline or pending changes exist and allows manual sync', () => {
+    expect(fixture.nativeElement.querySelector('[data-testid="offline-sync-banner"]')).toBeNull();
+
+    mockOfflineOnline.set(false);
+    mockOfflinePending.set(2);
+    fixture.detectChanges();
+
+    const banner: HTMLElement | null = fixture.nativeElement.querySelector(
+      '[data-testid="offline-sync-banner"]',
+    );
+    expect(banner?.textContent).toContain('2 queued changes');
+
+    mockOfflineOnline.set(true);
+    fixture.detectChanges();
+    const syncBtn = fixture.nativeElement.querySelector(
+      '[data-testid="offline-sync-now-btn"]',
+    ) as HTMLButtonElement | null;
+    syncBtn?.click();
+    expect(mockOfflineQueue.syncNow).toHaveBeenCalledTimes(1);
   });
 });

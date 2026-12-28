@@ -340,6 +340,53 @@
     </div>
   }
 
+  @if (!offlineQueue.isOnline() || offlineQueue.pendingCount() > 0) {
+    <div
+      class="offline-sync-banner"
+      role="status"
+      aria-live="polite"
+      data-testid="offline-sync-banner"
+    >
+      <div class="connection-banner-content">
+        <mat-icon class="connection-banner-icon" aria-hidden="true">
+          {{ !offlineQueue.isOnline() ? 'wifi_off' : 'sync' }}
+        </mat-icon>
+        <span class="connection-banner-text">
+          @if (!offlineQueue.isOnline()) {
+            Offline mode active — reading cached catalog{{
+              offlineQueue.pendingCount() > 0
+                ? ' (' + offlineQueue.pendingCount() + ' queued changes)'
+                : ''
+            }}.
+          } @else {
+            {{ offlineQueue.pendingCount() }} queued offline change{{
+              offlineQueue.pendingCount() === 1 ? '' : 's'
+            }}
+            ready to sync.
+          }
+          @if (offlineQueue.lastSyncError()) {
+            <span> {{ offlineQueue.lastSyncError() }}</span>
+          }
+        </span>
+      </div>
+      <div class="offline-sync-actions">
+        @if (offlineQueue.pendingCount() > 0) {
+          <button
+            type="button"
+            mat-stroked-button
+            class="connection-retry-btn"
+            data-testid="offline-sync-now-btn"
+            [disabled]="offlineQueue.isSyncing() || !offlineQueue.isOnline()"
+            (click)="onSyncOfflineQueue()"
+          >
+            {{ offlineQueue.isSyncing() ? 'Syncing...' : 'Sync Now' }}
+          </button>
+          <button type="button" mat-button (click)="onClearOfflineQueue()">Clear</button>
+        }
+      </div>
+    </div>
+  }
+
   <main class="main-content" id="main-content" tabindex="-1" [class.full-width]="isFullWidth()">
     @if (!isRemountingOutlet()) {
       <router-outlet />

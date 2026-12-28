@@ -13,6 +13,11 @@ public interface IDataPortabilityService
         CancellationToken cancellationToken = default
     );
 
+    Task<FullBackupArchiveResult> ExportFullBackupZipAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default
+    );
+
     Task<ImportResultDto> ImportJsonBundleAsync(
         Guid userId,
         JsonImportRequest request,
@@ -22,6 +27,14 @@ public interface IDataPortabilityService
     Task<ImportResultDto> ImportCsvAsync(
         Guid userId,
         CsvImportRequest request,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<ImportResultDto> ImportFullBackupZipAsync(
+        Guid userId,
+        Stream zipStream,
+        bool dryRun = true,
+        bool updateExisting = true,
         CancellationToken cancellationToken = default
     );
 }

@@ -217,6 +217,44 @@ public sealed class LocationsController(ILocationService locationService) : Cont
         }
     }
 
+    [HttpPatch("{id:guid}/pin")]
+    [ProducesResponseType(typeof(LocationNodeDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateLocationPin(
+        Guid id,
+        [FromBody] UpdateLocationPinRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            var node = await locationService.UpdateLocationPinAsync(
+                CurrentUserId,
+                id,
+                request,
+                cancellationToken
+            );
+            return node is not null ? Ok(node) : NotFound();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = "Invalid Pin Coordinates",
+                    Detail = ex.Message,
+                }
+            );
+        }
+        catch (ForbiddenException)
+        {
+            return Forbid();
+        }
+    }
+
     [HttpDelete("{id:guid}")]
     [Authorize(
         Policy = App.API
@@ -310,18 +348,30 @@ public sealed class LocationsController(ILocationService locationService) : Cont
     [ProducesResponseType(typeof(FileStreamResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetCoverPhoto(Guid id, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetCoverPhoto(
+        Guid id,
+        [FromQuery] bool thumbnail = false,
+        [FromQuery] bool inline = false,
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
             var result = await locationService.GetCoverPhotoAsync(
                 CurrentUserId,
                 id,
+                thumbnail,
                 cancellationToken
             );
             if (result is null)
             {
                 return NotFound();
+            }
+
+            if (thumbnail || inline)
+            {
+                Response.Headers.CacheControl = "private, max-age=86400";
+                return File(result.Value.Content, result.Value.ContentType);
             }
 
             return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);

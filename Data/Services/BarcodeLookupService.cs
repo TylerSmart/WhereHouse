@@ -5,7 +5,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace App.Data.Services;
 
-public sealed class BarcodeLookupService(AppDbContext dbContext) : IBarcodeLookupService
+public sealed class BarcodeLookupService(
+    AppDbContext dbContext,
+    IExternalBarcodeProvider? externalBarcodeProvider = null
+) : IBarcodeLookupService
 {
     private sealed record CuratedProduct(
         string Name,
@@ -207,13 +210,17 @@ public sealed class BarcodeLookupService(AppDbContext dbContext) : IBarcodeLooku
             .LocationNodes.AsNoTracking()
             .ToDictionaryAsync(l => l.Id, cancellationToken);
 
-        var existingItem = await dbContext
+        var existingItems = await dbContext
             .InventoryItems.AsNoTracking()
             .Include(i => i.Category)
             .Where(i => i.BarcodeNumber == normalized)
-            .FirstOrDefaultAsync(cancellationToken);
+            .ToListAsync(cancellationToken);
 
-        if (existingItem is not null && IsItemAccessible(existingItem, userId, allLocations))
+        var existingItem = existingItems.FirstOrDefault(i =>
+            ItemAccessHelper.IsItemAccessible(i, userId, allLocations)
+        );
+
+        if (existingItem is not null)
         {
             return new BarcodeProductLookupDto(
                 normalized,
@@ -232,15 +239,45 @@ public sealed class BarcodeLookupService(AppDbContext dbContext) : IBarcodeLooku
             );
         }
 
-        // Step 2: Check curated catalog
+        // Step 2: Check cached external barcode lookups (30-day TTL)
+        var utcNow = DateTimeOffset.UtcNow;
+        var cached = await dbContext
+            .CachedBarcodeProducts.AsNoTracking()
+            .FirstOrDefaultAsync(
+                c => c.NormalizedBarcode == normalized && c.ExpiresAt > utcNow,
+                cancellationToken
+            );
+
+        if (cached is not null)
+        {
+            var matchedCatId = await ResolveCategoryIdAsync(
+                cached.SuggestedCategoryName,
+                cancellationToken
+            );
+
+            return new BarcodeProductLookupDto(
+                normalized,
+                Found: true,
+                Source: $"Cached:{cached.Source}",
+                Name: cached.Name,
+                Brand: cached.Brand,
+                ModelNumber: cached.ModelNumber,
+                Description: cached.Description,
+                SuggestedCategoryName: cached.SuggestedCategoryName,
+                MatchedCategoryId: matchedCatId,
+                SuggestedItemType: cached.SuggestedItemType,
+                SuggestedUnit: cached.SuggestedUnit,
+                ThumbnailUrl: cached.ThumbnailUrl
+            );
+        }
+
+        // Step 3: Check curated catalog
         if (CuratedCatalog.TryGetValue(normalized, out var curated))
         {
-            var matchedCategory = await dbContext
-                .Categories.AsNoTracking()
-                .FirstOrDefaultAsync(
-                    c => EF.Functions.Like(c.Name, curated.SuggestedCategoryName),
-                    cancellationToken
-                );
+            var matchedCategoryId = await ResolveCategoryIdAsync(
+                curated.SuggestedCategoryName,
+                cancellationToken
+            );
 
             return new BarcodeProductLookupDto(
                 normalized,
@@ -251,48 +288,115 @@ public sealed class BarcodeLookupService(AppDbContext dbContext) : IBarcodeLooku
                 ModelNumber: curated.ModelNumber,
                 Description: curated.Description,
                 SuggestedCategoryName: curated.SuggestedCategoryName,
-                MatchedCategoryId: matchedCategory?.Id,
+                MatchedCategoryId: matchedCategoryId,
                 SuggestedItemType: curated.SuggestedItemType,
                 SuggestedUnit: curated.SuggestedUnit
             );
         }
 
-        // Step 3: Not found
+        // Step 4: Live external lookup (OpenLibrary / OpenProductsFacts / OpenFoodFacts / UPCitemdb)
+        if (externalBarcodeProvider is not null)
+        {
+            var external = await externalBarcodeProvider.LookupAsync(normalized, cancellationToken);
+            if (external is { Found: true } && !string.IsNullOrWhiteSpace(external.Name))
+            {
+                await UpsertCacheAsync(normalized, external, utcNow, cancellationToken);
+                var matchedCategoryId = await ResolveCategoryIdAsync(
+                    external.SuggestedCategoryName,
+                    cancellationToken
+                );
+
+                return new BarcodeProductLookupDto(
+                    normalized,
+                    Found: true,
+                    Source: external.Source,
+                    Name: external.Name,
+                    Brand: external.Brand,
+                    ModelNumber: external.ModelNumber,
+                    Description: external.Description,
+                    SuggestedCategoryName: external.SuggestedCategoryName,
+                    MatchedCategoryId: matchedCategoryId,
+                    SuggestedItemType: external.SuggestedItemType,
+                    SuggestedUnit: external.SuggestedUnit,
+                    ThumbnailUrl: external.ThumbnailUrl
+                );
+            }
+        }
+
+        // Step 5: Not found
         return new BarcodeProductLookupDto(normalized, Found: false, Source: "NotFound");
     }
 
-    private static bool IsItemAccessible(
-        InventoryItem item,
-        Guid userId,
-        IReadOnlyDictionary<Guid, LocationNode> allLocations
+    private async Task<Guid?> ResolveCategoryIdAsync(
+        string? categoryName,
+        CancellationToken cancellationToken
     )
     {
-        if (item.IsPrivate && item.OwnerId != userId)
+        if (string.IsNullOrWhiteSpace(categoryName))
         {
-            return false;
+            return null;
         }
 
-        if (!item.HomeLocationId.HasValue)
-        {
-            return true;
-        }
+        var cat = await dbContext
+            .Categories.AsNoTracking()
+            .FirstOrDefaultAsync(c => EF.Functions.Like(c.Name, categoryName), cancellationToken);
+        return cat?.Id;
+    }
 
-        var curId = item.HomeLocationId;
-        while (curId.HasValue)
+    private async Task UpsertCacheAsync(
+        string normalizedBarcode,
+        ExternalBarcodeLookupResult result,
+        DateTimeOffset utcNow,
+        CancellationToken cancellationToken
+    )
+    {
+        try
         {
-            if (!allLocations.TryGetValue(curId.Value, out var loc))
+            var existing = await dbContext.CachedBarcodeProducts.FirstOrDefaultAsync(
+                c => c.NormalizedBarcode == normalizedBarcode,
+                cancellationToken
+            );
+
+            if (existing is null)
             {
-                break;
+                dbContext.CachedBarcodeProducts.Add(
+                    new CachedBarcodeProduct
+                    {
+                        NormalizedBarcode = normalizedBarcode,
+                        Source = result.Source,
+                        Name = result.Name ?? normalizedBarcode,
+                        Brand = result.Brand,
+                        ModelNumber = result.ModelNumber,
+                        Description = result.Description,
+                        SuggestedCategoryName = result.SuggestedCategoryName,
+                        SuggestedItemType = result.SuggestedItemType,
+                        SuggestedUnit = result.SuggestedUnit,
+                        ThumbnailUrl = result.ThumbnailUrl,
+                        CachedAt = utcNow,
+                        ExpiresAt = utcNow.AddDays(30),
+                    }
+                );
+            }
+            else
+            {
+                existing.Source = result.Source;
+                existing.Name = result.Name ?? existing.Name;
+                existing.Brand = result.Brand;
+                existing.ModelNumber = result.ModelNumber;
+                existing.Description = result.Description;
+                existing.SuggestedCategoryName = result.SuggestedCategoryName;
+                existing.SuggestedItemType = result.SuggestedItemType;
+                existing.SuggestedUnit = result.SuggestedUnit;
+                existing.ThumbnailUrl = result.ThumbnailUrl;
+                existing.CachedAt = utcNow;
+                existing.ExpiresAt = utcNow.AddDays(30);
             }
 
-            if (loc.IsPrivate && loc.OwnerId != userId)
-            {
-                return false;
-            }
-
-            curId = loc.ParentId;
+            await dbContext.SaveChangesAsync(cancellationToken);
         }
-
-        return true;
+        catch
+        {
+            // Non-fatal cache write failure (e.g. concurrent lookup race)
+        }
     }
 }

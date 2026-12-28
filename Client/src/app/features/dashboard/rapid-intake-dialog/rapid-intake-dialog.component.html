@@ -33,39 +33,27 @@
     </div>
 
     <div class="context-controls">
-      <mat-form-field
-        appearance="outline"
-        class="context-field compact-mat-field"
-        subscriptSizing="dynamic"
-      >
-        <mat-label>Locked Location / Bin</mat-label>
-        <mat-select
-          [value]="lockedLocationId()"
-          (selectionChange)="lockedLocationId.set($event.value)"
-        >
-          <mat-option [value]="null"><em>Unassigned</em></mat-option>
-          @for (loc of data.availableLocations; track loc.id) {
-            <mat-option [value]="loc.id"> [{{ loc.shortCode }}] {{ loc.fullPath }} </mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
+      <app-searchable-select
+        class="context-field"
+        data-testid="intake-location-select"
+        label="Locked Location / Bin"
+        placeholder="Unassigned"
+        [options]="locationOptions"
+        [ngModel]="lockedLocationId()"
+        (ngModelChange)="lockedLocationId.set($event)"
+        [clearable]="true"
+      />
 
-      <mat-form-field
-        appearance="outline"
-        class="context-field compact-mat-field"
-        subscriptSizing="dynamic"
-      >
-        <mat-label>Locked Category</mat-label>
-        <mat-select
-          [value]="lockedCategoryId()"
-          (selectionChange)="lockedCategoryId.set($event.value)"
-        >
-          <mat-option [value]="null"><em>Auto / None</em></mat-option>
-          @for (cat of data.availableCategories; track cat.id) {
-            <mat-option [value]="cat.id">{{ cat.name }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
+      <app-searchable-select
+        class="context-field"
+        data-testid="intake-category-select"
+        label="Locked Category"
+        placeholder="Auto / None"
+        [options]="categoryOptions"
+        [ngModel]="lockedCategoryId()"
+        (ngModelChange)="lockedCategoryId.set($event)"
+        [clearable]="true"
+      />
 
       <mat-form-field
         appearance="outline"
@@ -92,135 +80,351 @@
     </div>
   </section>
 
-  <!-- Fast Entry Intake Form -->
-  <form [formGroup]="form" class="entry-form" (ngSubmit)="onSaveAndAddNext()">
-    <div class="form-row">
-      <mat-form-field
-        appearance="outline"
-        class="barcode-field compact-mat-field"
-        subscriptSizing="dynamic"
-      >
-        <mat-label>Scan Barcode / UPC</mat-label>
-        <input
-          #barcodeInput
-          matInput
-          formControlName="barcodeNumber"
-          placeholder="e.g. 0885911362757"
-          maxlength="64"
-          (keydown.enter)="$event.preventDefault(); onBarcodeLookup()"
-        />
-        <button
-          mat-icon-button
-          matSuffix
-          type="button"
-          [disabled]="isLookingUp() || !form.get('barcodeNumber')?.value"
-          (click)="onBarcodeLookup()"
-          matTooltip="Lookup product info by UPC/EAN"
-          aria-label="Lookup product info by barcode"
-        >
-          <mat-icon>manage_search</mat-icon>
-        </button>
-        <mat-hint>Press Enter to auto-fill product details</mat-hint>
-      </mat-form-field>
+  <!-- Mode Switch Tabs: Fast Single Entry vs AI Photo Scan -->
+  <mat-tab-group
+    animationDuration="150ms"
+    [selectedIndex]="activeModeTab()"
+    (selectedIndexChange)="activeModeTab.set($event)"
+  >
+    <mat-tab label="Fast Single Entry">
+      <div class="intake-tab-body">
+        <!-- Fast Entry Intake Form -->
+        <form [formGroup]="form" class="entry-form" (ngSubmit)="onSaveAndAddNext()">
+          @if (cameraTarget() !== null) {
+            <app-camera-barcode-scanner
+              mode="single"
+              [label]="
+                cameraTarget() === 'barcode'
+                  ? 'Scan product barcode or ISBN'
+                  : 'Scan pre-printed QR sticker token'
+              "
+              (codeScanned)="onCameraCodeScanned($event)"
+              (closed)="cameraTarget.set(null)"
+            />
+          }
 
-      <mat-form-field
-        appearance="outline"
-        class="name-field compact-mat-field"
-        subscriptSizing="dynamic"
-      >
-        <mat-label>Item Name</mat-label>
-        <input
-          #nameInput
-          matInput
-          formControlName="name"
-          placeholder="e.g. DeWalt 20V Hammer Drill"
-          required
-          maxlength="200"
-          (keydown.enter)="$event.preventDefault(); onSaveAndAddNext()"
-        />
-      </mat-form-field>
-    </div>
+          <div class="form-row">
+            <mat-form-field
+              appearance="outline"
+              class="barcode-field compact-mat-field"
+              subscriptSizing="dynamic"
+            >
+              <mat-label>Scan Barcode / UPC</mat-label>
+              <input
+                #barcodeInput
+                matInput
+                formControlName="barcodeNumber"
+                placeholder="e.g. 0885911362757"
+                maxlength="64"
+                (keydown.enter)="$event.preventDefault(); onBarcodeLookup()"
+              />
+              <div matSuffix class="field-suffix-btns">
+                <button
+                  mat-icon-button
+                  type="button"
+                  class="compact-icon-btn"
+                  (click)="cameraTarget.set(cameraTarget() === 'barcode' ? null : 'barcode')"
+                  matTooltip="Scan barcode with camera"
+                  aria-label="Scan barcode with camera"
+                >
+                  <mat-icon>photo_camera</mat-icon>
+                </button>
+                <button
+                  mat-icon-button
+                  type="button"
+                  class="compact-icon-btn"
+                  [disabled]="isLookingUp() || !form.get('barcodeNumber')?.value"
+                  (click)="onBarcodeLookup()"
+                  matTooltip="Lookup product info by UPC/EAN"
+                  aria-label="Lookup product info by barcode"
+                >
+                  <mat-icon>manage_search</mat-icon>
+                </button>
+              </div>
+              <mat-hint>Press Enter to auto-fill product details</mat-hint>
+            </mat-form-field>
 
-    @if (defaultItemType() === ItemTypes.Quantity) {
-      <div class="form-row">
-        <mat-form-field
-          appearance="outline"
-          class="qty-field compact-mat-field"
-          subscriptSizing="dynamic"
-        >
-          <mat-label>Quantity</mat-label>
-          <input matInput type="number" formControlName="quantity" min="0.01" step="1" />
-        </mat-form-field>
+            <mat-form-field
+              appearance="outline"
+              class="name-field compact-mat-field"
+              subscriptSizing="dynamic"
+            >
+              <mat-label>Item Name</mat-label>
+              <input
+                #nameInput
+                matInput
+                formControlName="name"
+                placeholder="e.g. DeWalt 20V Hammer Drill"
+                required
+                maxlength="200"
+                (keydown.enter)="$event.preventDefault(); onSaveAndAddNext()"
+              />
+            </mat-form-field>
+          </div>
 
-        <mat-form-field
-          appearance="outline"
-          class="unit-field compact-mat-field"
-          subscriptSizing="dynamic"
-        >
-          <mat-label>Unit of Measure</mat-label>
-          <input matInput formControlName="unit" placeholder="pcs, roll, box, ft" maxlength="32" />
-        </mat-form-field>
+          @if (defaultItemType() === ItemTypes.Quantity) {
+            <div class="form-row">
+              <mat-form-field
+                appearance="outline"
+                class="qty-field compact-mat-field"
+                subscriptSizing="dynamic"
+              >
+                <mat-label>Quantity</mat-label>
+                <input matInput type="number" formControlName="quantity" min="0.01" step="1" />
+              </mat-form-field>
 
-        <mat-form-field
-          appearance="outline"
-          class="half-field compact-mat-field"
-          subscriptSizing="dynamic"
-        >
-          <mat-label>QR Sticker Token</mat-label>
-          <input matInput formControlName="bindQrToken" placeholder="QR-xxxx" maxlength="64" />
-          <mat-icon matSuffix matTooltip="Bind sticker immediately">qr_code_2</mat-icon>
-        </mat-form-field>
+              <mat-form-field
+                appearance="outline"
+                class="unit-field compact-mat-field"
+                subscriptSizing="dynamic"
+              >
+                <mat-label>Unit of Measure</mat-label>
+                <input
+                  matInput
+                  formControlName="unit"
+                  placeholder="pcs, roll, box, ft"
+                  maxlength="32"
+                />
+              </mat-form-field>
+
+              <mat-form-field
+                appearance="outline"
+                class="half-field compact-mat-field"
+                subscriptSizing="dynamic"
+              >
+                <mat-label>QR Sticker Token</mat-label>
+                <input
+                  matInput
+                  formControlName="bindQrToken"
+                  placeholder="QR-xxxx"
+                  maxlength="64"
+                />
+                <button
+                  mat-icon-button
+                  matSuffix
+                  type="button"
+                  class="compact-icon-btn"
+                  (click)="cameraTarget.set(cameraTarget() === 'qr' ? null : 'qr')"
+                  matTooltip="Scan QR sticker with camera"
+                  aria-label="Scan QR sticker with camera"
+                >
+                  <mat-icon>qr_code_scanner</mat-icon>
+                </button>
+              </mat-form-field>
+            </div>
+          } @else {
+            <div class="form-row">
+              <mat-form-field
+                appearance="outline"
+                class="half-field compact-mat-field"
+                subscriptSizing="dynamic"
+              >
+                <mat-label>Brand / Manufacturer</mat-label>
+                <input
+                  matInput
+                  formControlName="brand"
+                  placeholder="e.g. Milwaukee"
+                  maxlength="100"
+                />
+              </mat-form-field>
+
+              <mat-form-field
+                appearance="outline"
+                class="half-field compact-mat-field"
+                subscriptSizing="dynamic"
+              >
+                <mat-label>Model #</mat-label>
+                <input
+                  matInput
+                  formControlName="modelNumber"
+                  placeholder="e.g. 2853-20"
+                  maxlength="100"
+                />
+              </mat-form-field>
+
+              <mat-form-field
+                appearance="outline"
+                class="half-field compact-mat-field"
+                subscriptSizing="dynamic"
+              >
+                <mat-label>QR Sticker Token</mat-label>
+                <input
+                  matInput
+                  formControlName="bindQrToken"
+                  placeholder="QR-xxxx"
+                  maxlength="64"
+                />
+                <button
+                  mat-icon-button
+                  matSuffix
+                  type="button"
+                  class="compact-icon-btn"
+                  (click)="cameraTarget.set(cameraTarget() === 'qr' ? null : 'qr')"
+                  matTooltip="Scan QR sticker with camera"
+                  aria-label="Scan QR sticker with camera"
+                >
+                  <mat-icon>qr_code_scanner</mat-icon>
+                </button>
+              </mat-form-field>
+            </div>
+          }
+
+          <div class="media-capture-row">
+            <input
+              #itemPhotoInput
+              type="file"
+              accept="image/*"
+              capture="environment"
+              class="hidden-file-input"
+              (change)="onPhotoCaptured($event)"
+            />
+            <button mat-stroked-button type="button" (click)="itemPhotoInput.click()">
+              <mat-icon>add_a_photo</mat-icon>
+              <span>{{
+                capturedPhotoFile() ? capturedPhotoFile()!.name : 'Attach Camera Photo'
+              }}</span>
+            </button>
+
+            @if (lookupThumbnailUrl()) {
+              <mat-checkbox
+                [checked]="importLookupThumbnail()"
+                (change)="importLookupThumbnail.set($event.checked)"
+              >
+                Auto-import product photo
+              </mat-checkbox>
+            }
+          </div>
+
+          <div class="action-submit-bar">
+            <button
+              mat-flat-button
+              color="primary"
+              type="submit"
+              class="submit-button"
+              [disabled]="form.invalid || isSaving()"
+            >
+              <mat-icon>add_circle</mat-icon>
+              <span>Save &amp; Add Next (Enter)</span>
+            </button>
+          </div>
+        </form>
       </div>
-    } @else {
-      <div class="form-row">
-        <mat-form-field
-          appearance="outline"
-          class="half-field compact-mat-field"
-          subscriptSizing="dynamic"
-        >
-          <mat-label>Brand / Manufacturer</mat-label>
-          <input matInput formControlName="brand" placeholder="e.g. Milwaukee" maxlength="100" />
-        </mat-form-field>
+    </mat-tab>
 
-        <mat-form-field
-          appearance="outline"
-          class="half-field compact-mat-field"
-          subscriptSizing="dynamic"
-        >
-          <mat-label>Model #</mat-label>
+    <mat-tab>
+      <ng-template mat-tab-label>
+        <span data-testid="rapid-ai-tab">AI Photo Scan</span>
+      </ng-template>
+      <div class="ai-scan-tab-body" data-testid="ai-photo-scan-panel">
+        @if (visionStatus() && !visionStatus()!.enabled) {
+          <div class="vision-config-hint">
+            <mat-icon>smart_toy</mat-icon>
+            <div>
+              <strong>AI Photo Vision is currently disabled</strong>
+              <p>
+                {{ visionStatus()!.message }}
+                Set <code>AiVision:Provider</code> to <code>OpenAiCompatible</code> (Ollama/OpenAI)
+                or <code>Gemini</code> to unlock bin and receipt extraction.
+              </p>
+            </div>
+          </div>
+        }
+
+        <div class="vision-upload-actions">
           <input
-            matInput
-            formControlName="modelNumber"
-            placeholder="e.g. 2853-20"
-            maxlength="100"
+            #binPhotoInput
+            type="file"
+            accept="image/*"
+            capture="environment"
+            class="hidden-file-input"
+            (change)="onVisionPhotoSelected($event, 'bin')"
           />
-        </mat-form-field>
+          <input
+            #receiptPhotoInput
+            type="file"
+            accept="image/*"
+            capture="environment"
+            class="hidden-file-input"
+            (change)="onVisionPhotoSelected($event, 'receipt')"
+          />
 
-        <mat-form-field
-          appearance="outline"
-          class="half-field compact-mat-field"
-          subscriptSizing="dynamic"
-        >
-          <mat-label>QR Sticker Token</mat-label>
-          <input matInput formControlName="bindQrToken" placeholder="QR-xxxx" maxlength="64" />
-          <mat-icon matSuffix matTooltip="Bind sticker immediately">qr_code_2</mat-icon>
-        </mat-form-field>
+          <button
+            mat-flat-button
+            color="primary"
+            type="button"
+            data-testid="ai-bin-scan-btn"
+            [disabled]="visionScanning()"
+            (click)="binPhotoInput.click()"
+          >
+            <mat-icon>inventory_2</mat-icon>
+            <span>Dump-a-Bin Photo Scan</span>
+          </button>
+
+          <button
+            mat-stroked-button
+            type="button"
+            data-testid="ai-receipt-scan-btn"
+            [disabled]="visionScanning()"
+            (click)="receiptPhotoInput.click()"
+          >
+            <mat-icon>receipt_long</mat-icon>
+            <span>Receipt / Packaging Scan</span>
+          </button>
+
+          @if (visionScanning()) {
+            <mat-progress-spinner diameter="22" mode="indeterminate" />
+          }
+        </div>
+
+        @if (aiReviewRows().length > 0) {
+          <div class="ai-review-list">
+            @for (row of aiReviewRows(); track $index) {
+              <div class="ai-review-row">
+                <mat-checkbox
+                  [checked]="row.checked"
+                  (change)="toggleAiRowChecked($index, $event.checked)"
+                  [attr.aria-label]="'Include ' + row.item.name"
+                />
+                <input
+                  type="text"
+                  class="review-name-input"
+                  [(ngModel)]="row.item.name"
+                  placeholder="Item Name"
+                />
+                <input
+                  type="number"
+                  class="review-qty-input"
+                  min="1"
+                  [(ngModel)]="row.item.suggestedQuantity"
+                  aria-label="Quantity"
+                />
+                <input
+                  type="text"
+                  class="review-brand-input"
+                  [(ngModel)]="row.item.brand"
+                  placeholder="Brand"
+                />
+              </div>
+            }
+
+            <div class="ai-commit-bar">
+              <button
+                mat-flat-button
+                color="primary"
+                type="button"
+                data-testid="commit-ai-batch-btn"
+                [disabled]="visionCommitting()"
+                (click)="commitAiBatch()"
+              >
+                <mat-icon>check_circle</mat-icon>
+                <span>Commit Selected to Locked Bin</span>
+              </button>
+            </div>
+          </div>
+        }
       </div>
-    }
-
-    <div class="action-submit-bar">
-      <button
-        mat-flat-button
-        color="primary"
-        type="submit"
-        class="submit-button"
-        [disabled]="form.invalid || isSaving()"
-      >
-        <mat-icon>add_circle</mat-icon>
-        <span>Save &amp; Add Next (Enter)</span>
-      </button>
-    </div>
-  </form>
+    </mat-tab>
+  </mat-tab-group>
 
   <mat-divider></mat-divider>
 

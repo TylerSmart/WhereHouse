@@ -1,0 +1,143 @@
+<section class="pinboard-card" data-testid="location-map-view">
+  <header class="pinboard-header">
+    <div class="pinboard-title-group">
+      <mat-icon class="header-icon">pin_drop</mat-icon>
+      <div>
+        <h4 class="pinboard-title">2D Visual Pinboard &mdash; {{ parentNode().name }}</h4>
+        <p class="pinboard-subtitle">
+          @if (editMode()) {
+            Select a child below, then click anywhere on the photo or drag a pin to position it.
+          } @else {
+            Click any pin on the photo to jump directly into that rack, shelf, or bin.
+          }
+        </p>
+      </div>
+    </div>
+
+    <div class="pinboard-controls">
+      @if (savingPin()) {
+        <mat-spinner diameter="20"></mat-spinner>
+      }
+      <button
+        type="button"
+        [attr.data-testid]="'toggle-pin-edit-btn'"
+        [color]="editMode() ? 'primary' : undefined"
+        [class.editing]="editMode()"
+        mat-stroked-button
+        (click)="toggleEditMode()"
+      >
+        <mat-icon>{{ editMode() ? 'check' : 'edit_location_alt' }}</mat-icon>
+        <span>{{ editMode() ? 'Done Editing Pins' : 'Edit Pins' }}</span>
+      </button>
+    </div>
+  </header>
+
+  @if (editMode()) {
+    <div class="pin-palette" role="region" aria-label="Child locations to pin">
+      @for (child of childNodes(); track child.id) {
+        <div
+          class="palette-chip-wrap"
+          [class.active-target]="selectedChildToPlaceId() === child.id"
+          [class.is-pinned]="child.mapPinX !== null && child.mapPinX !== undefined"
+        >
+          <button
+            type="button"
+            class="palette-chip-btn"
+            (click)="selectTargetForPlacement(child.id)"
+          >
+            <mat-icon>{{
+              child.icon ||
+                (child.nodeType === LocationNodeTypes.MovableContainer
+                  ? 'inventory_2'
+                  : 'location_on')
+            }}</mat-icon>
+            <span class="chip-code">{{ child.shortCode }}</span>
+            <span class="chip-name">{{ child.name }}</span>
+          </button>
+          @if (child.mapPinX !== null && child.mapPinX !== undefined) {
+            <button
+              type="button"
+              mat-icon-button
+              class="unpin-mini-btn compact-icon-btn"
+              (click)="unpinNode($event, child)"
+              matTooltip="Remove pin"
+              [attr.aria-label]="'Remove pin for ' + child.name"
+            >
+              <mat-icon>close</mat-icon>
+            </button>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  <div
+    #mapStage
+    class="pinboard-stage"
+    [class.edit-active]="editMode()"
+    [attr.tabindex]="editMode() ? 0 : null"
+    (click)="onStageClick($event)"
+    (keydown.enter)="onStageKeydown($event)"
+    (keydown.space)="onStageKeydown($event)"
+    role="img"
+    [attr.aria-label]="'Visual pinboard map for ' + parentNode().name"
+  >
+    <app-auth-image
+      [src]="coverPhotoUrl()"
+      [alt]="'Cover photo map for ' + parentNode().name"
+      imgClass="pinboard-bg-img"
+      fallbackIcon="photo"
+    />
+
+    @for (pin of pinnedChildren(); track pin.id) {
+      <button
+        type="button"
+        class="map-pin-btn"
+        [attr.data-testid]="'map-pin-' + pin.shortCode"
+        [class.editable]="editMode()"
+        [class.dragging]="draggingNodeId() === pin.id"
+        [class.selected-for-edit]="editMode() && selectedChildToPlaceId() === pin.id"
+        [class.highlighted]="highlightNodeId() === pin.id"
+        [style.left.%]="getPinXPercent(pin)"
+        [style.top.%]="getPinYPercent(pin)"
+        (click)="onPinClick($event, pin)"
+        (pointerdown)="onPinPointerDown($event, pin)"
+        (pointermove)="onPinPointerMove($event, pin)"
+        (pointerup)="onPinPointerUp($event, pin)"
+        [matTooltip]="
+          pin.name + ' (' + pin.shortCode + ') — ' + getNodeDisplayCount(pin) + ' item(s)'
+        "
+        [attr.aria-label]="'Open ' + pin.name + ' pin'"
+      >
+        <span
+          class="pin-dot"
+          [style.border-color]="pin.primaryColor || 'var(--mat-sys-on-primary)'"
+        >
+          <mat-icon>{{
+            pin.icon ||
+              (pin.nodeType === LocationNodeTypes.MovableContainer ? 'inventory_2' : 'location_on')
+          }}</mat-icon>
+        </span>
+        <span class="pin-label-pill">
+          <span class="pin-code">{{ pin.shortCode }}</span>
+          <span class="pin-name">{{ pin.name }}</span>
+          @if (getNodeDisplayCount(pin) > 0) {
+            <span class="pin-count">{{ getNodeDisplayCount(pin) }}</span>
+          }
+        </span>
+      </button>
+    }
+
+    @if (pinnedChildren().length === 0) {
+      <div class="pinboard-empty-overlay">
+        <span>
+          {{
+            editMode()
+              ? 'Click anywhere on this photo to drop your first pin'
+              : 'No pins placed yet — click "Edit Pins" to map shelves or bins onto this photo'
+          }}
+        </span>
+      </div>
+    }
+  </div>
+</section>

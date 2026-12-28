@@ -3,11 +3,20 @@
     <div>
       <h3>External Outbound Channels &amp; Digests</h3>
       <p>
-        Configure webhooks and messaging (ntfy, Slack, Discord, Pushover, SMTP) and dispatch an
-        on-demand digest.
+        Configure webhooks and messaging (ntfy, Slack, Discord, Pushover, SMTP, HMAC Webhooks) and
+        dispatch an on-demand digest.
       </p>
     </div>
     <div class="channels-header-actions">
+      <button
+        mat-stroked-button
+        type="button"
+        (click)="haSnippetOpen.set(!haSnippetOpen())"
+        data-testid="ha-snippet-toggle"
+      >
+        <mat-icon>home_iot_device</mat-icon>
+        <span>Home Assistant</span>
+      </button>
       <button
         mat-stroked-button
         type="button"
@@ -48,6 +57,9 @@
             <mat-option [value]="NotificationChannelTypes.DiscordWebhook"
               >Discord Webhook</mat-option
             >
+            <mat-option [value]="NotificationChannelTypes.GenericWebhook"
+              >Generic Webhook (JSON + HMAC)</mat-option
+            >
             <mat-option [value]="NotificationChannelTypes.Pushover">Pushover</mat-option>
             <mat-option [value]="NotificationChannelTypes.SmtpEmail">Email (SMTP)</mat-option>
           </mat-select>
@@ -62,7 +74,8 @@
         @if (
           newChannelType === NotificationChannelTypes.Ntfy ||
           newChannelType === NotificationChannelTypes.SlackWebhook ||
-          newChannelType === NotificationChannelTypes.DiscordWebhook
+          newChannelType === NotificationChannelTypes.DiscordWebhook ||
+          newChannelType === NotificationChannelTypes.GenericWebhook
         ) {
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="col-span-2">
             <mat-label>Webhook / Endpoint URL</mat-label>
@@ -74,8 +87,22 @@
                   ? 'https://discord.com/api/webhooks/...'
                   : newChannelType === NotificationChannelTypes.SlackWebhook
                     ? 'https://hooks.slack.com/services/...'
-                    : 'https://ntfy.sh/...'
+                    : newChannelType === NotificationChannelTypes.GenericWebhook
+                      ? 'https://homeassistant.local:8123/api/webhook/...'
+                      : 'https://ntfy.sh/...'
               "
+            />
+          </mat-form-field>
+        }
+
+        @if (newChannelType === NotificationChannelTypes.GenericWebhook) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="col-span-2">
+            <mat-label>Optional HMAC Signing Secret (X-WhereHouse-Signature)</mat-label>
+            <input
+              matInput
+              type="password"
+              [(ngModel)]="newAccessTokenOrKey"
+              placeholder="Leave blank to send unsigned JSON events"
             />
           </mat-form-field>
         }
@@ -109,6 +136,26 @@
           Save Channel
         </button>
       </div>
+    </div>
+  }
+
+  @if (haSnippetOpen()) {
+    <div class="ha-snippet-card" data-testid="ha-yaml-snippet">
+      <div class="ha-snippet-header">
+        <div>
+          <h4>Home Assistant REST Sensor</h4>
+          <p>
+            Create a Personal Access Token in the <strong>MCP Tokens</strong> tab, then paste this
+            into <code>configuration.yaml</code>. Events also fire in real time to any Generic
+            Webhook channel.
+          </p>
+        </div>
+        <button mat-stroked-button type="button" (click)="copyHomeAssistantYaml()">
+          <mat-icon>content_copy</mat-icon>
+          <span>Copy YAML</span>
+        </button>
+      </div>
+      <pre class="ha-yaml-pre"><code>{{ homeAssistantYamlSnippet }}</code></pre>
     </div>
   }
 

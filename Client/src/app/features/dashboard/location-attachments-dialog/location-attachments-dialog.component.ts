@@ -14,6 +14,8 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { LocationNodeDto } from '../../../core/models/location.models';
 import { LocationService } from '../../../core/services/location/location.service';
+import { AuthMediaService } from '../../../core/services/media/auth-media.service';
+import { AuthImageComponent } from '../../../shared/components/auth-image/auth-image.component';
 
 export interface LocationAttachmentsDialogData {
   location: LocationNodeDto;
@@ -29,6 +31,7 @@ export interface LocationAttachmentsDialogData {
     MatDividerModule,
     MatTooltipModule,
     MatProgressSpinnerModule,
+    AuthImageComponent,
   ],
   selector: 'app-location-attachments-dialog',
   templateUrl: './location-attachments-dialog.component.html',
@@ -38,13 +41,18 @@ export class LocationAttachmentsDialogComponent {
   protected readonly data = inject<LocationAttachmentsDialogData>(MAT_DIALOG_DATA);
   protected readonly dialogRef = inject(MatDialogRef<LocationAttachmentsDialogComponent>);
   private readonly locationService = inject(LocationService);
+  private readonly authMediaService = inject(AuthMediaService);
   private readonly snackBar = inject(MatSnackBar);
 
   protected readonly location = signal<LocationNodeDto>(this.data.location);
   protected readonly processing = signal(false);
 
   coverPhotoUrl(): string {
-    return this.locationService.getCoverPhotoUrl(this.location().id);
+    return this.locationService.getCoverPhotoUrl(
+      this.location().id,
+      false,
+      this.location().coverAttachmentId,
+    );
   }
 
   onFileSelected(event: Event): void {
@@ -58,6 +66,7 @@ export class LocationAttachmentsDialogComponent {
 
     this.locationService.uploadCoverPhoto(this.location().id, file).subscribe({
       next: (updated) => {
+        this.authMediaService.invalidatePrefix(`/locations/${this.location().id}/cover-photo`);
         this.location.set(updated);
         this.processing.set(false);
         this.snackBar.open('Cover photo uploaded successfully!', 'Close', { duration: 3000 });
@@ -79,6 +88,7 @@ export class LocationAttachmentsDialogComponent {
     this.processing.set(true);
     this.locationService.deleteCoverPhoto(this.location().id).subscribe({
       next: (updated) => {
+        this.authMediaService.invalidatePrefix(`/locations/${this.location().id}/cover-photo`);
         this.location.set(updated);
         this.processing.set(false);
         this.snackBar.open('Cover photo removed.', 'Close', { duration: 3000 });

@@ -29,19 +29,15 @@
       nested containers.
     </p>
 
-    <mat-form-field appearance="outline" class="full-width">
-      <mat-label>Select Destination Location</mat-label>
-      <mat-select [(value)]="selectedParentId">
-        <mat-option [value]="null">
-          <em>🏠 Top-Level (Root Location)</em>
-        </mat-option>
-        @for (target of data.availableTargets; track target.id) {
-          <mat-option [value]="target.id">
-            <span class="target-option-path"> [{{ target.shortCode }}] {{ target.fullPath }} </span>
-          </mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
+    <app-searchable-select
+      data-testid="move-destination-select"
+      label="Select Destination Location"
+      placeholder="Search locations..."
+      [options]="targetOptions"
+      [(ngModel)]="selectedTargetValue"
+      [clearable]="false"
+      class="full-width"
+    />
   </div>
 </mat-dialog-content>
 

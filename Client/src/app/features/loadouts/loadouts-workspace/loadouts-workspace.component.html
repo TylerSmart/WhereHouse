@@ -90,26 +90,15 @@
             <input matInput [(ngModel)]="newLoadoutDesc" placeholder="Purpose or context" />
           </mat-form-field>
 
-          <mat-form-field
-            appearance="outline"
-            class="full-width compact-mat-field"
-            subscriptSizing="dynamic"
-          >
-            <mat-label>Add Items</mat-label>
-            <mat-select
-              [(ngModel)]="selectedItemIds"
-              multiple
-              placeholder="Select items to include"
-            >
-              @for (itm of availableItems(); track itm.id) {
-                <mat-option [value]="itm.id">
-                  [{{ itm.shortCode }}] {{ itm.name }} ({{
-                    itm.homeLocationFullPath || 'Unassigned'
-                  }})
-                </mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
+          <app-searchable-select
+            class="full-width"
+            data-testid="loadout-items-select"
+            label="Add Items"
+            placeholder="Select items to include"
+            [options]="itemOptions()"
+            [multiple]="true"
+            [(ngModel)]="selectedItemIds"
+          />
 
           <div class="form-actions">
             <button mat-stroked-button type="button" (click)="toggleCreatingNew()">Cancel</button>
@@ -247,6 +236,15 @@
                       <ul class="stop-items">
                         @for (li of stop.items; track li.id) {
                           <li class="stop-item">
+                            @if (li.primaryPhotoAttachmentId) {
+                              <app-auth-image
+                                class="item-mini-thumb"
+                                [src]="getItemThumbnailUrl(li.itemId, li.primaryPhotoAttachmentId)"
+                                [alt]="li.itemName"
+                                imgClass="item-mini-thumb-img"
+                                fallbackIcon="inventory_2"
+                              />
+                            }
                             <span class="item-id">[{{ li.itemShortCode }}]</span>
                             <span class="item-label">{{ li.itemName }}</span>
                             <span class="qty"
@@ -385,6 +383,15 @@
                 <div class="group-items">
                   @for (item of group.items; track item.id) {
                     <div class="cart-item-row">
+                      @if (item.primaryPhotoAttachmentId) {
+                        <app-auth-image
+                          class="item-mini-thumb"
+                          [src]="getItemThumbnailUrl(item.id, item.primaryPhotoAttachmentId)"
+                          [alt]="item.name"
+                          imgClass="item-mini-thumb-img"
+                          fallbackIcon="inventory_2"
+                        />
+                      }
                       <span class="code">[{{ item.shortCode }}]</span>
                       <span class="name">{{ item.name }}</span>
                       <button
@@ -461,6 +468,15 @@
             <article class="loan-card" [class.overdue]="itm.isOverdueLoan">
               <div class="loan-details">
                 <div class="loan-title-row">
+                  @if (itm.primaryPhotoAttachmentId) {
+                    <app-auth-image
+                      class="item-mini-thumb"
+                      [src]="getItemThumbnailUrl(itm.id, itm.primaryPhotoAttachmentId)"
+                      [alt]="itm.name"
+                      imgClass="item-mini-thumb-img"
+                      fallbackIcon="inventory_2"
+                    />
+                  }
                   <span class="code">[{{ itm.shortCode }}]</span>
                   <strong class="name">{{ itm.name }}</strong>
                   @if (itm.isOverdueLoan) {

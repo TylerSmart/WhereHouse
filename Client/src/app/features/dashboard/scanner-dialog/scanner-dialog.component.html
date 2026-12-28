@@ -36,22 +36,14 @@
         </ng-template>
 
         <div class="tab-content">
-          <!-- Camera / Video Feed Area (Optional toggle) -->
+          <!-- Camera / Video Feed Area (Universal BarcodeDetector + ZXing) -->
           @if (cameraActive()) {
-            <div class="camera-viewport">
-              <video #videoElement autoplay playsinline muted></video>
-              <div class="scanner-laser-line"></div>
-              <button
-                mat-mini-fab
-                color="warn"
-                class="camera-stop-btn"
-                (click)="stopCamera()"
-                matTooltip="Stop Camera"
-                aria-label="Stop Camera"
-              >
-                <mat-icon>videocam_off</mat-icon>
-              </button>
-            </div>
+            <app-camera-barcode-scanner
+              mode="single"
+              label="Scan QR sticker or retail barcode"
+              (codeScanned)="onTab1CameraScanned($event)"
+              (closed)="cameraActive.set(false)"
+            />
           }
 
           <!-- Scan Input Bar -->
@@ -69,8 +61,10 @@
             @if (!cameraActive()) {
               <button
                 mat-icon-button
+                class="compact-icon-btn"
                 color="primary"
-                (click)="startCamera()"
+                type="button"
+                (click)="cameraActive.set(true)"
                 matTooltip="Use Device Camera"
                 aria-label="Use Device Camera"
               >
@@ -172,6 +166,15 @@
                                 [class.item-dimmed-out]="itm.status === 1 || itm.status === 2"
                               >
                                 <div class="item-info">
+                                  @if (getItemThumbnailUrl(itm); as thumbUrl) {
+                                    <app-auth-image
+                                      class="xray-item-thumb"
+                                      [src]="thumbUrl"
+                                      [alt]="itm.name"
+                                      imgClass="xray-item-thumb-img"
+                                      fallbackIcon="inventory_2"
+                                    />
+                                  }
                                   <span class="item-code">{{ itm.shortCode }}</span>
                                   <span class="item-name">{{ itm.name }}</span>
                                   @if (itm.brand) {
@@ -234,7 +237,17 @@
                     <div class="resolution-card item-card">
                       <div class="card-header">
                         <div class="entity-badge">
-                          <mat-icon class="item-icon">category</mat-icon>
+                          @if (getItemThumbnailUrl(itm); as thumbUrl) {
+                            <app-auth-image
+                              class="scanner-item-hero-thumb"
+                              [src]="thumbUrl"
+                              [alt]="itm.name"
+                              imgClass="scanner-item-hero-thumb-img"
+                              fallbackIcon="category"
+                            />
+                          } @else {
+                            <mat-icon class="item-icon">category</mat-icon>
+                          }
                           <div class="entity-title-group">
                             <div class="entity-codes">
                               <span class="badge-code">{{ itm.shortCode }}</span>
@@ -333,68 +346,121 @@
                     </div>
 
                     <div class="binding-form">
-                      <mat-form-field appearance="outline">
-                        <mat-label>Bind Target Type</mat-label>
-                        <mat-select
-                          [ngModel]="bindTargetType()"
-                          (ngModelChange)="bindTargetType.set($event); bindTargetId.set('')"
+                      <div class="bind-mode-toggle-row">
+                        <button
+                          type="button"
+                          [attr.data-testid]="'bind-existing-toggle'"
+                          [class.active-mode]="bindMode() === 'existing'"
+                          mat-stroked-button
+                          (click)="bindMode.set('existing')"
                         >
-                          <mat-option [value]="TargetTypes.LocationNode">
-                            Movable Container or Location
-                          </mat-option>
-                          <mat-option [value]="TargetTypes.Item"> Inventory Item </mat-option>
-                        </mat-select>
-                      </mat-form-field>
+                          <mat-icon>link</mat-icon>
+                          <span>Bind Existing</span>
+                        </button>
+                        <button
+                          type="button"
+                          [attr.data-testid]="'create-and-bind-toggle'"
+                          [class.active-mode]="bindMode() === 'create'"
+                          mat-stroked-button
+                          (click)="bindMode.set('create')"
+                        >
+                          <mat-icon>add_box</mat-icon>
+                          <span>Create New &amp; Bind</span>
+                        </button>
+                      </div>
 
-                      @if (bindTargetType() === TargetTypes.LocationNode) {
+                      @if (bindMode() === 'existing') {
                         <mat-form-field appearance="outline">
-                          <mat-label>Select Container / Location</mat-label>
+                          <mat-label>Bind Target Type</mat-label>
                           <mat-select
-                            [ngModel]="bindTargetId()"
-                            (ngModelChange)="bindTargetId.set($event)"
+                            [ngModel]="bindTargetType()"
+                            (ngModelChange)="bindTargetType.set($event); bindTargetId.set('')"
                           >
-                            @for (loc of data.availableLocations; track loc.id) {
-                              <mat-option [value]="loc.id">
-                                {{ loc.shortCode }} — {{ loc.name }} ({{ loc.fullPath }})
-                              </mat-option>
-                            }
+                            <mat-option [value]="TargetTypes.LocationNode">
+                              Movable Container or Location
+                            </mat-option>
+                            <mat-option [value]="TargetTypes.Item"> Inventory Item </mat-option>
                           </mat-select>
                         </mat-form-field>
+
+                        <app-searchable-select
+                          data-testid="scanner-bind-target-select"
+                          [label]="
+                            bindTargetType() === TargetTypes.LocationNode
+                              ? 'Select Container / Location'
+                              : 'Select Item'
+                          "
+                          placeholder="Search target..."
+                          [options]="bindTargetOptions()"
+                          [ngModel]="bindTargetId()"
+                          (ngModelChange)="bindTargetId.set($event || '')"
+                        />
+
+                        <mat-form-field appearance="outline">
+                          <mat-label>Label Note (Optional)</mat-label>
+                          <input
+                            matInput
+                            placeholder="e.g. Blue Bin Lid sticker"
+                            [ngModel]="bindLabelNote()"
+                            (ngModelChange)="bindLabelNote.set($event)"
+                          />
+                        </mat-form-field>
+
+                        <button
+                          mat-flat-button
+                          color="primary"
+                          [disabled]="!bindTargetId() || isBinding()"
+                          (click)="executeBind()"
+                        >
+                          <mat-icon>link</mat-icon>
+                          Bind Sticker to Selected Entity
+                        </button>
                       } @else {
                         <mat-form-field appearance="outline">
-                          <mat-label>Select Item</mat-label>
+                          <mat-label>Entity Kind</mat-label>
                           <mat-select
-                            [ngModel]="bindTargetId()"
-                            (ngModelChange)="bindTargetId.set($event)"
+                            [ngModel]="createEntityKind()"
+                            (ngModelChange)="createEntityKind.set($event)"
                           >
-                            @for (itm of data.availableItems; track itm.id) {
-                              <mat-option [value]="itm.id">
-                                {{ itm.shortCode }} — {{ itm.name }} ({{ itm.brand || 'No Brand' }})
-                              </mat-option>
-                            }
+                            <mat-option value="container">Movable Container / Tote</mat-option>
+                            <mat-option value="location">Fixed Location / Shelf</mat-option>
+                            <mat-option value="item">Inventory Item</mat-option>
                           </mat-select>
                         </mat-form-field>
-                      }
 
-                      <mat-form-field appearance="outline">
-                        <mat-label>Label Note (Optional)</mat-label>
-                        <input
-                          matInput
-                          placeholder="e.g. Blue Bin Lid sticker"
-                          [ngModel]="bindLabelNote()"
-                          (ngModelChange)="bindLabelNote.set($event)"
+                        <mat-form-field appearance="outline">
+                          <mat-label>Name</mat-label>
+                          <input
+                            matInput
+                            data-testid="create-bind-name-input"
+                            placeholder="e.g. Holiday Decor Tote #3"
+                            [ngModel]="createEntityName()"
+                            (ngModelChange)="createEntityName.set($event)"
+                          />
+                        </mat-form-field>
+
+                        <app-searchable-select
+                          [label]="
+                            createEntityKind() === 'item' ? 'Home Location' : 'Parent Location'
+                          "
+                          placeholder="Top-Level (Root Location)"
+                          [options]="destinationParentOptions()"
+                          [ngModel]="createParentLocationId()"
+                          (ngModelChange)="createParentLocationId.set($event)"
                         />
-                      </mat-form-field>
 
-                      <button
-                        mat-flat-button
-                        color="primary"
-                        [disabled]="!bindTargetId() || isBinding()"
-                        (click)="executeBind()"
-                      >
-                        <mat-icon>link</mat-icon>
-                        Bind Sticker to Selected Entity
-                      </button>
+                        <button
+                          mat-flat-button
+                          color="primary"
+                          type="button"
+                          data-testid="create-and-bind-submit-btn"
+                          [disabled]="!createEntityName().trim() || isBinding()"
+                          (click)="executeCreateAndBind()"
+                        >
+                          <mat-icon>add_link</mat-icon>
+                          <span>Create &amp; Bind Sticker</span>
+                        </button>
+                      }
                     </div>
                   </div>
                 }
@@ -436,19 +502,26 @@
         <div class="tab-content audit-tab">
           <!-- Step 1: Destination Selector -->
           <div class="audit-destination-panel">
-            <mat-form-field appearance="outline" class="dest-selector">
-              <mat-label>Destination Location / Shelf</mat-label>
-              <mat-select
-                [ngModel]="auditDestinationId()"
-                (ngModelChange)="auditDestinationId.set($event)"
-              >
-                @for (loc of data.availableLocations; track loc.id) {
-                  <mat-option [value]="loc.id">
-                    {{ loc.shortCode }} — {{ loc.name }} ({{ loc.fullPath }})
-                  </mat-option>
-                }
-              </mat-select>
-            </mat-form-field>
+            <app-searchable-select
+              class="dest-selector"
+              data-testid="scanner-audit-dest-select"
+              label="Destination Location / Shelf"
+              placeholder="Search destination location..."
+              [options]="bindLocationOptions()"
+              [ngModel]="auditDestinationId()"
+              (ngModelChange)="auditDestinationId.set($event || '')"
+            />
+            <button
+              mat-stroked-button
+              type="button"
+              (click)="
+                auditCameraMode.set(auditCameraMode() === 'destination' ? 'none' : 'destination')
+              "
+              matTooltip="Scan destination QR sticker with camera"
+            >
+              <mat-icon>videocam</mat-icon>
+              <span>Scan Dest QR</span>
+            </button>
 
             @if (auditDestination(); as dest) {
               <div class="destination-badge">
@@ -460,6 +533,19 @@
               </div>
             }
           </div>
+
+          @if (auditCameraMode() !== 'none') {
+            <app-camera-barcode-scanner
+              [mode]="auditCameraMode() === 'continuous' ? 'continuous' : 'single'"
+              [label]="
+                auditCameraMode() === 'destination'
+                  ? 'Scan the destination bin/shelf QR sticker'
+                  : 'Continuous audit scan: aim at items/bins one after another'
+              "
+              (codeScanned)="onAuditCameraScanned($event)"
+              (closed)="auditCameraMode.set('none')"
+            />
+          }
 
           <!-- Step 2: Rapid Scan Input Bar -->
           <div class="scan-bar">
@@ -474,6 +560,20 @@
               (keydown.enter)="executeAuditScan()"
               [disabled]="!auditDestinationId()"
             />
+            <button
+              mat-icon-button
+              type="button"
+              class="compact-icon-btn"
+              color="primary"
+              [disabled]="!auditDestinationId()"
+              (click)="
+                auditCameraMode.set(auditCameraMode() === 'continuous' ? 'none' : 'continuous')
+              "
+              matTooltip="Continuous Camera Audit Scan"
+              aria-label="Continuous Camera Audit Scan"
+            >
+              <mat-icon>videocam</mat-icon>
+            </button>
             <button
               mat-flat-button
               color="primary"

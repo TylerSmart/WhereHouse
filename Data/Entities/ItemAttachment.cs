@@ -20,6 +20,10 @@ public sealed class ItemAttachment : IAuditable
 
     public string StorageRelativePath { get; set; } = string.Empty;
 
+    public string? ThumbnailRelativePath { get; set; }
+
+    public string? ThumbnailContentType { get; set; }
+
     public string? Notes { get; set; }
 
     public string? ExtractedText { get; set; }

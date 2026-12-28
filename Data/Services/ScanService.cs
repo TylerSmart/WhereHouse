@@ -522,48 +522,13 @@ public sealed class ScanService(
         LocationNode node,
         Guid userId,
         IReadOnlyDictionary<Guid, LocationNode> allLocations
-    )
-    {
-        var current = node;
-        while (current is not null)
-        {
-            if (current.IsPrivate && current.OwnerId != userId)
-            {
-                return false;
-            }
-
-            if (!current.ParentId.HasValue)
-            {
-                break;
-            }
-
-            allLocations.TryGetValue(current.ParentId.Value, out current);
-        }
-
-        return true;
-    }
+    ) => ItemAccessHelper.IsLocationAccessible(node, userId, allLocations);
 
     private static bool IsItemAccessible(
         InventoryItem item,
         Guid userId,
         IReadOnlyDictionary<Guid, LocationNode> allLocations
-    )
-    {
-        if (item.IsPrivate && item.OwnerId != userId)
-        {
-            return false;
-        }
-
-        if (
-            item.HomeLocationId.HasValue
-            && allLocations.TryGetValue(item.HomeLocationId.Value, out var loc)
-        )
-        {
-            return IsLocationAccessible(loc, userId, allLocations);
-        }
-
-        return true;
-    }
+    ) => ItemAccessHelper.IsItemAccessible(item, userId, allLocations);
 
     private static string ResolveFullPath(
         LocationNode node,

@@ -17,7 +17,8 @@ public sealed record BarcodeProductLookupDto(
     ItemType SuggestedItemType = ItemType.Unique,
     string? SuggestedUnit = null,
     Guid? ExistingItemId = null,
-    string? ExistingItemShortCode = null
+    string? ExistingItemShortCode = null,
+    string? ThumbnailUrl = null
 );
 
 public sealed record RapidIntakeItemRequest(
@@ -37,7 +38,8 @@ public sealed record RapidIntakeItemRequest(
     IReadOnlyList<string>? Tags = null,
     decimal? PurchasePrice = null,
     bool IsPrivate = false,
-    [MaxLength(64)] string? BindQrToken = null
+    [MaxLength(64)] string? BindQrToken = null,
+    [MaxLength(1000)] string? ImportThumbnailUrl = null
 );
 
 public sealed record RapidBatchIntakeRequest(

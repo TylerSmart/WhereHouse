@@ -111,10 +111,29 @@ public sealed class McpServerIntegrationTests
         >(StringComparer.Ordinal)
         {
             ["list_locations"] = (true, false, true, false),
+            ["get_location_tree"] = (true, false, true, false),
+            ["create_location"] = (false, false, false, false),
+            ["move_location"] = (false, false, true, false),
+            ["list_categories"] = (true, false, true, false),
+            ["create_category"] = (false, false, false, false),
             ["list_items"] = (true, false, true, false),
             ["get_item"] = (true, false, true, false),
             ["create_item"] = (false, false, false, false),
+            ["update_item"] = (false, false, true, false),
+            ["adjust_item_quantity"] = (false, false, false, false),
+            ["batch_create_items"] = (false, false, false, false),
             ["search_inventory"] = (true, false, true, false),
+            ["checkout_item"] = (false, false, false, false),
+            ["return_item"] = (false, false, false, false),
+            ["list_loadouts"] = (true, false, true, false),
+            ["checkout_loadout"] = (false, false, false, false),
+            ["return_loadout"] = (false, false, false, false),
+            ["get_action_center_overview"] = (true, false, true, false),
+            ["list_maintenance_schedules"] = (true, false, true, false),
+            ["complete_maintenance_task"] = (false, false, false, false),
+            ["read_item_attachment_text"] = (true, false, true, false),
+            ["stage_or_archive_item"] = (false, false, false, false),
+            ["restore_archived_item"] = (false, false, true, false),
         };
 
         Assert.HasCount(expectedAnnotations.Count, tools);
@@ -149,11 +168,33 @@ public sealed class McpServerIntegrationTests
             );
         }
 
+        // Execute location, category, item update, quantity adjust, checkout/return, overview & lifecycle tools
+        var locRes = await mcpClient.CallToolAsync(
+            "create_location",
+            new Dictionary<string, object?> { ["name"] = "MCP Garage Shelf" }
+        );
+        Assert.AreNotEqual(true, locRes.IsError);
+        using var locDoc = JsonDocument.Parse(((TextContentBlock)locRes.Content[0]).Text);
+        var locId = locDoc.RootElement.GetProperty("id").GetGuid();
+
+        var catRes = await mcpClient.CallToolAsync(
+            "create_category",
+            new Dictionary<string, object?> { ["name"] = "MCP Precision Tools" }
+        );
+        Assert.AreNotEqual(true, catRes.IsError);
+        using var catDoc = JsonDocument.Parse(((TextContentBlock)catRes.Content[0]).Text);
+        var catId = catDoc.RootElement.GetProperty("id").GetGuid();
+
+        var treeRes = await mcpClient.CallToolAsync("get_location_tree");
+        Assert.AreNotEqual(true, treeRes.IsError);
+        StringAssert.Contains(((TextContentBlock)treeRes.Content[0]).Text, "MCP Garage Shelf");
+
         var createResult = await mcpClient.CallToolAsync(
             "create_item",
             new Dictionary<string, object?>
             {
                 ["name"] = "MCP Torque Wrench",
+                ["homeLocationId"] = locId,
                 ["description"] = "Created over Streamable HTTP MCP",
                 ["quantity"] = 2,
             }
@@ -162,6 +203,53 @@ public sealed class McpServerIntegrationTests
         var createdJson = ((TextContentBlock)createResult.Content[0]).Text;
         using var createdDoc = JsonDocument.Parse(createdJson);
         var itemId = createdDoc.RootElement.GetProperty("id").GetGuid();
+
+        var updateRes = await mcpClient.CallToolAsync(
+            "update_item",
+            new Dictionary<string, object?>
+            {
+                ["itemId"] = itemId,
+                ["categoryId"] = catId,
+                ["brand"] = "Tekton",
+            }
+        );
+        Assert.AreNotEqual(true, updateRes.IsError);
+        StringAssert.Contains(((TextContentBlock)updateRes.Content[0]).Text, "Tekton");
+
+        var adjRes = await mcpClient.CallToolAsync(
+            "adjust_item_quantity",
+            new Dictionary<string, object?> { ["itemId"] = itemId, ["delta"] = 3 }
+        );
+        Assert.AreNotEqual(true, adjRes.IsError);
+        using var adjDoc = JsonDocument.Parse(((TextContentBlock)adjRes.Content[0]).Text);
+        Assert.AreEqual(5m, adjDoc.RootElement.GetProperty("currentQuantity").GetDecimal());
+
+        var coRes = await mcpClient.CallToolAsync(
+            "checkout_item",
+            new Dictionary<string, object?> { ["itemId"] = itemId, ["projectOrNote"] = "Brake job" }
+        );
+        Assert.AreNotEqual(true, coRes.IsError);
+
+        var retRes = await mcpClient.CallToolAsync(
+            "return_item",
+            new Dictionary<string, object?> { ["itemId"] = itemId, ["returnNote"] = "Cleaned" }
+        );
+        Assert.AreNotEqual(true, retRes.IsError);
+
+        var overviewRes = await mcpClient.CallToolAsync("get_action_center_overview");
+        Assert.AreNotEqual(true, overviewRes.IsError);
+
+        var archiveRes = await mcpClient.CallToolAsync(
+            "stage_or_archive_item",
+            new Dictionary<string, object?> { ["itemId"] = itemId, ["action"] = "archive" }
+        );
+        Assert.AreNotEqual(true, archiveRes.IsError);
+
+        var restoreRes = await mcpClient.CallToolAsync(
+            "restore_archived_item",
+            new Dictionary<string, object?> { ["itemId"] = itemId }
+        );
+        Assert.AreNotEqual(true, restoreRes.IsError);
 
         var listResult = await mcpClient.CallToolAsync("list_items");
         Assert.AreNotEqual(true, listResult.IsError);
@@ -188,6 +276,54 @@ public sealed class McpServerIntegrationTests
         var itemsAfter = await _client.GetFromJsonAsync<List<ItemDto>>("/api/items");
         Assert.IsNotNull(itemsAfter);
         Assert.IsTrue(itemsAfter.Any(i => i.Id == itemId));
+
+        // Verify strict privacy isolation via MCP: User B creates a private item; User A's MCP client is denied
+        var ownerToken = await RegisterSecondUserTokenAsync(
+            "mcp-private-owner@example.com",
+            "mcpprivateowner",
+            "Password123!"
+        );
+        using var ownerClient = _factory.CreateClient();
+        ownerClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            ownerToken
+        );
+        var privateResp = await ownerClient.PostAsJsonAsync(
+            "/api/items",
+            new CreateItemRequest(Name: "Secret Private Safe", IsPrivate: true)
+        );
+        privateResp.EnsureSuccessStatusCode();
+        var privateItem = await privateResp.Content.ReadFromJsonAsync<ItemDto>();
+        Assert.IsNotNull(privateItem);
+
+        var stolenGet = await mcpClient.CallToolAsync(
+            "get_item",
+            new Dictionary<string, object?> { ["itemId"] = privateItem.Id }
+        );
+        Assert.IsTrue(stolenGet.IsError ?? false);
+
+        var stolenAttachments = await mcpClient.CallToolAsync(
+            "read_item_attachment_text",
+            new Dictionary<string, object?> { ["itemId"] = privateItem.Id }
+        );
+        Assert.IsTrue(stolenAttachments.IsError ?? false);
+    }
+
+    private async Task<string> RegisterSecondUserTokenAsync(
+        string email,
+        string username,
+        string password
+    )
+    {
+        using var regClient = _factory.CreateClient();
+        var response = await regClient.PostAsJsonAsync(
+            "/api/auth/register",
+            new RegisterRequest(email, username, password)
+        );
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        var auth = await response.Content.ReadFromJsonAsync<AuthResponse>();
+        Assert.IsNotNull(auth);
+        return auth.Token;
     }
 
     private async Task<AuthResponse> RegisterAndAuthorizeAsync(

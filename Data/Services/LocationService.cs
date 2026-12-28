@@ -8,8 +8,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace App.Data.Services;
 
-public sealed class LocationService(AppDbContext dbContext, IFileStorageService fileStorageService)
-    : ILocationService
+public sealed class LocationService(
+    AppDbContext dbContext,
+    IFileStorageService fileStorageService,
+    IImageProcessingService? imageProcessingService = null
+) : ILocationService
 {
     public async Task<IReadOnlyList<LocationTreeNodeDto>> GetLocationTreeAsync(
         Guid userId,
@@ -24,6 +27,11 @@ public sealed class LocationService(AppDbContext dbContext, IFileStorageService 
         var accessibleNodes = allNodesList.Where(n => IsAccessible(n, userId, allNodes)).ToList();
 
         var nodesByParent = accessibleNodes.ToLookup(n => n.ParentId);
+        var itemCounts = await BuildDirectAccessibleItemCountsAsync(
+            accessibleNodes,
+            userId,
+            cancellationToken
+        );
 
         List<LocationTreeNodeDto> BuildTree(Guid? parentId)
         {
@@ -35,6 +43,9 @@ public sealed class LocationService(AppDbContext dbContext, IFileStorageService 
                 .Select(c =>
                 {
                     var (fullPath, _) = ResolvePathAndBreadcrumbs(c, allNodes);
+                    var childDtos = BuildTree(c.Id);
+                    var directItems = itemCounts.GetValueOrDefault(c.Id, 0);
+                    var subtreeItems = directItems + childDtos.Sum(ch => ch.TotalSubtreeItemCount);
                     return new LocationTreeNodeDto(
                         c.Id,
                         c.ParentId,
@@ -49,8 +60,12 @@ public sealed class LocationService(AppDbContext dbContext, IFileStorageService 
                         c.IsPrivate,
                         c.OwnerId,
                         fullPath,
-                        BuildTree(c.Id),
-                        c.CoverAttachmentId?.ToString()
+                        childDtos,
+                        c.CoverAttachmentId?.ToString(),
+                        c.MapPinX,
+                        c.MapPinY,
+                        directItems,
+                        subtreeItems
                     );
                 })
                 .ToList();
@@ -93,28 +108,12 @@ public sealed class LocationService(AppDbContext dbContext, IFileStorageService 
             .GroupBy(n => n.ParentId!.Value)
             .ToDictionary(g => g.Key, g => g.Count());
 
-        var allItems = await dbContext
-            .InventoryItems.AsNoTracking()
-            .Select(i => new
-            {
-                i.Id,
-                i.HomeLocationId,
-                i.IsPrivate,
-                i.OwnerId,
-                i.Status,
-            })
-            .ToListAsync(cancellationToken);
-
-        var accessibleLocationIds = new HashSet<Guid>(accessibleNodes.Select(n => n.Id));
-        var itemCounts = allItems
-            .Where(i =>
-                i.HomeLocationId.HasValue
-                && accessibleLocationIds.Contains(i.HomeLocationId.Value)
-                && (!i.IsPrivate || i.OwnerId == userId)
-                && i.Status != ItemStatus.Archived
-            )
-            .GroupBy(i => i.HomeLocationId!.Value)
-            .ToDictionary(g => g.Key, g => g.Count());
+        var itemCounts = await BuildDirectAccessibleItemCountsAsync(
+            accessibleNodes,
+            userId,
+            cancellationToken
+        );
+        var subtreeItemCounts = ComputeSubtreeItemCounts(accessibleNodes, itemCounts);
 
         IEnumerable<LocationNode> filtered = accessibleNodes;
 
@@ -173,7 +172,10 @@ public sealed class LocationService(AppDbContext dbContext, IFileStorageService 
 
             var count = childCounts.GetValueOrDefault(node.Id, 0);
             var itemsInside = itemCounts.GetValueOrDefault(node.Id, 0);
-            resultList.Add(MapToDto(node, fullPath, breadcrumbs, count, itemsInside));
+            var subtreeInside = subtreeItemCounts.GetValueOrDefault(node.Id, itemsInside);
+            resultList.Add(
+                MapToDto(node, fullPath, breadcrumbs, count, itemsInside, subtreeInside)
+            );
         }
 
         return resultList
@@ -208,15 +210,15 @@ public sealed class LocationService(AppDbContext dbContext, IFileStorageService 
         var childCount = allNodesList.Count(n =>
             n.ParentId == id && IsAccessible(n, userId, allNodes)
         );
-        var itemCount = await dbContext.InventoryItems.CountAsync(
-            i =>
-                i.HomeLocationId == id
-                && (!i.IsPrivate || i.OwnerId == userId)
-                && i.Status != ItemStatus.Archived,
+        var accessibleNodes = allNodesList.Where(n => IsAccessible(n, userId, allNodes)).ToList();
+        var (itemCount, subtreeItemCount) = await CountAccessibleItemsForSubtreeAsync(
+            userId,
+            id,
+            accessibleNodes,
             cancellationToken
         );
 
-        return MapToDto(node, fullPath, breadcrumbs, childCount, itemCount);
+        return MapToDto(node, fullPath, breadcrumbs, childCount, itemCount, subtreeItemCount);
     }
 
     public async Task<LocationNodeDto> CreateLocationNodeAsync(
@@ -393,16 +395,24 @@ public sealed class LocationService(AppDbContext dbContext, IFileStorageService 
         await dbContext.SaveChangesAsync(cancellationToken);
 
         allNodes[trackedNode.Id] = trackedNode;
+        var accessibleNodes = allNodesList.Where(n => IsAccessible(n, userId, allNodes)).ToList();
         var (fullPath, breadcrumbs) = ResolvePathAndBreadcrumbs(trackedNode, allNodes);
-        var childCount = allNodesList.Count(n =>
-            n.ParentId == id && IsAccessible(n, userId, allNodes)
-        );
-        var itemCount = await dbContext.InventoryItems.CountAsync(
-            i => i.HomeLocationId == id && (!i.IsPrivate || i.OwnerId == userId),
+        var childCount = accessibleNodes.Count(n => n.ParentId == id);
+        var (itemCount, subtreeItemCount) = await CountAccessibleItemsForSubtreeAsync(
+            userId,
+            id,
+            accessibleNodes,
             cancellationToken
         );
 
-        return MapToDto(trackedNode, fullPath, breadcrumbs, childCount, itemCount);
+        return MapToDto(
+            trackedNode,
+            fullPath,
+            breadcrumbs,
+            childCount,
+            itemCount,
+            subtreeItemCount
+        );
     }
 
     public async Task<LocationNodeDto?> MoveLocationNodeAsync(
@@ -481,16 +491,114 @@ public sealed class LocationService(AppDbContext dbContext, IFileStorageService 
         await dbContext.SaveChangesAsync(cancellationToken);
 
         allNodes[trackedNode.Id] = trackedNode;
+        var updatedNodesList = allNodes.Values.ToList();
+        var accessibleNodes = updatedNodesList
+            .Where(n => IsAccessible(n, userId, allNodes))
+            .ToList();
         var (fullPath, breadcrumbs) = ResolvePathAndBreadcrumbs(trackedNode, allNodes);
-        var childCount = allNodesList.Count(n =>
-            n.ParentId == id && IsAccessible(n, userId, allNodes)
-        );
-        var itemCount = await dbContext.InventoryItems.CountAsync(
-            i => i.HomeLocationId == id && (!i.IsPrivate || i.OwnerId == userId),
+        var childCount = accessibleNodes.Count(n => n.ParentId == id);
+        var (itemCount, subtreeItemCount) = await CountAccessibleItemsForSubtreeAsync(
+            userId,
+            id,
+            accessibleNodes,
             cancellationToken
         );
 
-        return MapToDto(trackedNode, fullPath, breadcrumbs, childCount, itemCount);
+        return MapToDto(
+            trackedNode,
+            fullPath,
+            breadcrumbs,
+            childCount,
+            itemCount,
+            subtreeItemCount
+        );
+    }
+
+    public async Task<LocationNodeDto?> UpdateLocationPinAsync(
+        Guid userId,
+        Guid id,
+        UpdateLocationPinRequest request,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var allNodesList = await dbContext
+            .LocationNodes.AsNoTracking()
+            .ToListAsync(cancellationToken);
+        var allNodes = allNodesList.ToDictionary(n => n.Id);
+
+        if (!allNodes.TryGetValue(id, out var existing))
+        {
+            return null;
+        }
+
+        if (!IsAccessible(existing, userId, allNodes))
+        {
+            throw new ForbiddenException();
+        }
+
+        if (!existing.ParentId.HasValue)
+        {
+            throw new ArgumentException("Root locations cannot be pinned onto a parent map.");
+        }
+
+        if (request.MapPinX is null != request.MapPinY is null)
+        {
+            throw new ArgumentException(
+                "Both MapPinX and MapPinY must be provided together, or both null to clear the pin."
+            );
+        }
+
+        if (request.MapPinX is double x && request.MapPinY is double y)
+        {
+            if (
+                double.IsNaN(x)
+                || double.IsInfinity(x)
+                || double.IsNaN(y)
+                || double.IsInfinity(y)
+                || x < 0.0
+                || x > 1.0
+                || y < 0.0
+                || y > 1.0
+            )
+            {
+                throw new ArgumentException(
+                    "Pin coordinates must be normalized values between 0.0 and 1.0."
+                );
+            }
+        }
+
+        var tracked = await dbContext.LocationNodes.FirstOrDefaultAsync(
+            n => n.Id == id,
+            cancellationToken
+        );
+        if (tracked is null)
+        {
+            return null;
+        }
+
+        tracked.MapPinX = request.MapPinX;
+        tracked.MapPinY = request.MapPinY;
+        tracked.ModifiedAt = DateTimeOffset.UtcNow;
+        tracked.ModifiedBy = userId.ToString();
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        allNodes[tracked.Id] = tracked;
+        var accessibleNodes = allNodes
+            .Values.Where(n => IsAccessible(n, userId, allNodes))
+            .ToList();
+        var (fullPath, breadcrumbs) = ResolvePathAndBreadcrumbs(tracked, allNodes);
+        var childCount = accessibleNodes.Count(n => n.ParentId == id);
+        var (itemCount, subtreeItemCount) = await CountAccessibleItemsForSubtreeAsync(
+            userId,
+            id,
+            accessibleNodes,
+            cancellationToken
+        );
+
+        return MapToDto(tracked, fullPath, breadcrumbs, childCount, itemCount, subtreeItemCount);
     }
 
     public async Task<bool> DeleteLocationNodeAsync(
@@ -692,14 +800,52 @@ public sealed class LocationService(AppDbContext dbContext, IFileStorageService 
             }
         }
 
-        var stored = await fileStorageService.SaveFileAsync(
-            fileStream,
-            fileName,
-            cancellationToken
-        );
+        if (!string.IsNullOrWhiteSpace(node.CoverThumbnailRelativePath))
+        {
+            try
+            {
+                await fileStorageService.DeleteFileAsync(
+                    node.CoverThumbnailRelativePath,
+                    cancellationToken
+                );
+            }
+            catch
+            {
+                // Ignore cleanup error of previous thumbnail
+            }
+        }
+
+        using var ms = new MemoryStream();
+        await fileStream.CopyToAsync(ms, cancellationToken);
+        var bytes = ms.ToArray();
+        ms.Position = 0;
+
+        var stored = await fileStorageService.SaveFileAsync(ms, fileName, cancellationToken);
+
+        string? thumbRelativePath = null;
+        if (imageProcessingService is not null)
+        {
+            var thumb = await imageProcessingService.TryGenerateThumbnailAsync(
+                bytes,
+                contentType,
+                cancellationToken: cancellationToken
+            );
+            if (thumb is not null)
+            {
+                await using var thumbMs = new MemoryStream(thumb.Bytes);
+                var baseName = Path.GetFileNameWithoutExtension(fileName);
+                var storedThumb = await fileStorageService.SaveFileAsync(
+                    thumbMs,
+                    $"{baseName}_cover_thumb{thumb.FileExtension}",
+                    cancellationToken
+                );
+                thumbRelativePath = storedThumb.StorageRelativePath;
+            }
+        }
 
         node.CoverAttachmentId = Guid.NewGuid();
         node.CoverPhotoRelativePath = stored.StorageRelativePath;
+        node.CoverThumbnailRelativePath = thumbRelativePath;
         node.CoverPhotoContentType = string.IsNullOrWhiteSpace(contentType)
             ? "image/jpeg"
             : contentType;
@@ -708,19 +854,25 @@ public sealed class LocationService(AppDbContext dbContext, IFileStorageService 
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
+        var accessibleNodes = allNodes
+            .Values.Where(n => IsAccessible(n, userId, allNodes))
+            .ToList();
         var (fullPath, breadcrumbs) = ResolvePathAndBreadcrumbs(node, allNodes);
-        var childCount = allNodes.Values.Count(c => c.ParentId == node.Id);
-        var itemCount = await dbContext.InventoryItems.CountAsync(
-            i => i.HomeLocationId == node.Id,
+        var childCount = accessibleNodes.Count(c => c.ParentId == node.Id);
+        var (itemCount, subtreeItemCount) = await CountAccessibleItemsForSubtreeAsync(
+            userId,
+            node.Id,
+            accessibleNodes,
             cancellationToken
         );
 
-        return MapToDto(node, fullPath, breadcrumbs, childCount, itemCount);
+        return MapToDto(node, fullPath, breadcrumbs, childCount, itemCount, subtreeItemCount);
     }
 
     public async Task<(Stream Content, string ContentType, string FileName)?> GetCoverPhotoAsync(
         Guid userId,
         Guid locationId,
+        bool thumbnail = false,
         CancellationToken cancellationToken = default
     )
     {
@@ -738,6 +890,20 @@ public sealed class LocationService(AppDbContext dbContext, IFileStorageService 
         if (!IsAccessible(node, userId, allNodes))
         {
             throw new ForbiddenException();
+        }
+
+        if (thumbnail && !string.IsNullOrWhiteSpace(node.CoverThumbnailRelativePath))
+        {
+            var thumbStream = await fileStorageService.OpenReadAsync(
+                node.CoverThumbnailRelativePath,
+                cancellationToken
+            );
+            if (thumbStream is not null)
+            {
+                var thumbName =
+                    $"{Path.GetFileNameWithoutExtension(node.CoverPhotoRelativePath)}.webp";
+                return (thumbStream, "image/webp", thumbName);
+            }
         }
 
         var stream = await fileStorageService.OpenReadAsync(
@@ -792,22 +958,157 @@ public sealed class LocationService(AppDbContext dbContext, IFileStorageService 
             }
         }
 
+        if (!string.IsNullOrWhiteSpace(node.CoverThumbnailRelativePath))
+        {
+            try
+            {
+                await fileStorageService.DeleteFileAsync(
+                    node.CoverThumbnailRelativePath,
+                    cancellationToken
+                );
+            }
+            catch
+            {
+                // Ignore cleanup error
+            }
+        }
+
         node.CoverAttachmentId = null;
         node.CoverPhotoRelativePath = null;
+        node.CoverThumbnailRelativePath = null;
         node.CoverPhotoContentType = null;
         node.ModifiedAt = DateTimeOffset.UtcNow;
         node.ModifiedBy = userId.ToString();
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
+        var accessibleNodes = allNodes
+            .Values.Where(n => IsAccessible(n, userId, allNodes))
+            .ToList();
         var (fullPath, breadcrumbs) = ResolvePathAndBreadcrumbs(node, allNodes);
-        var childCount = allNodes.Values.Count(c => c.ParentId == node.Id);
-        var itemCount = await dbContext.InventoryItems.CountAsync(
-            i => i.HomeLocationId == node.Id,
+        var childCount = accessibleNodes.Count(c => c.ParentId == node.Id);
+        var (itemCount, subtreeItemCount) = await CountAccessibleItemsForSubtreeAsync(
+            userId,
+            node.Id,
+            accessibleNodes,
             cancellationToken
         );
 
-        return MapToDto(node, fullPath, breadcrumbs, childCount, itemCount);
+        return MapToDto(node, fullPath, breadcrumbs, childCount, itemCount, subtreeItemCount);
+    }
+
+    private async Task<Dictionary<Guid, int>> BuildDirectAccessibleItemCountsAsync(
+        IReadOnlyCollection<LocationNode> accessibleNodes,
+        Guid userId,
+        CancellationToken cancellationToken
+    )
+    {
+        var accessibleLocationIds = new HashSet<Guid>(accessibleNodes.Select(n => n.Id));
+        var allItems = await dbContext
+            .InventoryItems.AsNoTracking()
+            .Where(i => i.HomeLocationId.HasValue && i.Status != ItemStatus.Archived)
+            .Select(i => new
+            {
+                i.HomeLocationId,
+                i.IsPrivate,
+                i.OwnerId,
+                i.SharedWithUserIdsJson,
+            })
+            .ToListAsync(cancellationToken);
+
+        return allItems
+            .Where(i =>
+                accessibleLocationIds.Contains(i.HomeLocationId!.Value)
+                && ItemAccessHelper.IsItemDirectlyAccessible(
+                    i.IsPrivate,
+                    i.OwnerId,
+                    i.SharedWithUserIdsJson,
+                    userId
+                )
+            )
+            .GroupBy(i => i.HomeLocationId!.Value)
+            .ToDictionary(g => g.Key, g => g.Count());
+    }
+
+    private static Dictionary<Guid, int> ComputeSubtreeItemCounts(
+        IReadOnlyCollection<LocationNode> accessibleNodes,
+        IReadOnlyDictionary<Guid, int> directCounts
+    )
+    {
+        var childrenLookup = accessibleNodes
+            .Where(n => n.ParentId.HasValue)
+            .GroupBy(n => n.ParentId!.Value)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.Id).ToList());
+
+        var totals = new Dictionary<Guid, int>();
+
+        int SumSubtree(Guid nodeId)
+        {
+            if (totals.TryGetValue(nodeId, out var existing))
+            {
+                return existing;
+            }
+
+            var sum = directCounts.GetValueOrDefault(nodeId, 0);
+            if (childrenLookup.TryGetValue(nodeId, out var children))
+            {
+                foreach (var childId in children)
+                {
+                    sum += SumSubtree(childId);
+                }
+            }
+
+            totals[nodeId] = sum;
+            return sum;
+        }
+
+        foreach (var node in accessibleNodes)
+        {
+            SumSubtree(node.Id);
+        }
+
+        return totals;
+    }
+
+    private async Task<(int DirectCount, int SubtreeCount)> CountAccessibleItemsForSubtreeAsync(
+        Guid userId,
+        Guid locationId,
+        IReadOnlyCollection<LocationNode> accessibleNodes,
+        CancellationToken cancellationToken
+    )
+    {
+        var descendantIds = GetSubtreeIds(locationId, accessibleNodes);
+        descendantIds.Add(locationId);
+
+        var items = await dbContext
+            .InventoryItems.AsNoTracking()
+            .Where(i =>
+                i.HomeLocationId.HasValue
+                && descendantIds.Contains(i.HomeLocationId.Value)
+                && i.Status != ItemStatus.Archived
+            )
+            .Select(i => new
+            {
+                i.HomeLocationId,
+                i.IsPrivate,
+                i.OwnerId,
+                i.SharedWithUserIdsJson,
+            })
+            .ToListAsync(cancellationToken);
+
+        var accessible = items
+            .Where(i =>
+                ItemAccessHelper.IsItemDirectlyAccessible(
+                    i.IsPrivate,
+                    i.OwnerId,
+                    i.SharedWithUserIdsJson,
+                    userId
+                )
+            )
+            .ToList();
+
+        var directCount = accessible.Count(i => i.HomeLocationId == locationId);
+        return (directCount, accessible.Count);
     }
 
     private static LocationNodeDto MapToDto(
@@ -815,7 +1116,8 @@ public sealed class LocationService(AppDbContext dbContext, IFileStorageService 
         string fullPath,
         IReadOnlyList<LocationBreadcrumbDto> breadcrumbs,
         int childCount,
-        int itemCount
+        int itemCount,
+        int totalSubtreeItemCount = 0
     ) =>
         new(
             node.Id,
@@ -837,6 +1139,9 @@ public sealed class LocationService(AppDbContext dbContext, IFileStorageService 
             itemCount,
             node.CreatedAt,
             node.ModifiedAt,
-            node.CoverAttachmentId?.ToString()
+            node.CoverAttachmentId?.ToString(),
+            node.MapPinX,
+            node.MapPinY,
+            totalSubtreeItemCount
         );
 }

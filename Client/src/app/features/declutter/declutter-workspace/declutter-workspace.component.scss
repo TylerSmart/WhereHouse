@@ -129,6 +129,16 @@
   gap: 0.3rem;
 }
 
+.item-row-thumb {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+  display: block;
+  border: 1px solid var(--mat-sys-outline-variant);
+}
+
 .item-header-line {
   display: flex;
   align-items: center;

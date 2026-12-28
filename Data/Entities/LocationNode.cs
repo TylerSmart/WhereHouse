@@ -40,7 +40,13 @@ public sealed class LocationNode : IAuditable
 
     public string? CoverPhotoRelativePath { get; set; }
 
+    public string? CoverThumbnailRelativePath { get; set; }
+
     public string? CoverPhotoContentType { get; set; }
+
+    public double? MapPinX { get; set; }
+
+    public double? MapPinY { get; set; }
 
     public Guid OwnerId { get; set; }
 

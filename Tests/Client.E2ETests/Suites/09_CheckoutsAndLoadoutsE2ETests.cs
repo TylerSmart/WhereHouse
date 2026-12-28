@@ -278,13 +278,13 @@ public class CheckoutsAndLoadoutsE2ETests : WhereHouseE2ETestBase
         var nameInput = workspace.Locator("input[placeholder*='Weekend Camping']");
         await nameInput.FillAsync($"Camping Essentials_{suffix}");
 
-        // Select items in dropdown
-        var itemSelect = workspace.Locator("mat-select[placeholder='Select items to include']");
-        await itemSelect.ClickAsync();
+        // Select items in searchable multi-select dropdown
+        var itemSelectInput = workspace.GetByTestId("loadout-items-select").Locator("input");
+        await itemSelectInput.ClickAsync();
 
-        var opt1 = Page.Locator("mat-option", new() { HasText = item1.Name });
+        var opt1 = Page.Locator("mat-option", new() { HasText = item1.Name }).First;
         await opt1.ClickAsync();
-        var opt2 = Page.Locator("mat-option", new() { HasText = item2.Name });
+        var opt2 = Page.Locator("mat-option", new() { HasText = item2.Name }).First;
         await opt2.ClickAsync();
 
         // Close select dropdown

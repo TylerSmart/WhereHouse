@@ -22,9 +22,15 @@ import {
   UpsertLoadoutItemRequest,
 } from '../../../core/models/checkout-loadout.models';
 import { ItemDto, ItemStatuses, ItemTypes } from '../../../core/models/item.models';
+import { AttachmentService } from '../../../core/services/attachment/attachment.service';
 import { CheckoutLoadoutService } from '../../../core/services/checkout-loadout/checkout-loadout.service';
 import { ItemService } from '../../../core/services/item/item.service';
 import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
+import { AuthImageComponent } from '../../../shared/components/auth-image/auth-image.component';
+import {
+  SearchableSelectComponent,
+  SearchableSelectOption,
+} from '../../../shared/components/searchable-select/searchable-select.component';
 
 export type LoadoutsWorkspaceTab = 'loadouts' | 'cart' | 'loans';
 
@@ -45,10 +51,13 @@ export type LoadoutsWorkspaceTab = 'loadouts' | 'cart' | 'loans';
     MatDividerModule,
     MatExpansionModule,
     MatSlideToggleModule,
+    AuthImageComponent,
+    SearchableSelectComponent,
   ],
 })
 export class LoadoutsWorkspaceComponent implements OnInit {
   private readonly checkoutLoadoutService = inject(CheckoutLoadoutService);
+  private readonly attachmentService = inject(AttachmentService);
   private readonly itemService = inject(ItemService);
   private readonly shellCoordinator = inject(ShellCoordinatorService);
   private readonly route = inject(ActivatedRoute);
@@ -68,6 +77,13 @@ export class LoadoutsWorkspaceComponent implements OnInit {
   readonly activeLoans = signal<ItemDto[]>([]);
   readonly cartItems = this.checkoutLoadoutService.cartItems;
   readonly availableItems = computed(() => this.shellCoordinator.allItems());
+  readonly itemOptions = computed<SearchableSelectOption<string>[]>(() =>
+    this.availableItems().map((itm) => ({
+      value: itm.id,
+      label: `[${itm.shortCode}] ${itm.name}`,
+      sublabel: itm.homeLocationFullPath || 'Unassigned',
+    })),
+  );
 
   readonly creatingNew = signal(false);
   newLoadoutName = '';
@@ -392,5 +408,14 @@ export class LoadoutsWorkspaceComponent implements OnInit {
           });
         },
       });
+  }
+
+  getItemThumbnailUrl(itemId: string, attachmentId?: string | null): string | null {
+    if (!attachmentId) {
+      return null;
+    }
+    return this.attachmentService.getAttachmentContentUrl(itemId, attachmentId, {
+      thumbnail: true,
+    });
   }
 }

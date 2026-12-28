@@ -23,6 +23,7 @@ export class ShellCoordinatorService {
 
   readonly refreshRequested$ = new Subject<void>();
   readonly selectLocationRequested$ = new Subject<string>();
+  readonly viewItemRequested$ = new Subject<ItemDto>();
   readonly editItemRequested$ = new Subject<ItemDto>();
   readonly openItemAttachmentsRequested$ = new Subject<ItemDto>();
   readonly printLabelsRequested$ = new Subject<PrintableLabelItem[]>();
@@ -55,6 +56,10 @@ export class ShellCoordinatorService {
   selectLocation(locationId: string): void {
     this.activeLocationId.set(locationId);
     this.selectLocationRequested$.next(locationId);
+  }
+
+  viewItem(item: ItemDto): void {
+    this.viewItemRequested$.next(item);
   }
 
   editItem(item: ItemDto): void {

@@ -121,8 +121,9 @@ public class LocationsAndContainersE2ETests : WhereHouseE2ETestBase
         await Page.GotoAsync($"{Fixture.RootUri}/?nodeId={container.Id}");
         await Page.WaitForSelectorAsync(".selected-node-banner");
 
-        // Open Photos dialog
-        await Page.Locator(".banner-actions button", new() { HasText = "Photos" }).ClickAsync();
+        // Open Photos dialog via overflow menu
+        await Page.GetByTestId("banner-more-actions-btn").ClickAsync();
+        await Page.Locator(".cdk-overlay-pane button", new() { HasText = "Photos" }).ClickAsync();
         var photoDialog = await WaitForActiveDialogAsync(Page);
 
         var tempImg = Path.Combine(Path.GetTempPath(), $"test_cover_{suffix}.png");
@@ -219,8 +220,10 @@ public class LocationsAndContainersE2ETests : WhereHouseE2ETestBase
             var bannerThumb = Page.Locator(".banner-cover-photo");
             await Expect(bannerThumb).ToBeVisibleAsync();
 
-            // Re-open and delete photo
-            await Page.Locator(".banner-actions button", new() { HasText = "Photos" }).ClickAsync();
+            // Re-open via overflow menu and delete photo
+            await Page.GetByTestId("banner-more-actions-btn").ClickAsync();
+            await Page.Locator(".cdk-overlay-pane button", new() { HasText = "Photos" })
+                .ClickAsync();
             photoDialog = await WaitForActiveDialogAsync(Page);
 
             Page.Dialog += async (_, d) => await d.AcceptAsync();
@@ -264,14 +267,16 @@ public class LocationsAndContainersE2ETests : WhereHouseE2ETestBase
         await Page.GotoAsync($"{Fixture.RootUri}/?nodeId={child.Id}");
         await Page.WaitForSelectorAsync(".selected-node-banner");
 
-        // Click Move in banner
-        await Page.Locator(".banner-actions button", new() { HasText = "Move" }).ClickAsync();
+        // Click Move via overflow menu in banner
+        await Page.GetByTestId("banner-more-actions-btn").ClickAsync();
+        await Page.Locator(".cdk-overlay-pane button", new() { HasText = "Move" }).ClickAsync();
         var moveDialog = await WaitForActiveDialogAsync(Page);
 
-        // Select new parent from dropdown
-        var destSelect = moveDialog.Locator("mat-select");
-        await destSelect.ClickAsync(new() { Force = true });
-        var parentOption = Page.Locator("mat-option", new() { HasText = parent.Name });
+        // Select new parent from searchable dropdown
+        var destInput = moveDialog.GetByTestId("move-destination-select").Locator("input");
+        await destInput.ClickAsync();
+        await destInput.FillAsync(parent.Name);
+        var parentOption = Page.Locator("mat-option", new() { HasText = parent.Name }).First;
         await parentOption.ClickAsync();
 
         // Confirm Move
@@ -300,8 +305,9 @@ public class LocationsAndContainersE2ETests : WhereHouseE2ETestBase
         await Page.GotoAsync($"{Fixture.RootUri}/?nodeId={location.Id}");
         await Page.WaitForSelectorAsync(".selected-node-banner");
 
-        // Click delete button in banner
-        await Page.Locator(".banner-actions button:has(mat-icon:text('delete'))").ClickAsync();
+        // Click delete via overflow menu in banner
+        await Page.GetByTestId("banner-more-actions-btn").ClickAsync();
+        await Page.Locator(".cdk-overlay-pane button:has(mat-icon:text('delete'))").ClickAsync();
         var confirmDialog = await WaitForActiveDialogAsync(Page);
 
         // Confirm delete

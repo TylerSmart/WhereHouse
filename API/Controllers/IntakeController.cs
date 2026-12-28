@@ -14,7 +14,8 @@ namespace App.API.Controllers;
 [Authorize]
 public sealed class IntakeController(
     IBarcodeLookupService barcodeLookupService,
-    IRapidIntakeService rapidIntakeService
+    IRapidIntakeService rapidIntakeService,
+    IVisionIntakeService? visionIntakeService = null
 ) : ControllerBase
 {
     private Guid CurrentUserId =>
@@ -74,6 +75,28 @@ public sealed class IntakeController(
             );
             return StatusCode(StatusCodes.Status201Created, item);
         }
+        catch (DomainValidationException ex)
+        {
+            return BadRequest(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = ex.Title,
+                    Detail = ex.Message,
+                }
+            );
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = "Invalid Request",
+                    Detail = ex.Message,
+                }
+            );
+        }
         catch (NotFoundException ex)
         {
             return NotFound(
@@ -131,6 +154,28 @@ public sealed class IntakeController(
             );
             return Ok(result);
         }
+        catch (DomainValidationException ex)
+        {
+            return BadRequest(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = ex.Title,
+                    Detail = ex.Message,
+                }
+            );
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = "Invalid Request",
+                    Detail = ex.Message,
+                }
+            );
+        }
         catch (NotFoundException ex)
         {
             return NotFound(
@@ -166,5 +211,106 @@ public sealed class IntakeController(
                 }
             );
         }
+    }
+
+    [HttpGet("vision/status")]
+    [ProducesResponseType(typeof(VisionStatusDto), StatusCodes.Status200OK)]
+    public IActionResult GetVisionStatus()
+    {
+        if (visionIntakeService is null)
+        {
+            return Ok(
+                new VisionStatusDto(
+                    false,
+                    "Disabled",
+                    null,
+                    "Vision intake service is not configured."
+                )
+            );
+        }
+
+        return Ok(visionIntakeService.GetStatus());
+    }
+
+    [HttpPost("vision/bin-scan")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(10 * 1024 * 1024)]
+    [ProducesResponseType(typeof(VisionScanResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public Task<IActionResult> ScanBinPhoto(
+        IFormFile? file,
+        CancellationToken cancellationToken = default
+    ) => AnalyzeVisionPhotoAsync(file, VisionScanMode.BinScan, cancellationToken);
+
+    [HttpPost("vision/receipt-scan")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(10 * 1024 * 1024)]
+    [ProducesResponseType(typeof(VisionScanResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public Task<IActionResult> ScanReceiptOrNameplate(
+        IFormFile? file,
+        [FromQuery] bool nameplate = false,
+        CancellationToken cancellationToken = default
+    ) =>
+        AnalyzeVisionPhotoAsync(
+            file,
+            nameplate ? VisionScanMode.NameplateScan : VisionScanMode.ReceiptScan,
+            cancellationToken
+        );
+
+    private async Task<IActionResult> AnalyzeVisionPhotoAsync(
+        IFormFile? file,
+        VisionScanMode mode,
+        CancellationToken cancellationToken
+    )
+    {
+        if (visionIntakeService is null)
+        {
+            return Ok(
+                new VisionScanResponseDto(
+                    false,
+                    "Disabled",
+                    mode,
+                    [],
+                    "Vision intake service is not configured."
+                )
+            );
+        }
+
+        if (file is null || file.Length == 0)
+        {
+            return BadRequest(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = "Missing Photo",
+                    Detail = "Please upload a non-empty image file.",
+                }
+            );
+        }
+
+        if (file.Length > 8 * 1024 * 1024)
+        {
+            return BadRequest(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = "File Too Large",
+                    Detail = "Photo must be 8 MB or smaller.",
+                }
+            );
+        }
+
+        await using var ms = new MemoryStream();
+        await file.OpenReadStream().CopyToAsync(ms, cancellationToken);
+        var result = await visionIntakeService.AnalyzeImageAsync(
+            ms.ToArray(),
+            file.ContentType,
+            mode,
+            cancellationToken
+        );
+        return Ok(result);
     }
 }

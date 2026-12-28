@@ -32,15 +32,25 @@ import {
   LocationTreeNodeDto,
 } from '../../../core/models/location.models';
 import { CategoryService } from '../../../core/services/category/category.service';
+import { AttachmentService } from '../../../core/services/attachment/attachment.service';
 import { ItemService } from '../../../core/services/item/item.service';
 import { LocationService } from '../../../core/services/location/location.service';
 import { LifecycleService } from '../../../core/services/lifecycle/lifecycle.service';
+import { AuthMediaService } from '../../../core/services/media/auth-media.service';
 import { ShellCoordinatorService } from '../../../core/services/shell/shell-coordinator.service';
 import { AuthService } from '../../../core/services/auth/auth.service';
 import { LabelQueueService } from '../../../core/services/qrcode/label-queue.service';
+import { NfcService } from '../../../core/services/nfc/nfc.service';
+import { OfflineQueueService } from '../../../core/services/offline/offline-queue.service';
+import { AuthImageComponent } from '../../../shared/components/auth-image/auth-image.component';
 import { CategoryManagerDialogComponent } from '../category-manager-dialog/category-manager-dialog.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { ItemAttachmentsDialogComponent } from '../item-attachments-dialog/item-attachments-dialog.component';
+import {
+  ItemDetailDrawerAction,
+  ItemDetailDrawerComponent,
+} from '../item-detail-drawer/item-detail-drawer.component';
+import { LocationMapViewComponent } from '../location-map-view/location-map-view.component';
 import {
   ItemDialogComponent,
   ItemDialogData,
@@ -98,6 +108,8 @@ import { ActionCenterService } from '../../../core/services/action-center/action
     MatDividerModule,
     MatProgressSpinnerModule,
     MatChipsModule,
+    AuthImageComponent,
+    LocationMapViewComponent,
   ],
   selector: 'app-dashboard',
   styleUrl: './dashboard.component.scss',
@@ -106,6 +118,8 @@ import { ActionCenterService } from '../../../core/services/action-center/action
 export class DashboardComponent implements OnInit {
   private readonly locationService = inject(LocationService);
   private readonly categoryService = inject(CategoryService);
+  private readonly attachmentService = inject(AttachmentService);
+  private readonly authMediaService = inject(AuthMediaService);
   private readonly itemService = inject(ItemService);
   private readonly lifecycleService = inject(LifecycleService);
   private readonly dialog = inject(MatDialog);
@@ -116,6 +130,8 @@ export class DashboardComponent implements OnInit {
   private readonly actionCenterService = inject(ActionCenterService);
   private readonly shellCoordinator = inject(ShellCoordinatorService);
   private readonly labelQueueService = inject(LabelQueueService);
+  protected readonly nfcService = inject(NfcService);
+  private readonly offlineQueue = inject(OfflineQueueService);
   private readonly authService = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -141,6 +157,9 @@ export class DashboardComponent implements OnInit {
   protected readonly expandedIds = signal<Set<string>>(new Set());
   protected readonly searchQuery = signal<string>('');
   protected readonly filterType = signal<'all' | 'fixed' | 'container' | 'items'>('all');
+  protected readonly includeSubLocations = signal<boolean>(false);
+  protected readonly treeFilterQuery = signal<string>('');
+  protected readonly showPinboardMap = signal<boolean>(false);
   protected readonly sidebarOpen = this.shellCoordinator.sidebarOpen;
   protected readonly isLoading = signal<boolean>(false);
   protected readonly errorMessage = signal<string | null>(null);
@@ -160,6 +179,7 @@ export class DashboardComponent implements OnInit {
   readonly bulkTagInput = signal<string>('');
 
   readonly draggedNodeId = signal<string | null>(null);
+  readonly draggedItemId = signal<string | null>(null);
   readonly dragOverNodeId = signal<string | null>(null);
 
   protected readonly selectedNode = computed(() => {
@@ -168,6 +188,46 @@ export class DashboardComponent implements OnInit {
       return null;
     }
     return this.allNodes().find((n) => n.id.toLowerCase() === id.toLowerCase()) ?? null;
+  });
+
+  protected readonly childLocationsOfSelected = computed(() => {
+    const id = this.selectedNodeId();
+    if (!id) {
+      return [];
+    }
+    return this.allNodes()
+      .filter((n) => n.parentId?.toLowerCase() === id.toLowerCase())
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  });
+
+  protected readonly hasPinboardEligibleView = computed(() =>
+    Boolean(this.selectedNode()?.coverAttachmentId && this.childLocationsOfSelected().length > 0),
+  );
+
+  protected readonly filteredTreeNodes = computed<LocationTreeNodeDto[]>(() => {
+    const q = this.treeFilterQuery().trim().toLowerCase();
+    const roots = this.treeNodes();
+    if (!q) {
+      return roots;
+    }
+
+    const filterNodes = (nodes: LocationTreeNodeDto[]): LocationTreeNodeDto[] => {
+      const matches: LocationTreeNodeDto[] = [];
+      for (const n of nodes) {
+        const filteredChildren = filterNodes(n.children ?? []);
+        const selfMatches =
+          n.name.toLowerCase().includes(q) || n.shortCode.toLowerCase().includes(q);
+        if (selfMatches || filteredChildren.length > 0) {
+          matches.push({
+            ...n,
+            children: selfMatches && filteredChildren.length === 0 ? n.children : filteredChildren,
+          });
+        }
+      }
+      return matches;
+    };
+
+    return filterNodes(roots);
   });
 
   protected readonly currentBreadcrumbs = computed(() => {
@@ -239,6 +299,9 @@ export class DashboardComponent implements OnInit {
           (i.tags && i.tags.some((t) => t.toLowerCase().includes(query))) ||
           (i.aliases && i.aliases.some((a) => a.toLowerCase().includes(query))),
       );
+    } else if (parentId && this.includeSubLocations()) {
+      const subtreeIds = this.computeSubtreeIds(parentId);
+      list = all.filter((i) => i.homeLocationId !== null && subtreeIds.has(i.homeLocationId));
     } else {
       list = all.filter((i) => i.homeLocationId === parentId);
     }
@@ -280,6 +343,9 @@ export class DashboardComponent implements OnInit {
     this.shellCoordinator.selectLocationRequested$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((id) => this.selectLocationAndExpand(id));
+    this.shellCoordinator.viewItemRequested$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((item) => this.openItemDetailDrawer(item));
     this.shellCoordinator.editItemRequested$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((item) => this.openEditItemDialog(item));
@@ -328,6 +394,9 @@ export class DashboardComponent implements OnInit {
     this.shellCoordinator.openCreateItemRequested$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.openCreateItemDialog());
+    this.offlineQueue.synced$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.refreshAll());
   }
 
   refreshAll(): void {
@@ -429,7 +498,60 @@ export class DashboardComponent implements OnInit {
   }
 
   isExpanded(id: string): boolean {
+    if (this.treeFilterQuery().trim()) {
+      return true;
+    }
     return this.expandedIds().has(id);
+  }
+
+  expandAllTree(): void {
+    const parentIds = new Set<string>();
+    for (const node of this.allNodes()) {
+      if (node.parentId) {
+        parentIds.add(node.parentId);
+      }
+    }
+    this.expandedIds.set(parentIds);
+  }
+
+  collapseAllTree(): void {
+    this.expandedIds.set(new Set());
+  }
+
+  toggleIncludeSubLocations(): void {
+    this.includeSubLocations.update((v) => !v);
+  }
+
+  togglePinboardMap(): void {
+    this.showPinboardMap.update((v) => !v);
+  }
+
+  onPinboardPinsChanged(updated: LocationNodeDto): void {
+    this.allNodes.update((list) => list.map((n) => (n.id === updated.id ? updated : n)));
+  }
+
+  private computeSubtreeIds(rootId: string): Set<string> {
+    const childrenMap = new Map<string, string[]>();
+    for (const n of this.allNodes()) {
+      if (n.parentId) {
+        const list = childrenMap.get(n.parentId) ?? [];
+        list.push(n.id);
+        childrenMap.set(n.parentId, list);
+      }
+    }
+
+    const result = new Set<string>([rootId]);
+    const queue: string[] = [rootId];
+    while (queue.length > 0) {
+      const curr = queue.shift()!;
+      for (const childId of childrenMap.get(curr) ?? []) {
+        if (!result.has(childId)) {
+          result.add(childId);
+          queue.push(childId);
+        }
+      }
+    }
+    return result;
   }
 
   toggleSidebar(): void {
@@ -589,8 +711,17 @@ export class DashboardComponent implements OnInit {
     });
   }
 
-  getCoverPhotoUrl(locationId: string): string {
-    return this.locationService.getCoverPhotoUrl(locationId);
+  getCoverPhotoUrl(locationId: string, versionToken?: string | null): string {
+    return this.locationService.getCoverPhotoUrl(locationId, true, versionToken);
+  }
+
+  getItemThumbnailUrl(item: ItemDto): string | null {
+    if (!item.primaryPhotoAttachmentId) {
+      return null;
+    }
+    return this.attachmentService.getAttachmentContentUrl(item.id, item.primaryPhotoAttachmentId, {
+      thumbnail: true,
+    });
   }
 
   openLocationAttachmentsDialog(node: LocationNodeDto): void {
@@ -603,6 +734,37 @@ export class DashboardComponent implements OnInit {
 
     ref.afterClosed().subscribe((updated) => {
       if (updated) {
+        this.authMediaService.invalidatePrefix(`/locations/${node.id}/cover-photo`);
+        this.refreshAll();
+      }
+    });
+  }
+
+  openItemDetailDrawer(item: ItemDto): void {
+    const ref = this.dialog.open<
+      ItemDetailDrawerComponent,
+      { item: ItemDto },
+      ItemDetailDrawerAction | undefined
+    >(ItemDetailDrawerComponent, {
+      panelClass: 'item-detail-drawer-panel',
+      position: { right: '0', top: '0' },
+      maxWidth: '100vw',
+      autoFocus: 'dialog',
+      data: { item },
+    });
+
+    ref.afterClosed().subscribe((action) => {
+      if (!action) {
+        return;
+      }
+
+      if (action.action === 'editItem') {
+        this.openEditItemDialog(action.item);
+      } else if (action.action === 'selectLocation') {
+        this.selectLocationAndExpand(action.locationId);
+      } else if (action.action === 'printLabel') {
+        this.openLabelGeneratorDialog([action.label]);
+      } else if (action.action === 'mutated') {
         this.refreshAll();
       }
     });
@@ -610,13 +772,32 @@ export class DashboardComponent implements OnInit {
 
   openEditItemById(childId: string): void {
     this.itemService.getItemById(childId).subscribe({
-      next: (item: ItemDto) => this.openEditItemDialog(item),
+      next: (item: ItemDto) => this.openItemDetailDrawer(item),
       error: (err: { error?: { message?: string } }) => {
         this.snackBar.open(err?.error?.message ?? 'Failed to load component item', 'Close', {
           duration: 3000,
         });
       },
     });
+  }
+
+  copyLocationDeepLink(loc: LocationNodeDto): void {
+    void this.nfcService.copyDeepLink(loc.shortCode).then((ok) => {
+      if (ok) {
+        this.snackBar.open(`Copied scan link for ${loc.shortCode}`, 'OK', { duration: 2500 });
+      }
+    });
+  }
+
+  async writeLocationNfcTag(loc: LocationNodeDto): Promise<void> {
+    try {
+      await this.nfcService.writeUrlTag(this.nfcService.getDeepLinkUrl(loc.shortCode));
+      this.snackBar.open(`Wrote NFC tag for ${loc.shortCode}!`, 'OK', { duration: 3000 });
+    } catch (err) {
+      this.snackBar.open(err instanceof Error ? err.message : 'Failed to write NFC tag.', 'Close', {
+        duration: 3500,
+      });
+    }
   }
 
   openCreateItemDialog(homeLocationId?: string | null): void {
@@ -768,6 +949,35 @@ export class DashboardComponent implements OnInit {
 
   adjustItemQuantity(item: ItemDto, change: number, event: MouseEvent): void {
     event.stopPropagation();
+    const nextQty = Math.max(0, item.currentQuantity + change);
+    const applyLocalQty = (qty: number) => {
+      this.items.update((list) =>
+        list.map((i) =>
+          i.id === item.id
+            ? {
+                ...i,
+                currentQuantity: qty,
+                isLowStock: i.minQuantity !== null && qty <= i.minQuantity,
+              }
+            : i,
+        ),
+      );
+    };
+
+    if (!this.offlineQueue.refreshOnlineState()) {
+      void this.offlineQueue.enqueue({
+        kind: 'adjustQuantity',
+        itemId: item.id,
+        itemName: item.name,
+        request: { delta: change },
+      });
+      applyLocalQty(nextQty);
+      this.snackBar.open(`Offline: queued quantity change for "${item.name}".`, 'Close', {
+        duration: 3000,
+      });
+      return;
+    }
+
     this.itemService.adjustQuantity(item.id, { delta: change }).subscribe({
       next: (updated) => {
         this.items.update((list) => list.map((i) => (i.id === updated.id ? updated : i)));
@@ -780,6 +990,20 @@ export class DashboardComponent implements OnInit {
         }
       },
       error: (err) => {
+        if (this.offlineQueue.isNetworkError(err)) {
+          void this.offlineQueue.enqueue({
+            kind: 'adjustQuantity',
+            itemId: item.id,
+            itemName: item.name,
+            request: { delta: change },
+          });
+          applyLocalQty(nextQty);
+          this.snackBar.open(`Offline: queued quantity change for "${item.name}".`, 'Close', {
+            duration: 3000,
+          });
+          return;
+        }
+
         this.snackBar.open(err?.error?.detail || 'Failed to adjust quantity', 'Close', {
           duration: 4000,
         });
@@ -902,25 +1126,52 @@ export class DashboardComponent implements OnInit {
 
   quickReturnItem(item: ItemDto, event?: MouseEvent): void {
     event?.stopPropagation();
-    this.checkoutLoadoutService
-      .returnItem(item.id, {
-        returnNote: 'Returned to home bin from dashboard',
-      })
-      .subscribe({
-        next: (updated) => {
-          this.items.update((list) => list.map((i) => (i.id === updated.id ? updated : i)));
-          this.snackBar.open(
-            `Returned "${updated.name}" to ${updated.homeLocationName || 'home bin'}`,
-            'OK',
-            { duration: 3000 },
-          );
-        },
-        error: (err) => {
-          this.snackBar.open(err?.error?.detail || 'Failed to return item', 'OK', {
-            duration: 4000,
-          });
-        },
+    const request = { returnNote: 'Returned to home bin from dashboard' };
+    const applyLocalReturn = () => {
+      this.items.update((list) => list.map((i) => (i.id === item.id ? { ...i, status: 0 } : i)));
+    };
+
+    if (!this.offlineQueue.refreshOnlineState()) {
+      void this.offlineQueue.enqueue({
+        kind: 'returnItem',
+        itemId: item.id,
+        itemName: item.name,
+        request,
       });
+      applyLocalReturn();
+      this.snackBar.open(`Offline: queued return for "${item.name}".`, 'OK', { duration: 3000 });
+      return;
+    }
+
+    this.checkoutLoadoutService.returnItem(item.id, request).subscribe({
+      next: (updated) => {
+        this.items.update((list) => list.map((i) => (i.id === updated.id ? updated : i)));
+        this.snackBar.open(
+          `Returned "${updated.name}" to ${updated.homeLocationName || 'home bin'}`,
+          'OK',
+          { duration: 3000 },
+        );
+      },
+      error: (err) => {
+        if (this.offlineQueue.isNetworkError(err)) {
+          void this.offlineQueue.enqueue({
+            kind: 'returnItem',
+            itemId: item.id,
+            itemName: item.name,
+            request,
+          });
+          applyLocalReturn();
+          this.snackBar.open(`Offline: queued return for "${item.name}".`, 'OK', {
+            duration: 3000,
+          });
+          return;
+        }
+
+        this.snackBar.open(err?.error?.detail || 'Failed to return item', 'OK', {
+          duration: 4000,
+        });
+      },
+    });
   }
 
   onGlobalKeydown(event: KeyboardEvent): void {
@@ -967,6 +1218,8 @@ export class DashboardComponent implements OnInit {
 
       if (result.action === 'selectLocation' && result.locationId) {
         this.selectLocationAndExpand(result.locationId);
+      } else if (result.action === 'viewItem' && result.item) {
+        this.openItemDetailDrawer(result.item);
       } else if (result.action === 'editItem' && result.item) {
         this.openEditItemDialog(result.item);
       } else if (result.action === 'openAttachments' && result.item) {
@@ -999,6 +1252,7 @@ export class DashboardComponent implements OnInit {
     });
 
     dialogRef.afterClosed().subscribe(() => {
+      this.authMediaService.invalidatePrefix(`/items/${item.id}/attachments`);
       this.refreshAll();
     });
   }
@@ -1303,6 +1557,7 @@ export class DashboardComponent implements OnInit {
   }
 
   onTreeNodeDragStart(event: DragEvent, node: LocationTreeNodeDto): void {
+    this.draggedItemId.set(null);
     this.draggedNodeId.set(node.id);
     if (event.dataTransfer) {
       event.dataTransfer.effectAllowed = 'move';
@@ -1310,7 +1565,31 @@ export class DashboardComponent implements OnInit {
     }
   }
 
+  onItemDragStart(event: DragEvent, item: ItemDto): void {
+    this.draggedNodeId.set(null);
+    this.draggedItemId.set(item.id);
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', item.id);
+    }
+  }
+
+  onItemDragEnd(): void {
+    this.draggedItemId.set(null);
+    this.dragOverNodeId.set(null);
+  }
+
   onTreeNodeDragOver(event: DragEvent, node: LocationTreeNodeDto | null): void {
+    const draggedItem = this.draggedItemId();
+    if (draggedItem) {
+      event.preventDefault();
+      if (event.dataTransfer) {
+        event.dataTransfer.dropEffect = 'move';
+      }
+      this.dragOverNodeId.set(node ? node.id : 'root');
+      return;
+    }
+
     const dragged = this.draggedNodeId();
     if (!dragged) {
       return;
@@ -1334,15 +1613,101 @@ export class DashboardComponent implements OnInit {
 
   onTreeNodeDrop(event: DragEvent, targetParentId: string | null): void {
     event.preventDefault();
-    const dragged = this.draggedNodeId();
+    const draggedItem = this.draggedItemId();
+    const draggedNode = this.draggedNodeId();
     this.dragOverNodeId.set(null);
+    this.draggedItemId.set(null);
     this.draggedNodeId.set(null);
 
-    if (!dragged || dragged === targetParentId) {
+    if (draggedItem) {
+      this.dropItemOnLocation(draggedItem, targetParentId);
       return;
     }
 
-    this.dropNodeOnTarget(dragged, targetParentId);
+    if (!draggedNode || draggedNode === targetParentId) {
+      return;
+    }
+
+    this.dropNodeOnTarget(draggedNode, targetParentId);
+  }
+
+  dropItemOnLocation(itemId: string, targetLocationId: string | null): void {
+    const item = this.items().find((i) => i.id === itemId);
+    if (!item || (item.homeLocationId ?? null) === (targetLocationId ?? null)) {
+      return;
+    }
+
+    const previousLocationId = item.homeLocationId ?? null;
+    const targetName = targetLocationId
+      ? (this.allNodes().find((n) => n.id === targetLocationId)?.name ?? 'target location')
+      : 'Unassigned';
+
+    if (!this.offlineQueue.refreshOnlineState()) {
+      void this.offlineQueue.enqueue({
+        kind: 'moveItem',
+        itemId,
+        itemName: item.name,
+        targetHomeLocationId: targetLocationId,
+      });
+      this.items.update((list) =>
+        list.map((i) => (i.id === itemId ? { ...i, homeLocationId: targetLocationId } : i)),
+      );
+      this.snackBar.open(`Offline: queued move for "${item.name}" to "${targetName}".`, 'OK', {
+        duration: 3000,
+      });
+      return;
+    }
+
+    this.itemService
+      .bulkUpdateItems({
+        itemIds: [itemId],
+        updateHomeLocation: true,
+        targetHomeLocationId: targetLocationId,
+      })
+      .subscribe({
+        next: () => {
+          this.refreshAll();
+          const ref = this.snackBar.open(`Moved "${item.name}" to "${targetName}".`, 'Undo', {
+            duration: 5000,
+          });
+          ref.onAction().subscribe(() => {
+            this.itemService
+              .bulkUpdateItems({
+                itemIds: [itemId],
+                updateHomeLocation: true,
+                targetHomeLocationId: previousLocationId,
+              })
+              .subscribe({
+                next: () => this.refreshAll(),
+              });
+          });
+        },
+        error: (err) => {
+          if (this.offlineQueue.isNetworkError(err)) {
+            void this.offlineQueue.enqueue({
+              kind: 'moveItem',
+              itemId,
+              itemName: item.name,
+              targetHomeLocationId: targetLocationId,
+            });
+            this.items.update((list) =>
+              list.map((i) => (i.id === itemId ? { ...i, homeLocationId: targetLocationId } : i)),
+            );
+            this.snackBar.open(
+              `Offline: queued move for "${item.name}" to "${targetName}".`,
+              'OK',
+              {
+                duration: 3000,
+              },
+            );
+            return;
+          }
+
+          this.snackBar.open(err?.error?.detail || 'Failed to move item.', 'Close', {
+            duration: 4000,
+          });
+        },
+      });
   }
 
   onTreeNodeDragEnd(): void {

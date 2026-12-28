@@ -356,6 +356,29 @@
   --mat-button-outlined-outline-color: var(--app-warning);
 }
 
+.offline-sync-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.55rem var(--app-page-gutter);
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+
+  .connection-banner-icon {
+    color: var(--mat-sys-secondary);
+  }
+}
+
+.offline-sync-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
 .main-content {
   flex: 1 0 auto;
   display: flex;

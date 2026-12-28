@@ -1,7 +1,10 @@
 using System.ComponentModel.DataAnnotations;
+using App.Core.Attachments;
 using App.Core.Categories;
 using App.Core.Items;
 using App.Core.Locations;
+using App.Core.Maintenance;
+using App.Core.QrCodes;
 
 namespace App.Core.Portability;
 
@@ -47,7 +50,9 @@ public sealed record LocationExportRecord(
     string? PrimaryColor,
     string? AccentColor,
     string? ColorLabel,
-    bool IsPrivate
+    bool IsPrivate,
+    double? MapPinX = null,
+    double? MapPinY = null
 );
 
 public sealed record ItemAttributeExportRecord(
@@ -84,7 +89,70 @@ public sealed record ItemExportRecord(
     DateTimeOffset? WarrantyExpirationDate,
     string? WarrantyNotes,
     bool IsPrivate,
-    IReadOnlyList<ItemAttributeExportRecord> AttributeValues
+    IReadOnlyList<ItemAttributeExportRecord> AttributeValues,
+    decimal? StagingTargetPrice = null,
+    string? StagingListingNotes = null,
+    DateTimeOffset? StagedAt = null,
+    DispositionReason? DispositionReason = null,
+    string? DispositionNote = null,
+    decimal? SalePrice = null,
+    DateTimeOffset? ArchivedAt = null,
+    DateTimeOffset? ReturnWindowAlertDismissedAt = null,
+    DateTimeOffset? WarrantyAlertDismissedAt = null,
+    IReadOnlyList<Guid>? SharedWithUserIds = null
+);
+
+public sealed record QrCodeExportRecord(
+    string Token,
+    QrTargetType TargetType,
+    string? LocationShortCode,
+    string? ItemShortCode,
+    string? LabelNote,
+    int PrintedCount
+);
+
+public sealed record LoadoutItemExportRecord(
+    string ItemShortCode,
+    decimal RequiredQuantity,
+    bool IsConsumable,
+    int SortOrder
+);
+
+public sealed record LoadoutExportRecord(
+    string Name,
+    string? Description,
+    string? Icon,
+    bool IsPrivate,
+    IReadOnlyList<LoadoutItemExportRecord> Items
+);
+
+public sealed record MaintenanceScheduleExportRecord(
+    string ItemShortCode,
+    string Title,
+    string? Description,
+    int IntervalValue,
+    MaintenanceIntervalUnit IntervalUnit,
+    DateTimeOffset? LastCompletedAt,
+    DateTimeOffset NextDueAt,
+    bool IsActive
+);
+
+public sealed record ItemAttachmentExportRecord(
+    string ItemShortCode,
+    AttachmentType AttachmentType,
+    string FileName,
+    string ContentType,
+    string? Notes,
+    bool IsPrimaryPhoto,
+    string? ExtractedText,
+    string ArchiveEntryPath
+);
+
+public sealed record LocationCoverPhotoExportRecord(
+    string LocationShortCode,
+    string FileName,
+    string ContentType,
+    string ArchiveEntryPath
 );
 
 public sealed record WhereHouseExportBundleDto(
@@ -92,7 +160,24 @@ public sealed record WhereHouseExportBundleDto(
     DateTimeOffset ExportedAt,
     IReadOnlyList<CategoryExportRecord> Categories,
     IReadOnlyList<LocationExportRecord> Locations,
-    IReadOnlyList<ItemExportRecord> Items
+    IReadOnlyList<ItemExportRecord> Items,
+    IReadOnlyList<QrCodeExportRecord>? QrCodes = null,
+    IReadOnlyList<LoadoutExportRecord>? Loadouts = null,
+    IReadOnlyList<MaintenanceScheduleExportRecord>? MaintenanceSchedules = null,
+    IReadOnlyList<ItemAttachmentExportRecord>? Attachments = null,
+    IReadOnlyList<LocationCoverPhotoExportRecord>? LocationCoverPhotos = null
+);
+
+public sealed record FullBackupArchiveResult(
+    byte[] ZipBytes,
+    string FileName,
+    int CategoriesCount,
+    int LocationsCount,
+    int ItemsCount,
+    int AttachmentsCount,
+    int QrCodesCount,
+    int LoadoutsCount,
+    int MaintenanceSchedulesCount
 );
 
 public sealed record CsvImportRequest(

@@ -42,23 +42,7 @@ public sealed class ActionCenterService(
             .ToListAsync(cancellationToken);
 
         var accessibleItems = allItems
-            .Where(i =>
-            {
-                if (i.IsPrivate && i.OwnerId != userId)
-                {
-                    return false;
-                }
-
-                if (
-                    i.HomeLocationId.HasValue
-                    && !accessibleLocationIds.Contains(i.HomeLocationId.Value)
-                )
-                {
-                    return false;
-                }
-
-                return true;
-            })
+            .Where(i => ItemAccessHelper.IsItemAccessible(i, userId, accessibleLocationIds))
             .ToList();
 
         // 1. Out of Place items (InUse)
@@ -124,23 +108,7 @@ public sealed class ActionCenterService(
             .ToListAsync(cancellationToken);
 
         var accessibleSchedules = allSchedules
-            .Where(s =>
-            {
-                if (s.Item.IsPrivate && s.Item.OwnerId != userId)
-                {
-                    return false;
-                }
-
-                if (
-                    s.Item.HomeLocationId.HasValue
-                    && !accessibleLocationIds.Contains(s.Item.HomeLocationId.Value)
-                )
-                {
-                    return false;
-                }
-
-                return true;
-            })
+            .Where(s => ItemAccessHelper.IsItemAccessible(s.Item, userId, accessibleLocationIds))
             .ToList();
 
         var dueMaintenanceList = new List<MaintenanceScheduleDto>();
@@ -186,6 +154,7 @@ public sealed class ActionCenterService(
 
             if (
                 i.ReturnWindowEndDate.HasValue
+                && !i.ReturnWindowAlertDismissedAt.HasValue
                 && i.ReturnWindowEndDate.Value >= coverageMinDate
                 && i.ReturnWindowEndDate.Value <= coverageMaxDate
             )
@@ -215,6 +184,7 @@ public sealed class ActionCenterService(
 
             if (
                 i.WarrantyExpirationDate.HasValue
+                && !i.WarrantyAlertDismissedAt.HasValue
                 && i.WarrantyExpirationDate.Value >= coverageMinDate
                 && i.WarrantyExpirationDate.Value <= coverageMaxDate
             )
@@ -256,7 +226,8 @@ public sealed class ActionCenterService(
                 ResolveLocationPath(i.HomeLocationId, locationMap),
                 i.CurrentQuantity,
                 i.MinQuantity!.Value,
-                i.Unit
+                i.Unit,
+                i.Retailer
             ))
             .OrderBy(i => i.CurrentQuantity / Math.Max(1m, i.MinQuantity))
             .ThenBy(i => i.Name)
@@ -293,6 +264,59 @@ public sealed class ActionCenterService(
             coverageList,
             lowStockList
         );
+    }
+
+    public async Task<bool> DismissCoverageAlertAsync(
+        Guid userId,
+        Guid itemId,
+        WarrantyOrReturnAlertType alertType,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (
+            alertType
+            is not (
+                WarrantyOrReturnAlertType.ReturnWindow
+                or WarrantyOrReturnAlertType.WarrantyExpiration
+            )
+        )
+        {
+            throw new ArgumentException("Unsupported coverage alert type.", nameof(alertType));
+        }
+
+        var item = await dbContext.InventoryItems.FirstOrDefaultAsync(
+            i => i.Id == itemId,
+            cancellationToken
+        );
+        if (item is null)
+        {
+            return false;
+        }
+
+        var allLocations = await dbContext
+            .LocationNodes.AsNoTracking()
+            .ToListAsync(cancellationToken);
+        var accessibleLocationIds = ComputeAccessibleLocationIds(allLocations, userId);
+
+        if (!ItemAccessHelper.IsItemAccessible(item, userId, accessibleLocationIds))
+        {
+            throw new ForbiddenException("You do not have permission to dismiss this alert.");
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        if (alertType == WarrantyOrReturnAlertType.ReturnWindow)
+        {
+            item.ReturnWindowAlertDismissedAt = now;
+        }
+        else
+        {
+            item.WarrantyAlertDismissedAt = now;
+        }
+
+        item.ModifiedAt = now;
+        item.ModifiedBy = userId.ToString();
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return true;
     }
 
     public async Task<IReadOnlyList<NotificationChannelDto>> GetChannelsAsync(
@@ -1010,33 +1034,15 @@ public sealed class ActionCenterService(
 
         var accessibleItems = allItems
             .Where(i =>
-            {
-                if (userScopeId.HasValue)
-                {
-                    if (i.IsPrivate && i.OwnerId != userScopeId.Value)
-                    {
-                        return false;
-                    }
-                }
-                else
-                {
-                    // Strict Household Sharing Scope: strip all private items
-                    if (i.IsPrivate)
-                    {
-                        return false;
-                    }
-                }
-
-                if (
-                    i.HomeLocationId.HasValue
-                    && !accessibleLocationIds.Contains(i.HomeLocationId.Value)
+                ItemAccessHelper.IsItemAccessibleForHouseholdScope(
+                    i.IsPrivate,
+                    i.OwnerId,
+                    i.SharedWithUserIdsJson,
+                    i.HomeLocationId,
+                    userScopeId,
+                    accessibleLocationIds
                 )
-                {
-                    return false;
-                }
-
-                return true;
-            })
+            )
             .ToList();
 
         var outOfPlaceList = accessibleItems
@@ -1100,32 +1106,15 @@ public sealed class ActionCenterService(
 
         var accessibleSchedules = allSchedules
             .Where(s =>
-            {
-                if (userScopeId.HasValue)
-                {
-                    if (s.Item.IsPrivate && s.Item.OwnerId != userScopeId.Value)
-                    {
-                        return false;
-                    }
-                }
-                else
-                {
-                    if (s.Item.IsPrivate)
-                    {
-                        return false;
-                    }
-                }
-
-                if (
-                    s.Item.HomeLocationId.HasValue
-                    && !accessibleLocationIds.Contains(s.Item.HomeLocationId.Value)
+                ItemAccessHelper.IsItemAccessibleForHouseholdScope(
+                    s.Item.IsPrivate,
+                    s.Item.OwnerId,
+                    s.Item.SharedWithUserIdsJson,
+                    s.Item.HomeLocationId,
+                    userScopeId,
+                    accessibleLocationIds
                 )
-                {
-                    return false;
-                }
-
-                return true;
-            })
+            )
             .ToList();
 
         var dueMaintenanceList = new List<MaintenanceScheduleDto>();
@@ -1170,6 +1159,7 @@ public sealed class ActionCenterService(
 
             if (
                 i.ReturnWindowEndDate.HasValue
+                && !i.ReturnWindowAlertDismissedAt.HasValue
                 && i.ReturnWindowEndDate.Value >= coverageMinDate
                 && i.ReturnWindowEndDate.Value <= coverageMaxDate
             )
@@ -1199,6 +1189,7 @@ public sealed class ActionCenterService(
 
             if (
                 i.WarrantyExpirationDate.HasValue
+                && !i.WarrantyAlertDismissedAt.HasValue
                 && i.WarrantyExpirationDate.Value >= coverageMinDate
                 && i.WarrantyExpirationDate.Value <= coverageMaxDate
             )
@@ -1239,7 +1230,8 @@ public sealed class ActionCenterService(
                 ResolveLocationPath(i.HomeLocationId, locationMap),
                 i.CurrentQuantity,
                 i.MinQuantity!.Value,
-                i.Unit
+                i.Unit,
+                i.Retailer
             ))
             .OrderBy(i => i.CurrentQuantity / Math.Max(1m, i.MinQuantity))
             .ThenBy(i => i.Name)
@@ -1719,6 +1711,7 @@ public sealed class ActionCenterService(
             case NotificationChannelType.Ntfy:
             case NotificationChannelType.SlackWebhook:
             case NotificationChannelType.DiscordWebhook:
+            case NotificationChannelType.GenericWebhook:
                 if (string.IsNullOrWhiteSpace(endpointUrl))
                 {
                     throw new ArgumentException(

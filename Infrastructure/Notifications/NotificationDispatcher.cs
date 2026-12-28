@@ -1,15 +1,35 @@
-using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Net.Mail;
-using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using App.Core.ActionCenter;
+using App.Core.Network;
+using Microsoft.Extensions.Options;
 
 namespace App.Infrastructure.Notifications;
 
-public sealed class NotificationDispatcher(HttpClient httpClient) : INotificationDispatcher
+public sealed class NotificationDispatcherOptions
 {
+    public const string SectionName = "Notifications";
+
+    public bool AllowPrivateNetworkWebhooks { get; set; }
+}
+
+public sealed class NotificationDispatcher(
+    HttpClient httpClient,
+    IOptions<NotificationDispatcherOptions>? options = null
+) : INotificationDispatcher
+{
+    private static readonly JsonSerializerOptions WebhookJsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
+
+    private readonly NotificationDispatcherOptions _options =
+        options?.Value ?? new NotificationDispatcherOptions();
+
     public async Task<NotificationTransportOutcome> DispatchAsync(
         NotificationDispatchCommand command,
         CancellationToken cancellationToken = default
@@ -48,6 +68,10 @@ public sealed class NotificationDispatcher(HttpClient httpClient) : INotificatio
                     cancellationToken
                 ),
                 NotificationChannelType.SmtpEmail => await DispatchSmtpAsync(
+                    command,
+                    cancellationToken
+                ),
+                NotificationChannelType.GenericWebhook => await DispatchGenericWebhookAsync(
                     command,
                     cancellationToken
                 ),
@@ -191,6 +215,65 @@ public sealed class NotificationDispatcher(HttpClient httpClient) : INotificatio
         };
 
         var response = await httpClient.PostAsJsonAsync(uri, payload, cancellationToken);
+        return new NotificationTransportOutcome(
+            response.IsSuccessStatusCode,
+            $"HTTP {(int)response.StatusCode} {response.ReasonPhrase}"
+        );
+    }
+
+    private async Task<NotificationTransportOutcome> DispatchGenericWebhookAsync(
+        NotificationDispatchCommand command,
+        CancellationToken cancellationToken
+    )
+    {
+        if (
+            string.IsNullOrWhiteSpace(command.EndpointUrl)
+            || !Uri.TryCreate(command.EndpointUrl, UriKind.Absolute, out var uri)
+        )
+        {
+            return new NotificationTransportOutcome(false, "Invalid or missing webhook URL.");
+        }
+
+        if (IsSimulatedEndpoint(uri))
+        {
+            return new NotificationTransportOutcome(
+                true,
+                $"Simulated 200 OK (GenericWebhook -> {uri.Host})"
+            );
+        }
+
+        if (await ValidateWebhookTargetAsync(uri, cancellationToken) is { } ssrfError)
+        {
+            return new NotificationTransportOutcome(false, ssrfError);
+        }
+
+        var payload = new
+        {
+            @event = string.IsNullOrWhiteSpace(command.EventName)
+                ? "wherehouse.notification"
+                : command.EventName.Trim(),
+            channelName = command.ChannelName,
+            subject = command.Subject,
+            message = command.MessageBody,
+            data = command.EventData,
+            timestampUtc = DateTimeOffset.UtcNow,
+        };
+
+        var payloadBytes = JsonSerializer.SerializeToUtf8Bytes(payload, WebhookJsonOptions);
+        using var content = new ByteArrayContent(payloadBytes);
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, uri) { Content = content };
+
+        if (!string.IsNullOrWhiteSpace(command.AccessTokenOrKey))
+        {
+            var keyBytes = Encoding.UTF8.GetBytes(command.AccessTokenOrKey.Trim());
+            var signatureBytes = HMACSHA256.HashData(keyBytes, payloadBytes);
+            var signatureHex = Convert.ToHexStringLower(signatureBytes);
+            request.Headers.Add("X-WhereHouse-Signature", $"sha256={signatureHex}");
+        }
+
+        var response = await httpClient.SendAsync(request, cancellationToken);
         return new NotificationTransportOutcome(
             response.IsSuccessStatusCode,
             $"HTTP {(int)response.StatusCode} {response.ReasonPhrase}"
@@ -343,100 +426,14 @@ public sealed class NotificationDispatcher(HttpClient httpClient) : INotificatio
             || host.EndsWith(".invalid", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static async Task<string?> ValidateWebhookTargetAsync(
-        Uri uri,
-        CancellationToken cancellationToken
-    )
+    private Task<string?> ValidateWebhookTargetAsync(Uri uri, CancellationToken cancellationToken)
     {
-        if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
-        {
-            return "Webhook URLs must use http:// or https://.";
-        }
-
-        var host = uri.DnsSafeHost.Trim().Trim('[', ']').TrimEnd('.').ToLowerInvariant();
-        if (
-            string.IsNullOrWhiteSpace(host)
-            || host == "localhost"
-            || host.EndsWith(".localhost", StringComparison.Ordinal)
-            || host.EndsWith(".local", StringComparison.Ordinal)
-            || host.EndsWith(".internal", StringComparison.Ordinal)
-        )
-        {
-            return "Local or internal webhook hosts are not permitted.";
-        }
-
-        if (IPAddress.TryParse(host, out var literalIp))
-        {
-            return IsPrivateOrReservedIp(literalIp)
-                ? "Private, loopback, or link-local IP webhook URLs are not permitted."
-                : null;
-        }
-
-        try
-        {
-            var addresses = await Dns.GetHostAddressesAsync(host, cancellationToken);
-            if (addresses.Any(IsPrivateOrReservedIp))
-            {
-                return $"Webhook host '{uri.DnsSafeHost}' resolves to a restricted IP address.";
-            }
-        }
-        catch (SocketException)
-        {
-            // Let HTTP client handle transient DNS/test-mock errors.
-        }
-
-        return null;
-    }
-
-    private static bool IsPrivateOrReservedIp(IPAddress address)
-    {
-        if (address.IsIPv4MappedToIPv6)
-        {
-            address = address.MapToIPv4();
-        }
-
-        if (IPAddress.IsLoopback(address))
-        {
-            return true;
-        }
-
-        if (address.AddressFamily == AddressFamily.InterNetwork)
-        {
-            var bytes = address.GetAddressBytes();
-            return bytes[0] switch
-            {
-                0 => true,
-                10 => true,
-                100 when bytes[1] >= 64 && bytes[1] <= 127 => true,
-                127 => true,
-                169 when bytes[1] == 254 => true,
-                172 when bytes[1] >= 16 && bytes[1] <= 31 => true,
-                192 when bytes[1] == 168 => true,
-                _ => false,
-            };
-        }
-
-        if (address.AddressFamily == AddressFamily.InterNetworkV6)
-        {
-            if (
-                address.Equals(IPAddress.IPv6Any)
-                || address.Equals(IPAddress.IPv6Loopback)
-                || address.IsIPv6LinkLocal
-                || address.IsIPv6SiteLocal
-                || address.IsIPv6Multicast
-            )
-            {
-                return true;
-            }
-
-            var bytes = address.GetAddressBytes();
-            if ((bytes[0] & 0xfe) == 0xfc)
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return OutboundNetworkGuard.ValidateOutboundUriAsync(
+            uri,
+            requireHttps: false,
+            allowPrivateNetwork: _options.AllowPrivateNetworkWebhooks,
+            cancellationToken: cancellationToken
+        );
     }
 
     private static bool IsSimulatedSmtpHost(string host)

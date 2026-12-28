@@ -242,6 +242,8 @@ public sealed class PlaywrightServerFixture : IAsyncDisposable
             builder.UseSetting("Authentication:Oidc:Enabled", "false");
             builder.UseSetting("FileStorage:RootPath", storageRoot);
             builder.UseSetting("Storage:UploadsPath", storageRoot);
+            builder.UseSetting("BarcodeLookup:EnableExternalLookup", "false");
+            builder.UseSetting("AiVision:Provider", "Disabled");
 
             if (extraArguments is { Count: > 0 })
             {

@@ -1,6 +1,13 @@
 import { Component, ElementRef, OnInit, ViewChild, inject, signal } from '@angular/core';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  FormBuilder,
+  FormGroup,
+  FormsModule,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatChipsModule } from '@angular/material/chips';
 import {
   MAT_DIALOG_DATA,
@@ -13,16 +20,30 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { catchError, of } from 'rxjs';
+import { AttachmentTypes } from '../../../core/models/attachment.models';
 import { CategoryDto } from '../../../core/models/category.models';
-import { RapidIntakeItemRequest } from '../../../core/models/intake-portability.models';
+import {
+  RapidIntakeItemRequest,
+  VisionDetectedItemDto,
+  VisionStatusDto,
+} from '../../../core/models/intake-portability.models';
 import { ItemDto, ItemTypes, type ItemType } from '../../../core/models/item.models';
 import { LocationNodeDto } from '../../../core/models/location.models';
+import { AttachmentService } from '../../../core/services/attachment/attachment.service';
 import { IntakePortabilityService } from '../../../core/services/intake-portability/intake-portability.service';
 import { ItemService } from '../../../core/services/item/item.service';
+import { CameraBarcodeScannerComponent } from '../../../shared/components/camera-barcode-scanner/camera-barcode-scanner.component';
+import {
+  SearchableSelectComponent,
+  SearchableSelectOption,
+} from '../../../shared/components/searchable-select/searchable-select.component';
 
 export interface RapidIntakeDialogData {
   initialLocationId?: string | null;
@@ -37,6 +58,7 @@ export interface RapidIntakeDialogResult {
 
 @Component({
   imports: [
+    FormsModule,
     ReactiveFormsModule,
     MatDialogTitle,
     MatDialogContent,
@@ -46,10 +68,15 @@ export interface RapidIntakeDialogResult {
     MatButtonModule,
     MatIconModule,
     MatSelectModule,
+    MatCheckboxModule,
     MatChipsModule,
     MatSlideToggleModule,
     MatDividerModule,
+    MatTabsModule,
+    MatProgressSpinnerModule,
     MatTooltipModule,
+    SearchableSelectComponent,
+    CameraBarcodeScannerComponent,
   ],
   selector: 'app-rapid-intake-dialog',
   templateUrl: './rapid-intake-dialog.component.html',
@@ -62,6 +89,7 @@ export class RapidIntakeDialogComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly intakeService = inject(IntakePortabilityService);
   private readonly itemService = inject(ItemService);
+  private readonly attachmentService = inject(AttachmentService, { optional: true });
   private readonly snackBar = inject(MatSnackBar);
 
   @ViewChild('barcodeInput') private readonly barcodeInput?: ElementRef<HTMLInputElement>;
@@ -69,11 +97,38 @@ export class RapidIntakeDialogComponent implements OnInit {
 
   protected readonly ItemTypes = ItemTypes;
 
+  // Mode tab & camera / vision state
+  protected readonly activeModeTab = signal<number>(0);
+  protected readonly cameraTarget = signal<'barcode' | 'qr' | null>(null);
+  protected readonly lookupThumbnailUrl = signal<string | null>(null);
+  protected readonly importLookupThumbnail = signal<boolean>(true);
+  protected readonly capturedPhotoFile = signal<File | null>(null);
+  protected readonly visionStatus = signal<VisionStatusDto | null>(null);
+  protected readonly visionScanning = signal<boolean>(false);
+  protected readonly visionCommitting = signal<boolean>(false);
+  protected readonly aiReviewRows = signal<{ checked: boolean; item: VisionDetectedItemDto }[]>([]);
+
   // Sticky Locked Context
   protected readonly lockedLocationId = signal<string | null>(this.data.initialLocationId ?? null);
   protected readonly lockedCategoryId = signal<string | null>(null);
   protected readonly defaultItemType = signal<ItemType>(ItemTypes.Unique);
   protected readonly defaultIsPrivate = signal<boolean>(false);
+
+  protected readonly locationOptions: SearchableSelectOption<string | null>[] = [
+    { value: null, label: 'Unassigned' },
+    ...this.data.availableLocations.map((loc) => ({
+      value: loc.id,
+      label: `[${loc.shortCode}] ${loc.fullPath}`,
+    })),
+  ];
+
+  protected readonly categoryOptions: SearchableSelectOption<string | null>[] = [
+    { value: null, label: 'Auto / None' },
+    ...this.data.availableCategories.map((cat) => ({
+      value: cat.id,
+      label: cat.name,
+    })),
+  ];
 
   // Live session state
   protected readonly sessionItems = signal<ItemDto[]>([]);
@@ -84,6 +139,12 @@ export class RapidIntakeDialogComponent implements OnInit {
 
   ngOnInit(): void {
     this.initForm();
+    if (typeof this.intakeService.getVisionStatus === 'function') {
+      this.intakeService
+        .getVisionStatus()
+        .pipe(catchError(() => of(null)))
+        .subscribe((status) => this.visionStatus.set(status));
+    }
   }
 
   private initForm(): void {
@@ -128,8 +189,10 @@ export class RapidIntakeDialogComponent implements OnInit {
           if (lookup.suggestedItemType !== undefined && lookup.suggestedItemType !== null) {
             this.defaultItemType.set(lookup.suggestedItemType);
           }
+          this.lookupThumbnailUrl.set(lookup.thumbnailUrl ?? null);
           this.snackBar.open(`Found: ${lookup.name}`, 'OK', { duration: 2500 });
         } else {
+          this.lookupThumbnailUrl.set(null);
           this.snackBar.open('Barcode not in catalog.', 'OK', { duration: 2000 });
         }
         this.nameInput?.nativeElement.focus();
@@ -141,6 +204,112 @@ export class RapidIntakeDialogComponent implements OnInit {
     });
   }
 
+  onCameraCodeScanned(code: string): void {
+    const target = this.cameraTarget();
+    this.cameraTarget.set(null);
+    if (target === 'barcode') {
+      this.form.patchValue({ barcodeNumber: code });
+      this.onBarcodeLookup();
+    } else if (target === 'qr') {
+      this.form.patchValue({ bindQrToken: code });
+    }
+  }
+
+  onPhotoCaptured(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    this.capturedPhotoFile.set(file);
+  }
+
+  onVisionPhotoSelected(event: Event, mode: 'bin' | 'receipt'): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    this.visionScanning.set(true);
+    const req$ =
+      mode === 'bin'
+        ? this.intakeService.scanBinPhoto(file)
+        : this.intakeService.scanReceiptPhoto(file, false);
+
+    req$.subscribe({
+      next: (resp) => {
+        this.visionScanning.set(false);
+        input.value = '';
+        if (!resp.enabled) {
+          this.snackBar.open(resp.message || 'AI Vision is disabled on this server.', 'OK', {
+            duration: 4000,
+          });
+          return;
+        }
+        this.aiReviewRows.set(resp.items.map((item) => ({ checked: true, item: { ...item } })));
+        this.snackBar.open(`Detected ${resp.items.length} candidate item(s).`, 'OK', {
+          duration: 3000,
+        });
+      },
+      error: (err) => {
+        this.visionScanning.set(false);
+        input.value = '';
+        this.snackBar.open(err?.error?.detail || 'Failed to analyze photo.', 'Close', {
+          duration: 4000,
+        });
+      },
+    });
+  }
+
+  toggleAiRowChecked(index: number, checked: boolean): void {
+    this.aiReviewRows.update((rows) =>
+      rows.map((r, idx) => (idx === index ? { ...r, checked } : r)),
+    );
+  }
+
+  commitAiBatch(): void {
+    const selected = this.aiReviewRows()
+      .filter((r) => r.checked && r.item.name.trim())
+      .map((r): RapidIntakeItemRequest => ({
+        name: r.item.name.trim(),
+        homeLocationId: this.lockedLocationId() || null,
+        categoryId: this.lockedCategoryId() || null,
+        itemType: (r.item.suggestedQuantity ?? 1) > 1 ? ItemTypes.Quantity : this.defaultItemType(),
+        currentQuantity: r.item.suggestedQuantity ?? 1,
+        unit: r.item.unit?.trim() || null,
+        brand: r.item.brand?.trim() || null,
+        modelNumber: r.item.modelNumber?.trim() || null,
+        serialNumber: r.item.serialNumber?.trim() || null,
+        barcodeNumber: r.item.barcodeNumber?.trim() || null,
+        purchasePrice: r.item.purchasePrice ?? null,
+        isPrivate: this.defaultIsPrivate(),
+      }));
+
+    if (selected.length === 0 || this.visionCommitting()) return;
+
+    this.visionCommitting.set(true);
+    this.intakeService
+      .createRapidBatch({
+        defaultHomeLocationId: this.lockedLocationId() || null,
+        defaultCategoryId: this.lockedCategoryId() || null,
+        defaultIsPrivate: this.defaultIsPrivate(),
+        items: selected,
+      })
+      .subscribe({
+        next: (res) => {
+          this.visionCommitting.set(false);
+          this.sessionItems.update((items) => [...res.createdItems, ...items]);
+          this.aiReviewRows.set([]);
+          this.activeModeTab.set(0);
+          this.snackBar.open(`Committed ${res.createdCount} AI-detected item(s)!`, 'OK', {
+            duration: 3000,
+          });
+        },
+        error: (err) => {
+          this.visionCommitting.set(false);
+          this.snackBar.open(err?.error?.detail || 'Batch commit failed.', 'Close', {
+            duration: 4000,
+          });
+        },
+      });
+  }
+
   onSaveAndAddNext(): void {
     if (this.form.invalid || this.isSaving()) {
       return;
@@ -148,6 +317,10 @@ export class RapidIntakeDialogComponent implements OnInit {
 
     const val = this.form.value;
     const isQty = this.defaultItemType() === ItemTypes.Quantity;
+    const thumbToImport =
+      this.lookupThumbnailUrl() && this.importLookupThumbnail()
+        ? this.lookupThumbnailUrl()
+        : undefined;
 
     const req: RapidIntakeItemRequest = {
       name: val.name.trim(),
@@ -161,13 +334,25 @@ export class RapidIntakeDialogComponent implements OnInit {
       currentQuantity: isQty ? (val.quantity ?? 1) : 1,
       unit: isQty ? val.unit?.trim() || null : null,
       bindQrToken: val.bindQrToken?.trim() || null,
+      ...(thumbToImport ? { importThumbnailUrl: thumbToImport } : {}),
     };
+
+    const localPhoto = this.capturedPhotoFile();
 
     this.isSaving.set(true);
     this.intakeService.createRapidItem(req).subscribe({
       next: (created) => {
         this.isSaving.set(false);
         this.sessionItems.update((items) => [created, ...items]);
+
+        if (localPhoto && this.attachmentService) {
+          this.attachmentService
+            .uploadAttachment(created.id, localPhoto, {
+              attachmentType: AttachmentTypes.Photo,
+              isPrimaryPhoto: !created.primaryPhotoAttachmentId,
+            })
+            .subscribe();
+        }
 
         // Reset fast entry inputs while preserving locked context
         this.form.reset({
@@ -179,6 +364,8 @@ export class RapidIntakeDialogComponent implements OnInit {
           modelNumber: '',
           bindQrToken: '',
         });
+        this.lookupThumbnailUrl.set(null);
+        this.capturedPhotoFile.set(null);
 
         this.barcodeInput?.nativeElement.focus();
         this.snackBar.open(`Added [${created.shortCode}] ${created.name}`, undefined, {

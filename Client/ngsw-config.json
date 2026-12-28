@@ -31,13 +31,32 @@
   ],
   "dataGroups": [
     {
-      "name": "app-read-models",
-      "urls": ["/api/todos", "/api/todos/**"],
+      "name": "wherehouse-catalog",
+      "urls": [
+        "/api/locations",
+        "/api/locations/**",
+        "/api/items",
+        "/api/items/**",
+        "/api/categories",
+        "/api/categories/**",
+        "/api/loadouts",
+        "/api/loadouts/**",
+        "/api/action-center/overview"
+      ],
       "cacheConfig": {
         "strategy": "freshness",
-        "maxSize": 100,
+        "maxSize": 200,
         "maxAge": "7d",
         "timeout": "3s"
+      }
+    },
+    {
+      "name": "wherehouse-media",
+      "urls": ["/api/items/*/attachments/*/content*", "/api/locations/*/cover-photo*"],
+      "cacheConfig": {
+        "strategy": "performance",
+        "maxSize": 300,
+        "maxAge": "30d"
       }
     }
   ]

@@ -1,3 +1,4 @@
+using App.Core.ActionCenter;
 using App.Core.Checkouts;
 using App.Core.Exceptions;
 using App.Core.Items;
@@ -6,8 +7,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace App.Data.Services;
 
-public sealed class CheckoutService(AppDbContext dbContext, IItemService itemService)
-    : ICheckoutService
+public sealed class CheckoutService(
+    AppDbContext dbContext,
+    IItemService itemService,
+    IWebhookEventService? webhookEventService = null
+) : ICheckoutService
 {
     public async Task<ItemDto?> CheckoutItemAsync(
         Guid userId,
@@ -129,6 +133,40 @@ public sealed class CheckoutService(AppDbContext dbContext, IItemService itemSer
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        if (webhookEventService is not null)
+        {
+            var isPrivate =
+                item.IsPrivate
+                || ItemAccessHelper.IsLocationChainPrivate(item.HomeLocationId, allLocations);
+            await webhookEventService.EmitEventAsync(
+                new InventoryEventPayload(
+                    EventName: "item.checked_out",
+                    EventType: NotificationEventType.ItemCheckedOut,
+                    Subject: request.IsExternalLoan
+                        ? $"Loaned Out — {item.Name}"
+                        : $"Checked Out — {item.Name}",
+                    MessageBody: request.IsExternalLoan
+                        ? $"{item.Name} ({item.ShortCode}) loaned to {borrowerName} by {username}."
+                        : $"{item.Name} ({item.ShortCode}) checked out in use by {username}.",
+                    ActorUserId: userId,
+                    IsPrivateItem: isPrivate,
+                    Metadata: new
+                    {
+                        itemId = item.Id,
+                        shortCode = item.ShortCode,
+                        name = item.Name,
+                        status = targetStatus.ToString(),
+                        isExternalLoan = request.IsExternalLoan,
+                        borrowerName,
+                        expectedReturnAt = request.ExpectedReturnAt,
+                        checkedOutByUsername = username,
+                    }
+                ),
+                cancellationToken
+            );
+        }
+
         return await itemService.GetItemByIdAsync(userId, itemId, cancellationToken);
     }
 
@@ -279,6 +317,34 @@ public sealed class CheckoutService(AppDbContext dbContext, IItemService itemSer
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        if (webhookEventService is not null)
+        {
+            var isPrivate =
+                item.IsPrivate
+                || ItemAccessHelper.IsLocationChainPrivate(item.HomeLocationId, allLocations);
+            await webhookEventService.EmitEventAsync(
+                new InventoryEventPayload(
+                    EventName: "item.returned",
+                    EventType: NotificationEventType.ItemReturned,
+                    Subject: $"Returned — {item.Name}",
+                    MessageBody: $"{item.Name} ({item.ShortCode}) returned by {username}.",
+                    ActorUserId: userId,
+                    IsPrivateItem: isPrivate,
+                    Metadata: new
+                    {
+                        itemId = item.Id,
+                        shortCode = item.ShortCode,
+                        name = item.Name,
+                        returnedByUsername = username,
+                        quantityUsed = request.QuantityUsed,
+                        currentQuantity = item.CurrentQuantity,
+                    }
+                ),
+                cancellationToken
+            );
+        }
+
         return await itemService.GetItemByIdAsync(userId, itemId, cancellationToken);
     }
 
@@ -441,49 +507,11 @@ public sealed class CheckoutService(AppDbContext dbContext, IItemService itemSer
         InventoryItem item,
         Guid userId,
         IReadOnlyDictionary<Guid, LocationNode> allLocations
-    )
-    {
-        if (item.IsPrivate && item.OwnerId != userId)
-        {
-            return false;
-        }
-
-        if (item.HomeLocationId.HasValue)
-        {
-            if (allLocations.TryGetValue(item.HomeLocationId.Value, out var loc))
-            {
-                if (!IsLocationAccessible(loc, userId, allLocations))
-                {
-                    return false;
-                }
-            }
-        }
-
-        return true;
-    }
+    ) => ItemAccessHelper.IsItemAccessible(item, userId, allLocations);
 
     private static bool IsLocationAccessible(
         LocationNode node,
         Guid userId,
         IReadOnlyDictionary<Guid, LocationNode> allLocations
-    )
-    {
-        var current = node;
-        while (current is not null)
-        {
-            if (current.IsPrivate && current.OwnerId != userId)
-            {
-                return false;
-            }
-
-            if (!current.ParentId.HasValue)
-            {
-                break;
-            }
-
-            allLocations.TryGetValue(current.ParentId.Value, out current!);
-        }
-
-        return true;
-    }
+    ) => ItemAccessHelper.IsLocationAccessible(node, userId, allLocations);
 }

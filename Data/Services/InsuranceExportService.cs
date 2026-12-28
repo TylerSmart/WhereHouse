@@ -85,14 +85,7 @@ public sealed class InsuranceExportService(
 
         var filteredItems = allCandidateItems.Where(i =>
         {
-            if (i.IsPrivate && i.OwnerId != userId)
-            {
-                return false;
-            }
-
-            if (
-                i.HomeLocationId.HasValue && !accessibleLocationIds.Contains(i.HomeLocationId.Value)
-            )
+            if (!ItemAccessHelper.IsItemAccessible(i, userId, accessibleLocationIds))
             {
                 return false;
             }

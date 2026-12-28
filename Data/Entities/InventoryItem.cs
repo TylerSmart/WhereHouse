@@ -64,6 +64,10 @@ public sealed class InventoryItem : IAuditable
 
     public string? WarrantyNotes { get; set; }
 
+    public DateTimeOffset? ReturnWindowAlertDismissedAt { get; set; }
+
+    public DateTimeOffset? WarrantyAlertDismissedAt { get; set; }
+
     public bool IsPrivate { get; set; }
 
     /// <summary>

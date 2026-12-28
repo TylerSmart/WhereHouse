@@ -129,6 +129,20 @@
 .shared-users-wrapper {
   margin-top: 0.75rem;
 }
+.barcode-suffix-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 4px;
+}
+.vision-autofill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hidden-file-input {
+  display: none;
+}
 
 @media (max-width: 600px) {
   .type-radio-group,

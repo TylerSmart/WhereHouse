@@ -1,0 +1,65 @@
+<div class="scanner-box" data-testid="camera-barcode-scanner">
+  <div class="scanner-header">
+    <span class="scanner-label">
+      <mat-icon>center_focus_strong</mat-icon>
+      <span>{{ label() }}</span>
+    </span>
+    <div class="scanner-controls">
+      @if (videoDevices().length > 1) {
+        <button
+          mat-icon-button
+          type="button"
+          class="compact-icon-btn"
+          (click)="switchCamera()"
+          matTooltip="Switch Camera"
+          aria-label="Switch Camera"
+        >
+          <mat-icon>cameraswitch</mat-icon>
+        </button>
+      }
+      @if (hasTorch()) {
+        <button
+          mat-icon-button
+          type="button"
+          class="compact-icon-btn"
+          [color]="torchEnabled() ? 'accent' : undefined"
+          (click)="toggleTorch()"
+          matTooltip="Toggle Flashlight"
+          aria-label="Toggle Flashlight"
+        >
+          <mat-icon>{{ torchEnabled() ? 'flashlight_on' : 'flashlight_off' }}</mat-icon>
+        </button>
+      }
+      <button
+        mat-icon-button
+        type="button"
+        class="compact-icon-btn"
+        (click)="stopAndClose()"
+        matTooltip="Close Camera"
+        aria-label="Close Camera"
+      >
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+  </div>
+
+  @if (errorMessage(); as err) {
+    <div class="camera-error" role="alert">
+      <mat-icon>no_photography</mat-icon>
+      <span>{{ err }}</span>
+    </div>
+  } @else {
+    <div class="video-stage">
+      <video #videoEl autoplay playsinline muted></video>
+      <div class="reticle-frame" aria-hidden="true">
+        <div class="scan-laser"></div>
+      </div>
+      @if (starting()) {
+        <div class="starting-overlay">Starting camera...</div>
+      }
+      @if (mode() === 'continuous' && lastScannedCode()) {
+        <div class="continuous-pill">Last scan: {{ lastScannedCode() }}</div>
+      }
+    </div>
+  }
+</div>
