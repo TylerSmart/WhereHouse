@@ -481,11 +481,35 @@
   }
 
   .filter-toggle-btn {
-    min-width: 40px;
-    padding-inline: 10px;
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    min-height: 36px !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    aspect-ratio: 1 / 1;
+    border-radius: 50% !important;
+    overflow: visible !important;
+
+    ::ng-deep .mdc-button__label {
+      position: static;
+      width: 0;
+      height: 0;
+      overflow: visible;
+      padding: 0;
+      margin: 0;
+    }
+
+    .filter-count-badge {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      margin: 0;
+      pointer-events: none;
+    }
 
     mat-icon {
-      margin: 0;
+      margin: 0 !important;
     }
   }
 

@@ -573,12 +573,13 @@
   .top-bar button[mat-icon-button],
   .top-bar a[mat-icon-button],
   .top-actions ::ng-deep .mat-mdc-icon-button.mat-mdc-button-base {
-    --mat-icon-button-state-layer-size: 34px;
-    --mdc-icon-button-state-layer-size: 34px;
-    width: 34px;
-    height: 34px;
-    min-width: 34px;
-    min-height: 34px;
+    --mat-icon-button-state-layer-size: 36px;
+    --mdc-icon-button-state-layer-size: 36px;
+    --mat-icon-button-touch-target-display: none;
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
     padding: 0;
   }
 }
