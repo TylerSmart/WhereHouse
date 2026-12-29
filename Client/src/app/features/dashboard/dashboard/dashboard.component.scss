@@ -1541,13 +1541,25 @@
 
 /* View Mode Toggle */
 .view-mode-toggle {
-  .view-toggle-btn {
-    width: 38px;
+  flex-shrink: 0;
 
+  .view-toggle-btn {
     ::ng-deep .mat-button-toggle-button {
+      width: 40px;
+      min-width: 40px;
       padding-inline: 0;
-      justify-content: center;
-      width: 38px;
+    }
+
+    ::ng-deep .mat-button-toggle-label-content {
+      width: 100%;
+      padding: 0;
+      line-height: 1;
+
+      mat-icon {
+        font-size: 20px;
+        width: 20px;
+        height: 20px;
+      }
     }
   }
 }

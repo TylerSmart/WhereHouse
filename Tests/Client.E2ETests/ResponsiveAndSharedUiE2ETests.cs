@@ -55,6 +55,10 @@ public class ResponsiveAndSharedUiE2ETests : WhereHouseE2ETestBase
             minSize: 34,
             maxSize: 48
         );
+        await AssertViewModeToggleIconsCenteredAsync(1280, "desktop dashboard (grid mode)");
+        await Page.Locator("button[aria-label='Data Table View']").ClickAsync();
+        await AssertViewModeToggleIconsCenteredAsync(1280, "desktop dashboard (table mode)");
+        await Page.Locator("button[aria-label='Card Grid View']").ClickAsync();
 
         // Ctrl+K toggles Spotlight Smart Search open and closed on desktop
         await Page.Keyboard.PressAsync("Control+k");
@@ -85,6 +89,7 @@ public class ResponsiveAndSharedUiE2ETests : WhereHouseE2ETestBase
                 minSize: 34,
                 maxSize: 48
             );
+            await AssertViewModeToggleIconsCenteredAsync(width, $"dashboard at {width}x{height}");
 
             var topActionButtons = Page.Locator(".top-actions button:visible");
             var count = await topActionButtons.CountAsync();
@@ -247,5 +252,58 @@ public class ResponsiveAndSharedUiE2ETests : WhereHouseE2ETestBase
             viewportWidth,
             $"{label} close button"
         );
+    }
+
+    private async Task AssertViewModeToggleIconsCenteredAsync(int viewportWidth, string context)
+    {
+        var buttons = Page.Locator(
+            ".view-mode-toggle .view-toggle-btn button.mat-button-toggle-button"
+        );
+        var count = await buttons.CountAsync();
+        Assert.AreEqual(2, count, $"Expected 2 view mode toggle buttons on {context}.");
+
+        var firstBox = await buttons.Nth(0).BoundingBoxAsync();
+        var secondBox = await buttons.Nth(1).BoundingBoxAsync();
+        Assert.IsNotNull(firstBox, $"Missing first toggle button box on {context}.");
+        Assert.IsNotNull(secondBox, $"Missing second toggle button box on {context}.");
+        Assert.IsTrue(
+            Math.Abs(firstBox.Width - secondBox.Width) <= 1.0f
+                && Math.Abs(firstBox.Height - secondBox.Height) <= 1.0f,
+            $"View mode toggle buttons must match dimensions on {context} (first={firstBox.Width}x{firstBox.Height}, second={secondBox.Width}x{secondBox.Height})."
+        );
+
+        for (var i = 0; i < count; i++)
+        {
+            var btn = buttons.Nth(i);
+            await Expect(btn).ToBeVisibleAsync();
+            var box = await btn.BoundingBoxAsync();
+            Assert.IsNotNull(box, $"Missing bounding box for view mode toggle #{i} on {context}.");
+            Assert.IsTrue(
+                box.X >= -0.5f && box.X + box.Width <= viewportWidth + 0.5f,
+                $"View mode toggle #{i} clipped horizontally ({box.X}..{box.X + box.Width}) for viewport {viewportWidth} on {context}."
+            );
+
+            var iconOffset = await btn.EvaluateAsync<double[]?>(
+                @"el => {
+                    const icon = el.querySelector('mat-icon');
+                    if (!icon) return null;
+                    const b = el.getBoundingClientRect();
+                    const g = icon.getBoundingClientRect();
+                    if (g.width <= 0 || g.height <= 0) return null;
+                    return [
+                        Math.abs((g.left + g.width / 2) - (b.left + b.width / 2)),
+                        Math.abs((g.top + g.height / 2) - (b.top + b.height / 2))
+                    ];
+                }"
+            );
+            Assert.IsNotNull(
+                iconOffset,
+                $"Missing mat-icon inside view mode toggle #{i} on {context}."
+            );
+            Assert.IsTrue(
+                iconOffset[0] <= 1.5 && iconOffset[1] <= 1.5,
+                $"View mode toggle #{i} icon not centered on {context} (dx={iconOffset[0]:F2}, dy={iconOffset[1]:F2})."
+            );
+        }
     }
 }
