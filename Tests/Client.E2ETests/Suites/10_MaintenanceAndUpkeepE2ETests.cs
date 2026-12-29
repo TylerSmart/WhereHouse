@@ -42,7 +42,7 @@ public class MaintenanceAndUpkeepE2ETests : WhereHouseE2ETestBase
         await Expect(workspace).ToBeVisibleAsync();
 
         // Open Add New Maintenance Schedule form
-        var addBtn = workspace.Locator("button.add-header-btn");
+        var addBtn = workspace.Locator(".add-header-btn");
         await addBtn.ClickAsync();
 
         // Select item from target inventory dropdown
@@ -225,7 +225,7 @@ public class MaintenanceAndUpkeepE2ETests : WhereHouseE2ETestBase
 
         // Switch to Completion History tab
         var historyTabBtn = workspace.Locator(
-            "button.tab-btn",
+            "[role='tab']",
             new() { HasText = "Completion History" }
         );
         await historyTabBtn.ClickAsync();

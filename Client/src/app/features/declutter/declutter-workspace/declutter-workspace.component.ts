@@ -14,6 +14,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute } from '@angular/router';
 import {
@@ -56,6 +57,7 @@ export type DeclutterTab = 'staged' | 'dust' | 'graveyard';
     MatDividerModule,
     MatExpansionModule,
     MatCardModule,
+    MatTabsModule,
     MatTooltipModule,
     MatProgressSpinnerModule,
     AuthImageComponent,

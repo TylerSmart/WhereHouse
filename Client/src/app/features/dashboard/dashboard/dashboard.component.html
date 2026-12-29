@@ -1,67 +1,65 @@
 <div class="dashboard-layout">
   <!-- Body Content Split Pane -->
-  <div class="dashboard-body">
+  <mat-sidenav-container class="dashboard-body" [autosize]="true">
     <!-- Left Location Tree Sidebar -->
-    @if (sidebarOpen()) {
-      <div
-        class="mobile-sidebar-backdrop"
-        animate.enter="backdrop-enter"
-        animate.leave="backdrop-leave"
-        (click)="toggleSidebar()"
-        (keyup.enter)="toggleSidebar()"
-        tabindex="0"
-        role="button"
-        aria-label="Close location sidebar"
-      ></div>
-      <aside
-        class="location-tree-sidebar"
-        animate.enter="sidebar-enter"
-        animate.leave="sidebar-leave"
-      >
-        <div class="sidebar-header">
-          <div class="sidebar-title">
-            <mat-icon>account_tree</mat-icon>
-            <span>Spatial Tree</span>
-          </div>
-          <div class="sidebar-header-actions">
-            <button
-              mat-icon-button
-              class="compact-icon-btn"
-              type="button"
-              data-testid="tree-expand-all-btn"
-              (click)="expandAllTree()"
-              matTooltip="Expand all locations"
-              aria-label="Expand all locations"
-            >
-              <mat-icon>unfold_more</mat-icon>
-            </button>
-            <button
-              mat-icon-button
-              class="compact-icon-btn"
-              type="button"
-              data-testid="tree-collapse-all-btn"
-              (click)="collapseAllTree()"
-              matTooltip="Collapse all locations"
-              aria-label="Collapse all locations"
-            >
-              <mat-icon>unfold_less</mat-icon>
-            </button>
-            <button
-              mat-icon-button
-              class="compact-icon-btn"
-              type="button"
-              (click)="selectNodeFromTree(null)"
-              matTooltip="View Top-Level / Root"
-              aria-label="View Top-Level / Root"
-            >
-              <mat-icon>home</mat-icon>
-            </button>
-          </div>
+    <mat-sidenav
+      #treeSidenav
+      class="location-tree-sidebar"
+      [mode]="isMobileViewport() ? 'over' : 'side'"
+      [fixedInViewport]="isMobileViewport()"
+      [opened]="sidebarOpen()"
+      (closedStart)="onSidenavClosedStart()"
+    >
+      <div class="sidebar-header">
+        <div class="sidebar-title">
+          <mat-icon>account_tree</mat-icon>
+          <span>Spatial Tree</span>
         </div>
+        <div class="sidebar-header-actions">
+          <button
+            mat-icon-button
+            class="compact-icon-btn"
+            type="button"
+            data-testid="tree-expand-all-btn"
+            (click)="expandAllTree()"
+            matTooltip="Expand all locations"
+            aria-label="Expand all locations"
+          >
+            <mat-icon>unfold_more</mat-icon>
+          </button>
+          <button
+            mat-icon-button
+            class="compact-icon-btn"
+            type="button"
+            data-testid="tree-collapse-all-btn"
+            (click)="collapseAllTree()"
+            matTooltip="Collapse all locations"
+            aria-label="Collapse all locations"
+          >
+            <mat-icon>unfold_less</mat-icon>
+          </button>
+          <button
+            mat-icon-button
+            class="compact-icon-btn"
+            type="button"
+            (click)="selectNodeFromTree(null)"
+            matTooltip="View Top-Level / Root"
+            aria-label="View Top-Level / Root"
+          >
+            <mat-icon>home</mat-icon>
+          </button>
+        </div>
+      </div>
 
-        <div class="tree-filter-bar">
-          <mat-icon class="tree-filter-icon" aria-hidden="true">search</mat-icon>
+      <div class="tree-filter-bar">
+        <mat-form-field
+          appearance="outline"
+          subscriptSizing="dynamic"
+          class="compact-mat-field tree-filter-field"
+        >
+          <mat-icon matPrefix class="tree-filter-icon" aria-hidden="true">search</mat-icon>
           <input
+            matInput
             type="search"
             class="tree-filter-input"
             data-testid="tree-filter-input"
@@ -73,6 +71,7 @@
           @if (treeFilterQuery()) {
             <button
               mat-icon-button
+              matSuffix
               class="compact-icon-btn"
               type="button"
               (click)="treeFilterQuery.set('')"
@@ -81,41 +80,152 @@
               <mat-icon>close</mat-icon>
             </button>
           }
+        </mat-form-field>
+      </div>
+
+      <div class="tree-container">
+        <div
+          class="tree-node-row root-row"
+          [class.selected-node]="selectedNodeId() === null"
+          [class.drag-over-target]="dragOverNodeId() === 'root'"
+          (dragover)="onTreeNodeDragOver($event, null)"
+          (dragleave)="onTreeNodeDragLeave($event, null)"
+          (drop)="onTreeNodeDrop($event, null)"
+        >
+          <button
+            type="button"
+            class="tree-node-item root-item"
+            [class.selected-node]="selectedNodeId() === null"
+            [attr.aria-current]="selectedNodeId() === null ? 'true' : null"
+            (click)="selectNodeFromTree(null)"
+          >
+            <mat-icon class="node-icon">home</mat-icon>
+            <span class="node-name">All Locations (Root)</span>
+          </button>
         </div>
 
-        <div class="tree-container">
-          <div
-            class="tree-node-row root-row"
-            [class.selected-node]="selectedNodeId() === null"
-            [class.drag-over-target]="dragOverNodeId() === 'root'"
-            (dragover)="onTreeNodeDragOver($event, null)"
-            (dragleave)="onTreeNodeDragLeave($event, null)"
-            (drop)="onTreeNodeDrop($event, null)"
+        <mat-tree
+          #locationTree
+          class="spatial-mat-tree"
+          [dataSource]="filteredTreeNodes()"
+          [childrenAccessor]="treeChildrenAccessor"
+          [expansionKey]="treeExpansionKey"
+          [trackBy]="trackTreeNode"
+        >
+          <mat-tree-node
+            *matTreeNodeDef="let node; when: hasTreeChildren"
+            matTreeNodePadding
+            [matTreeNodePaddingIndent]="14"
+            class="tree-node-row"
+            [class.selected-node]="selectedNodeId() === node.id"
+            [class.drag-over-target]="dragOverNodeId() === node.id"
+            [isExpanded]="isExpanded(node.id)"
+            (expandedChange)="onTreeNodeExpandedChange(node.id, $event)"
+            (activation)="selectNodeFromTree(node.id)"
+            (click)="selectNodeFromTree(node.id)"
+            draggable="true"
+            (dragstart)="onTreeNodeDragStart($event, node)"
+            (dragover)="onTreeNodeDragOver($event, node)"
+            (dragleave)="onTreeNodeDragLeave($event, node)"
+            (drop)="onTreeNodeDrop($event, node.id)"
+            (dragend)="onTreeNodeDragEnd()"
           >
             <button
+              mat-icon-button
               type="button"
-              class="tree-node-item root-item"
-              [class.selected-node]="selectedNodeId() === null"
-              [attr.aria-current]="selectedNodeId() === null ? 'true' : null"
-              (click)="selectNodeFromTree(null)"
+              matTreeNodeToggle
+              class="tree-chevron-btn compact-icon-btn"
+              (click)="$event.stopPropagation()"
+              [attr.aria-label]="
+                locationTree.isExpanded(node) ? 'Collapse ' + node.name : 'Expand ' + node.name
+              "
             >
-              <mat-icon class="node-icon">home</mat-icon>
-              <span class="node-name">All Locations (Root)</span>
+              <mat-icon>{{
+                locationTree.isExpanded(node) ? 'expand_more' : 'chevron_right'
+              }}</mat-icon>
             </button>
-          </div>
 
-          @for (rootNode of filteredTreeNodes(); track rootNode.id) {
-            <ng-container
-              [ngTemplateOutlet]="treeNodeTemplate"
-              [ngTemplateOutletContext]="{ node: rootNode, depth: 0 }"
-            ></ng-container>
-          }
-        </div>
-      </aside>
-    }
+            <span
+              class="tree-node-item"
+              [class.selected-node]="selectedNodeId() === node.id"
+              [attr.aria-current]="selectedNodeId() === node.id ? 'true' : null"
+            >
+              <mat-icon class="node-icon">
+                {{
+                  node.icon ||
+                    (node.nodeType === LocationNodeTypes.MovableContainer
+                      ? 'inventory_2'
+                      : 'location_on')
+                }}
+              </mat-icon>
+              <span class="node-name">{{ node.name }}</span>
+              <span class="tree-shortcode-tag">{{ node.shortCode }}</span>
+              @if ((node.totalSubtreeItemCount ?? 0) > 0) {
+                <span
+                  class="tree-item-count-pill"
+                  [matTooltip]="node.totalSubtreeItemCount + ' item(s) in subtree'"
+                >
+                  {{ node.totalSubtreeItemCount }}
+                </span>
+              }
+              @if (node.isPrivate) {
+                <mat-icon class="tree-lock-icon" matTooltip="Private">lock</mat-icon>
+              }
+            </span>
+          </mat-tree-node>
+
+          <mat-tree-node
+            *matTreeNodeDef="let node"
+            matTreeNodePadding
+            [matTreeNodePaddingIndent]="14"
+            class="tree-node-row"
+            [class.selected-node]="selectedNodeId() === node.id"
+            [class.drag-over-target]="dragOverNodeId() === node.id"
+            (activation)="selectNodeFromTree(node.id)"
+            (click)="selectNodeFromTree(node.id)"
+            draggable="true"
+            (dragstart)="onTreeNodeDragStart($event, node)"
+            (dragover)="onTreeNodeDragOver($event, node)"
+            (dragleave)="onTreeNodeDragLeave($event, node)"
+            (drop)="onTreeNodeDrop($event, node.id)"
+            (dragend)="onTreeNodeDragEnd()"
+          >
+            <span class="tree-chevron-placeholder"></span>
+
+            <span
+              class="tree-node-item"
+              [class.selected-node]="selectedNodeId() === node.id"
+              [attr.aria-current]="selectedNodeId() === node.id ? 'true' : null"
+            >
+              <mat-icon class="node-icon">
+                {{
+                  node.icon ||
+                    (node.nodeType === LocationNodeTypes.MovableContainer
+                      ? 'inventory_2'
+                      : 'location_on')
+                }}
+              </mat-icon>
+              <span class="node-name">{{ node.name }}</span>
+              <span class="tree-shortcode-tag">{{ node.shortCode }}</span>
+              @if ((node.totalSubtreeItemCount ?? 0) > 0) {
+                <span
+                  class="tree-item-count-pill"
+                  [matTooltip]="node.totalSubtreeItemCount + ' item(s) in subtree'"
+                >
+                  {{ node.totalSubtreeItemCount }}
+                </span>
+              }
+              @if (node.isPrivate) {
+                <mat-icon class="tree-lock-icon" matTooltip="Private">lock</mat-icon>
+              }
+            </span>
+          </mat-tree-node>
+        </mat-tree>
+      </div>
+    </mat-sidenav>
 
     <!-- Main Spatial Explorer Area -->
-    <section class="explorer-content">
+    <mat-sidenav-content class="explorer-content">
       <!-- Breadcrumb Bar -->
       <nav class="breadcrumb-nav" aria-label="Breadcrumb hierarchy">
         <button mat-button class="breadcrumb-link" (click)="selectNode(null)">
@@ -352,6 +462,7 @@
             @if ((actionCenterOverview()?.outOfPlaceCount ?? 0) > 0) {
               <button
                 type="button"
+                matRipple
                 class="strip-card out-of-place"
                 (click)="openActionCenterDialog('out-of-place')"
               >
@@ -366,6 +477,7 @@
             @if ((actionCenterOverview()?.activeLoansCount ?? 0) > 0) {
               <button
                 type="button"
+                matRipple
                 class="strip-card loans"
                 [class.has-overdue]="(actionCenterOverview()?.overdueLoansCount ?? 0) > 0"
                 (click)="openActionCenterDialog('loans')"
@@ -386,6 +498,7 @@
             @if ((actionCenterOverview()?.maintenanceDueCount ?? 0) > 0) {
               <button
                 type="button"
+                matRipple
                 class="strip-card maintenance"
                 [class.has-overdue]="(actionCenterOverview()?.maintenanceOverdueCount ?? 0) > 0"
                 (click)="openActionCenterDialog('maintenance')"
@@ -408,6 +521,7 @@
             @if ((actionCenterOverview()?.expiringCoverageCount ?? 0) > 0) {
               <button
                 type="button"
+                matRipple
                 class="strip-card warranties"
                 (click)="openActionCenterDialog('warranties')"
               >
@@ -422,6 +536,7 @@
             @if ((actionCenterOverview()?.lowStockCount ?? 0) > 0) {
               <button
                 type="button"
+                matRipple
                 class="strip-card low-stock"
                 (click)="openActionCenterDialog('low-stock')"
               >
@@ -478,76 +593,85 @@
           </mat-form-field>
 
           <div class="type-filter-chips">
-            <button
-              class="filter-chip"
-              [class.active-chip]="filterType() === 'all'"
-              (click)="setFilterType('all')"
+            <mat-chip-listbox
+              class="compact-mat-chips"
+              [hideSingleSelectionIndicator]="true"
+              aria-label="Filter displayed content type"
             >
-              All
-            </button>
-            <button
-              class="filter-chip"
-              [class.active-chip]="filterType() === 'fixed'"
-              (click)="setFilterType('fixed')"
-            >
-              <mat-icon>location_on</mat-icon>
-              <span>Fixed</span>
-            </button>
-            <button
-              class="filter-chip"
-              [class.active-chip]="filterType() === 'container'"
-              (click)="setFilterType('container')"
-            >
-              <mat-icon>inventory_2</mat-icon>
-              <span>Containers</span>
-            </button>
-            <button
-              class="filter-chip"
-              [class.active-chip]="filterType() === 'items'"
-              (click)="setFilterType('items')"
-            >
-              <mat-icon>category</mat-icon>
-              <span>Items ({{ displayedItems().length }})</span>
-            </button>
-            @if (selectedNodeId()) {
-              <button
-                type="button"
+              <mat-chip-option
                 class="filter-chip"
-                data-testid="include-subtree-toggle"
-                [class.active-chip]="includeSubLocations()"
-                (click)="toggleIncludeSubLocations()"
-                matTooltip="Include items nested inside child shelves, rooms, and containers"
+                [selected]="filterType() === 'all'"
+                (click)="setFilterType('all')"
               >
-                <mat-icon>account_tree</mat-icon>
-                <span>Include sub-locations</span>
-              </button>
+                All
+              </mat-chip-option>
+              <mat-chip-option
+                class="filter-chip"
+                [selected]="filterType() === 'fixed'"
+                (click)="setFilterType('fixed')"
+              >
+                <mat-icon matChipAvatar>location_on</mat-icon>
+                Fixed
+              </mat-chip-option>
+              <mat-chip-option
+                class="filter-chip"
+                [selected]="filterType() === 'container'"
+                (click)="setFilterType('container')"
+              >
+                <mat-icon matChipAvatar>inventory_2</mat-icon>
+                Containers
+              </mat-chip-option>
+              <mat-chip-option
+                class="filter-chip"
+                [selected]="filterType() === 'items'"
+                (click)="setFilterType('items')"
+              >
+                <mat-icon matChipAvatar>category</mat-icon>
+                Items ({{ displayedItems().length }})
+              </mat-chip-option>
+            </mat-chip-listbox>
+            @if (selectedNodeId()) {
+              <mat-chip-listbox class="compact-mat-chips" aria-label="Include sub-locations filter">
+                <mat-chip-option
+                  class="filter-chip"
+                  data-testid="include-subtree-toggle"
+                  [selected]="includeSubLocations()"
+                  (click)="toggleIncludeSubLocations()"
+                  matTooltip="Include items nested inside child shelves, rooms, and containers"
+                >
+                  <mat-icon matChipAvatar>account_tree</mat-icon>
+                  Include sub-locations
+                </mat-chip-option>
+              </mat-chip-listbox>
             }
           </div>
 
-          <div class="view-mode-toggle" role="group" aria-label="Item view mode">
-            <button
-              type="button"
+          <mat-button-toggle-group
+            class="view-mode-toggle compact-button-toggles"
+            hideSingleSelectionIndicator
+            [value]="itemViewMode()"
+            (change)="setItemViewMode($event.value)"
+            aria-label="Item view mode"
+          >
+            <mat-button-toggle
               class="view-toggle-btn"
-              [class.active]="itemViewMode() === 'grid'"
+              value="grid"
               (click)="setItemViewMode('grid')"
               matTooltip="Card Grid View"
-              [attr.aria-pressed]="itemViewMode() === 'grid'"
               aria-label="Card Grid View"
             >
               <mat-icon>grid_view</mat-icon>
-            </button>
-            <button
-              type="button"
+            </mat-button-toggle>
+            <mat-button-toggle
               class="view-toggle-btn"
-              [class.active]="itemViewMode() === 'table'"
+              value="table"
               (click)="setItemViewMode('table')"
               matTooltip="List / Table View"
-              [attr.aria-pressed]="itemViewMode() === 'table'"
               aria-label="Data Table View"
             >
               <mat-icon>table_rows</mat-icon>
-            </button>
-          </div>
+            </mat-button-toggle>
+          </mat-button-toggle-group>
 
           <button
             mat-flat-button
@@ -644,6 +768,7 @@
               <div class="nodes-grid" [class.list-view]="itemViewMode() === 'table'">
                 @for (node of displayedNodes(); track node.id) {
                   <mat-card
+                    matRipple
                     class="node-card"
                     [class.container-card]="node.nodeType === LocationNodeTypes.MovableContainer"
                     (click)="selectNode(node.id)"
@@ -969,14 +1094,14 @@
                               "
                               [attr.aria-label]="'Attachments for ' + item.name"
                             >
-                              <mat-icon [class.has-attachments]="(item.attachmentCount ?? 0) > 0"
+                              <mat-icon
+                                aria-hidden="false"
+                                [class.has-attachments]="(item.attachmentCount ?? 0) > 0"
+                                [matBadge]="item.attachmentCount ?? 0"
+                                [matBadgeHidden]="(item.attachmentCount ?? 0) === 0"
+                                matBadgeColor="primary"
                                 >attach_file</mat-icon
                               >
-                              @if ((item.attachmentCount ?? 0) > 0) {
-                                <span class="attachment-count-bubble">{{
-                                  item.attachmentCount
-                                }}</span>
-                              }
                             </button>
                             <button
                               mat-icon-button
@@ -1220,19 +1345,26 @@
                               <mat-icon inline>account_tree</mat-icon>
                               Components ({{ item.childItems.length }}):
                             </span>
-                            <div class="child-chips-list">
+                            <mat-chip-set
+                              class="child-chips-list compact-mat-chips"
+                              aria-label="Child components"
+                            >
                               @for (child of item.childItems; track child.id) {
-                                <button
-                                  type="button"
+                                <mat-chip
                                   class="child-chip-btn"
+                                  role="button"
+                                  tabindex="0"
                                   (click)="openEditItemById(child.id); $event.stopPropagation()"
+                                  (keydown.enter)="
+                                    openEditItemById(child.id); $event.stopPropagation()
+                                  "
                                   [matTooltip]="child.name + ' (' + child.shortCode + ')'"
                                 >
                                   <span class="child-code">{{ child.shortCode }}</span>
                                   <span class="child-name">{{ child.name }}</span>
-                                </button>
+                                </mat-chip>
                               }
-                            </div>
+                            </mat-chip-set>
                           </div>
                         }
 
@@ -1350,269 +1482,242 @@
                 </div>
               } @else {
                 <div class="items-table-container">
-                  <table class="items-data-table">
-                    <thead>
-                      <tr>
-                        <th class="col-checkbox">
-                          <mat-checkbox
-                            [checked]="allDisplayedItemsSelected()"
-                            [indeterminate]="
-                              selectedItemsCount() > 0 && !allDisplayedItemsSelected()
+                  <table
+                    mat-table
+                    [dataSource]="itemsDataSource"
+                    matSort
+                    #itemsSort="matSort"
+                    class="items-data-table"
+                  >
+                    <ng-container matColumnDef="select">
+                      <th mat-header-cell *matHeaderCellDef class="col-checkbox">
+                        <mat-checkbox
+                          [checked]="allDisplayedItemsSelected()"
+                          [indeterminate]="selectedItemsCount() > 0 && !allDisplayedItemsSelected()"
+                          (change)="toggleSelectAllDisplayed()"
+                          aria-label="Select all displayed items"
+                        ></mat-checkbox>
+                      </th>
+                      <td mat-cell *matCellDef="let item" class="col-checkbox">
+                        <mat-checkbox
+                          [checked]="isItemSelected(item.id)"
+                          (change)="toggleItemSelection(item.id, $event.checked)"
+                          (click)="$event.stopPropagation()"
+                          aria-label="Select item"
+                        ></mat-checkbox>
+                      </td>
+                    </ng-container>
+
+                    <ng-container matColumnDef="shortCode">
+                      <th mat-header-cell *matHeaderCellDef mat-sort-header class="col-code">
+                        Code
+                      </th>
+                      <td mat-cell *matCellDef="let item" class="col-code">
+                        <span class="table-shortcode">{{ item.shortCode }}</span>
+                      </td>
+                    </ng-container>
+
+                    <ng-container matColumnDef="name">
+                      <th mat-header-cell *matHeaderCellDef mat-sort-header class="col-name">
+                        Name &amp; Details
+                      </th>
+                      <td mat-cell *matCellDef="let item" class="col-name">
+                        <div class="table-name-cell">
+                          @if (getItemThumbnailUrl(item); as thumbUrl) {
+                            <app-auth-image
+                              class="table-item-thumb"
+                              [src]="thumbUrl"
+                              [alt]="item.name"
+                              imgClass="table-item-thumb-img"
+                              fallbackIcon="inventory_2"
+                            />
+                          }
+                          <div class="table-name-text">
+                            <button
+                              type="button"
+                              class="table-item-name-btn"
+                              (click)="openItemDetailDrawer(item)"
+                            >
+                              {{ item.name }}
+                            </button>
+                            @if (item.brand || item.modelNumber) {
+                              <span class="table-brand-sub"
+                                >{{ item.brand }} {{ item.modelNumber }}</span
+                              >
+                            }
+                          </div>
+                        </div>
+                      </td>
+                    </ng-container>
+
+                    <ng-container matColumnDef="itemType">
+                      <th mat-header-cell *matHeaderCellDef mat-sort-header class="col-type">
+                        Type / Qty
+                      </th>
+                      <td mat-cell *matCellDef="let item" class="col-type">
+                        <span class="archetype-pill archetype-{{ item.itemType }} mini">
+                          <mat-icon>{{ getItemTypeIcon(item.itemType) }}</mat-icon>
+                          <span>
+                            @if (item.itemType === ItemTypes.Quantity) {
+                              {{ item.currentQuantity }} {{ item.unit || 'units' }}
+                            } @else {
+                              {{ getItemTypeName(item.itemType) }}
+                            }
+                          </span>
+                        </span>
+                      </td>
+                    </ng-container>
+
+                    <ng-container matColumnDef="homeLocationFullPath">
+                      <th mat-header-cell *matHeaderCellDef mat-sort-header class="col-location">
+                        Location
+                      </th>
+                      <td mat-cell *matCellDef="let item" class="col-location">
+                        <span class="table-location-text">{{
+                          item.homeLocationFullPath || 'Unassigned'
+                        }}</span>
+                      </td>
+                    </ng-container>
+
+                    <ng-container matColumnDef="categoryName">
+                      <th mat-header-cell *matHeaderCellDef mat-sort-header class="col-category">
+                        Category
+                      </th>
+                      <td mat-cell *matCellDef="let item" class="col-category">
+                        @if (item.categoryName) {
+                          <span class="table-category-badge">{{ item.categoryName }}</span>
+                        } @else {
+                          <span class="empty-cell">&mdash;</span>
+                        }
+                      </td>
+                    </ng-container>
+
+                    <ng-container matColumnDef="status">
+                      <th mat-header-cell *matHeaderCellDef mat-sort-header class="col-status">
+                        Status
+                      </th>
+                      <td mat-cell *matCellDef="let item" class="col-status">
+                        <span class="status-badge status-{{ item.status }}">
+                          {{ getItemStatusName(item.status) }}
+                        </span>
+                        @if (item.isIncompleteKit) {
+                          <span class="table-kit-warn" matTooltip="Incomplete Kit">⚠️</span>
+                        }
+                      </td>
+                    </ng-container>
+
+                    <ng-container matColumnDef="tags">
+                      <th mat-header-cell *matHeaderCellDef class="col-tags">Tags</th>
+                      <td mat-cell *matCellDef="let item" class="col-tags">
+                        @if (item.tags && item.tags.length > 0) {
+                          <div class="table-tags-cell">
+                            @for (tag of item.tags.slice(0, 2); track tag) {
+                              <span class="table-tag-pill">{{ tag }}</span>
+                            }
+                            @if (item.tags.length > 2) {
+                              <span class="table-tag-more">+{{ item.tags.length - 2 }}</span>
+                            }
+                          </div>
+                        } @else {
+                          <span class="empty-cell">&mdash;</span>
+                        }
+                      </td>
+                    </ng-container>
+
+                    <ng-container matColumnDef="actions">
+                      <th mat-header-cell *matHeaderCellDef class="col-actions">Actions</th>
+                      <td mat-cell *matCellDef="let item" class="col-actions">
+                        <div class="table-actions-cell">
+                          @if (item.status === ItemStatuses.InPlace) {
+                            <button
+                              mat-icon-button
+                              class="table-action-btn compact-icon-btn"
+                              (click)="openCheckoutReturnDialog(item, $event)"
+                              matTooltip="Check Out / Loan..."
+                              aria-label="Check out or loan"
+                            >
+                              <mat-icon>outbox</mat-icon>
+                            </button>
+                          } @else {
+                            <button
+                              mat-icon-button
+                              class="table-action-btn compact-icon-btn return-btn"
+                              (click)="quickReturnItem(item, $event)"
+                              matTooltip="Return to Home Bin"
+                              aria-label="Return to home bin"
+                            >
+                              <mat-icon>move_to_inbox</mat-icon>
+                            </button>
+                          }
+                          <button
+                            mat-icon-button
+                            class="table-action-btn compact-icon-btn"
+                            (click)="addToCart(item, $event)"
+                            [matTooltip]="
+                              checkoutLoadoutService.isInCart(item.id)
+                                ? 'In Project Cart'
+                                : 'Add to Project Cart'
                             "
-                            (change)="toggleSelectAllDisplayed()"
-                            aria-label="Select all displayed items"
-                          ></mat-checkbox>
-                        </th>
-                        <th class="col-code">Code</th>
-                        <th class="col-name">Name &amp; Details</th>
-                        <th class="col-type">Type / Qty</th>
-                        <th class="col-location">Location</th>
-                        <th class="col-category">Category</th>
-                        <th class="col-status">Status</th>
-                        <th class="col-tags">Tags</th>
-                        <th class="col-actions">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (item of displayedItems(); track item.id) {
-                        <tr
-                          draggable="true"
-                          (dragstart)="onItemDragStart($event, item)"
-                          (dragend)="onItemDragEnd()"
-                          [class.selected-row]="isItemSelected(item.id)"
-                          [class.item-dimmed-row]="
-                            item.status === ItemStatuses.InUse ||
-                            item.status === ItemStatuses.LoanedOut
-                          "
-                        >
-                          <td class="col-checkbox">
-                            <mat-checkbox
-                              [checked]="isItemSelected(item.id)"
-                              (change)="toggleItemSelection(item.id, $event.checked)"
-                              (click)="$event.stopPropagation()"
-                              aria-label="Select item"
-                            ></mat-checkbox>
-                          </td>
-                          <td class="col-code">
-                            <span class="table-shortcode">{{ item.shortCode }}</span>
-                          </td>
-                          <td class="col-name">
-                            <div class="table-name-cell">
-                              @if (getItemThumbnailUrl(item); as thumbUrl) {
-                                <app-auth-image
-                                  class="table-item-thumb"
-                                  [src]="thumbUrl"
-                                  [alt]="item.name"
-                                  imgClass="table-item-thumb-img"
-                                  fallbackIcon="inventory_2"
-                                />
-                              }
-                              <div class="table-name-text">
-                                <button
-                                  type="button"
-                                  class="table-item-name-btn"
-                                  (click)="openItemDetailDrawer(item)"
-                                >
-                                  {{ item.name }}
-                                </button>
-                                @if (item.brand || item.modelNumber) {
-                                  <span class="table-brand-sub"
-                                    >{{ item.brand }} {{ item.modelNumber }}</span
-                                  >
-                                }
-                              </div>
-                            </div>
-                          </td>
-                          <td class="col-type">
-                            <span class="archetype-pill archetype-{{ item.itemType }} mini">
-                              <mat-icon>{{ getItemTypeIcon(item.itemType) }}</mat-icon>
-                              <span>
-                                @if (item.itemType === ItemTypes.Quantity) {
-                                  {{ item.currentQuantity }} {{ item.unit || 'units' }}
-                                } @else {
-                                  {{ getItemTypeName(item.itemType) }}
-                                }
-                              </span>
-                            </span>
-                          </td>
-                          <td class="col-location">
-                            <span class="table-location-text">{{
-                              item.homeLocationFullPath || 'Unassigned'
-                            }}</span>
-                          </td>
-                          <td class="col-category">
-                            @if (item.categoryName) {
-                              <span class="table-category-badge">{{ item.categoryName }}</span>
-                            } @else {
-                              <span class="empty-cell">&mdash;</span>
-                            }
-                          </td>
-                          <td class="col-status">
-                            <span class="status-badge status-{{ item.status }}">
-                              {{ getItemStatusName(item.status) }}
-                            </span>
-                            @if (item.isIncompleteKit) {
-                              <span class="table-kit-warn" matTooltip="Incomplete Kit">⚠️</span>
-                            }
-                          </td>
-                          <td class="col-tags">
-                            @if (item.tags && item.tags.length > 0) {
-                              <div class="table-tags-cell">
-                                @for (tag of item.tags.slice(0, 2); track tag) {
-                                  <span class="table-tag-pill">{{ tag }}</span>
-                                }
-                                @if (item.tags.length > 2) {
-                                  <span class="table-tag-more">+{{ item.tags.length - 2 }}</span>
-                                }
-                              </div>
-                            } @else {
-                              <span class="empty-cell">&mdash;</span>
-                            }
-                          </td>
-                          <td class="col-actions">
-                            <div class="table-actions-cell">
-                              @if (item.status === ItemStatuses.InPlace) {
-                                <button
-                                  mat-icon-button
-                                  class="table-action-btn compact-icon-btn"
-                                  (click)="openCheckoutReturnDialog(item, $event)"
-                                  matTooltip="Check Out / Loan..."
-                                  aria-label="Check out or loan"
-                                >
-                                  <mat-icon>outbox</mat-icon>
-                                </button>
-                              } @else {
-                                <button
-                                  mat-icon-button
-                                  class="table-action-btn compact-icon-btn return-btn"
-                                  (click)="quickReturnItem(item, $event)"
-                                  matTooltip="Return to Home Bin"
-                                  aria-label="Return to home bin"
-                                >
-                                  <mat-icon>move_to_inbox</mat-icon>
-                                </button>
-                              }
-                              <button
-                                mat-icon-button
-                                class="table-action-btn compact-icon-btn"
-                                (click)="addToCart(item, $event)"
-                                [matTooltip]="
-                                  checkoutLoadoutService.isInCart(item.id)
-                                    ? 'In Project Cart'
-                                    : 'Add to Project Cart'
-                                "
-                                aria-label="Add or remove from cart"
-                              >
-                                <mat-icon
-                                  [class.in-cart-icon]="checkoutLoadoutService.isInCart(item.id)"
-                                >
-                                  {{
-                                    checkoutLoadoutService.isInCart(item.id)
-                                      ? 'shopping_cart'
-                                      : 'add_shopping_cart'
-                                  }}
-                                </mat-icon>
-                              </button>
-                              <button
-                                mat-icon-button
-                                class="table-action-btn compact-icon-btn"
-                                (click)="openEditItemDialog(item)"
-                                matTooltip="Edit"
-                                aria-label="Edit item"
-                              >
-                                <mat-icon>edit</mat-icon>
-                              </button>
-                              <button
-                                mat-icon-button
-                                class="table-action-btn compact-icon-btn"
-                                (click)="printItemLabel(item)"
-                                matTooltip="Print QR Label"
-                                aria-label="Print label"
-                              >
-                                <mat-icon>print</mat-icon>
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
+                            aria-label="Add or remove from cart"
+                          >
+                            <mat-icon
+                              [class.in-cart-icon]="checkoutLoadoutService.isInCart(item.id)"
+                            >
+                              {{
+                                checkoutLoadoutService.isInCart(item.id)
+                                  ? 'shopping_cart'
+                                  : 'add_shopping_cart'
+                              }}
+                            </mat-icon>
+                          </button>
+                          <button
+                            mat-icon-button
+                            class="table-action-btn compact-icon-btn"
+                            (click)="openEditItemDialog(item)"
+                            matTooltip="Edit"
+                            aria-label="Edit item"
+                          >
+                            <mat-icon>edit</mat-icon>
+                          </button>
+                          <button
+                            mat-icon-button
+                            class="table-action-btn compact-icon-btn"
+                            (click)="printItemLabel(item)"
+                            matTooltip="Print QR Label"
+                            aria-label="Print label"
+                          >
+                            <mat-icon>print</mat-icon>
+                          </button>
+                        </div>
+                      </td>
+                    </ng-container>
+
+                    <tr mat-header-row *matHeaderRowDef="itemsDisplayedColumns"></tr>
+                    <tr
+                      mat-row
+                      *matRowDef="let item; columns: itemsDisplayedColumns"
+                      draggable="true"
+                      (dragstart)="onItemDragStart($event, item)"
+                      (dragend)="onItemDragEnd()"
+                      [class.selected-row]="isItemSelected(item.id)"
+                      [class.item-dimmed-row]="
+                        item.status === ItemStatuses.InUse || item.status === ItemStatuses.LoanedOut
+                      "
+                    ></tr>
                   </table>
                 </div>
+                <mat-paginator
+                  #itemsPaginator
+                  [pageSize]="25"
+                  [pageSizeOptions]="[10, 25, 50, 100]"
+                  showFirstLastButtons
+                  aria-label="Inventory items pagination"
+                />
               }
             </div>
           }
         }
       }
-    </section>
-  </div>
+    </mat-sidenav-content>
+  </mat-sidenav-container>
 </div>
-
-<!-- Recursive Tree Node Template -->
-<ng-template #treeNodeTemplate let-node="node" let-depth="depth">
-  <div
-    class="tree-node-row"
-    [class.selected-node]="selectedNodeId() === node.id"
-    [class.drag-over-target]="dragOverNodeId() === node.id"
-    [style.padding-left.rem]="0.375 + depth * 0.85"
-    draggable="true"
-    (dragstart)="onTreeNodeDragStart($event, node)"
-    (dragover)="onTreeNodeDragOver($event, node)"
-    (dragleave)="onTreeNodeDragLeave($event, node)"
-    (drop)="onTreeNodeDrop($event, node.id)"
-    (dragend)="onTreeNodeDragEnd()"
-  >
-    @if (node.children && node.children.length > 0) {
-      <button
-        type="button"
-        class="tree-chevron-btn"
-        (click)="toggleNodeExpanded(node.id, $event)"
-        [attr.aria-label]="isExpanded(node.id) ? 'Collapse' : 'Expand'"
-      >
-        <mat-icon>{{ isExpanded(node.id) ? 'expand_more' : 'chevron_right' }}</mat-icon>
-      </button>
-    } @else {
-      <span class="tree-chevron-placeholder"></span>
-    }
-
-    <button
-      type="button"
-      class="tree-node-item"
-      [class.selected-node]="selectedNodeId() === node.id"
-      [attr.aria-current]="selectedNodeId() === node.id ? 'true' : null"
-      (click)="selectNodeFromTree(node.id)"
-    >
-      <mat-icon class="node-icon">
-        {{
-          node.icon ||
-            (node.nodeType === LocationNodeTypes.MovableContainer ? 'inventory_2' : 'location_on')
-        }}
-      </mat-icon>
-
-      <span class="node-name">{{ node.name }}</span>
-
-      <span class="tree-shortcode-tag">{{ node.shortCode }}</span>
-
-      @if ((node.totalSubtreeItemCount ?? 0) > 0) {
-        <span
-          class="tree-item-count-pill"
-          [matTooltip]="node.totalSubtreeItemCount + ' item(s) in subtree'"
-        >
-          {{ node.totalSubtreeItemCount }}
-        </span>
-      }
-
-      @if (node.isPrivate) {
-        <mat-icon class="tree-lock-icon" matTooltip="Private">lock</mat-icon>
-      }
-    </button>
-  </div>
-
-  @if (isExpanded(node.id) && node.children && node.children.length > 0) {
-    @for (child of node.children; track child.id) {
-      <ng-container
-        [ngTemplateOutlet]="treeNodeTemplate"
-        [ngTemplateOutletContext]="{ node: child, depth: depth + 1 }"
-      ></ng-container>
-    }
-  }
-</ng-template>

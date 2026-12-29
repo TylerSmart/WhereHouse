@@ -113,18 +113,7 @@
   font-size: 0.72rem;
 }
 .preset-chip-btn {
-  background: var(--mat-sys-surface-container-high);
-  color: var(--mat-sys-on-surface);
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 999px;
-  padding: 0.15rem 0.6rem;
-  font-family: inherit;
-  font-size: 0.72rem;
   cursor: pointer;
-  &:hover {
-    background: var(--mat-sys-primary-container);
-    color: var(--mat-sys-on-primary-container);
-  }
 }
 .shared-users-wrapper {
   margin-top: 0.75rem;

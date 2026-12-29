@@ -385,25 +385,49 @@
                   (change)="toggleAiRowChecked($index, $event.checked)"
                   [attr.aria-label]="'Include ' + row.item.name"
                 />
-                <input
-                  type="text"
-                  class="review-name-input"
-                  [(ngModel)]="row.item.name"
-                  placeholder="Item Name"
-                />
-                <input
-                  type="number"
-                  class="review-qty-input"
-                  min="1"
-                  [(ngModel)]="row.item.suggestedQuantity"
-                  aria-label="Quantity"
-                />
-                <input
-                  type="text"
-                  class="review-brand-input"
-                  [(ngModel)]="row.item.brand"
-                  placeholder="Brand"
-                />
+                <mat-form-field
+                  appearance="outline"
+                  subscriptSizing="dynamic"
+                  class="compact-mat-field review-name-field"
+                >
+                  <mat-label>Item Name</mat-label>
+                  <input
+                    matInput
+                    type="text"
+                    class="review-name-input"
+                    [(ngModel)]="row.item.name"
+                    placeholder="Item Name"
+                  />
+                </mat-form-field>
+                <mat-form-field
+                  appearance="outline"
+                  subscriptSizing="dynamic"
+                  class="compact-mat-field review-qty-field"
+                >
+                  <mat-label>Qty</mat-label>
+                  <input
+                    matInput
+                    type="number"
+                    class="review-qty-input"
+                    min="1"
+                    [(ngModel)]="row.item.suggestedQuantity"
+                    aria-label="Quantity"
+                  />
+                </mat-form-field>
+                <mat-form-field
+                  appearance="outline"
+                  subscriptSizing="dynamic"
+                  class="compact-mat-field review-brand-field"
+                >
+                  <mat-label>Brand</mat-label>
+                  <input
+                    matInput
+                    type="text"
+                    class="review-brand-input"
+                    [(ngModel)]="row.item.brand"
+                    placeholder="Brand"
+                  />
+                </mat-form-field>
               </div>
             }
 

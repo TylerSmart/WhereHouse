@@ -3,6 +3,7 @@ import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } fr
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
+  MatDialog,
   MatDialogActions,
   MatDialogContent,
   MatDialogRef,
@@ -12,6 +13,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatListModule } from '@angular/material/list';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import {
@@ -22,6 +24,7 @@ import {
   UpdateCategoryRequest,
 } from '../../../core/models/category.models';
 import { CategoryService } from '../../../core/services/category/category.service';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 
 @Component({
   imports: [
@@ -31,6 +34,7 @@ import { CategoryService } from '../../../core/services/category/category.servic
     MatDialogActions,
     MatFormFieldModule,
     MatInputModule,
+    MatListModule,
     MatButtonModule,
     MatIconModule,
     MatSelectModule,
@@ -44,6 +48,7 @@ import { CategoryService } from '../../../core/services/category/category.servic
 })
 export class CategoryManagerDialogComponent implements OnInit {
   protected readonly dialogRef = inject(MatDialogRef<CategoryManagerDialogComponent>);
+  private readonly dialog = inject(MatDialog);
   private readonly categoryService = inject(CategoryService);
   private readonly fb = inject(FormBuilder);
 
@@ -207,13 +212,30 @@ export class CategoryManagerDialogComponent implements OnInit {
       return;
     }
 
-    this.categoryService.deleteCategory(cat.id).subscribe({
-      next: () => {
-        this.selectedCategory.set(null);
-        this.isEditingExisting.set(false);
-        this.initForm();
-        this.loadCategories();
+    const confirmRef = this.dialog.open(ConfirmDialogComponent, {
+      width: '420px',
+      maxWidth: '95vw',
+      data: {
+        title: 'Delete Category',
+        message: `Are you sure you want to delete category "${cat.name}"?`,
+        confirmText: 'Delete',
+        isDestructive: true,
       },
+    });
+
+    confirmRef.afterClosed().subscribe((confirmed) => {
+      if (!confirmed) {
+        return;
+      }
+
+      this.categoryService.deleteCategory(cat.id).subscribe({
+        next: () => {
+          this.selectedCategory.set(null);
+          this.isEditingExisting.set(false);
+          this.initForm();
+          this.loadCategories();
+        },
+      });
     });
   }
 }

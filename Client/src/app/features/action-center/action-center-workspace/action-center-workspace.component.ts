@@ -3,10 +3,12 @@ import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
+import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -14,8 +16,13 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import {
+  ConfirmDialogComponent,
+  ConfirmDialogData,
+} from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import {
   ActionCenterOverviewDto,
   WarrantyOrReturnAlertType,
@@ -74,12 +81,15 @@ interface MaintenancePreset {
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
+    MatCardModule,
     MatIconModule,
     MatSelectModule,
     MatChipsModule,
     MatCheckboxModule,
+    MatExpansionModule,
     MatSlideToggleModule,
     MatDividerModule,
+    MatTabsModule,
     MatTooltipModule,
     MatProgressSpinnerModule,
     SearchableSelectComponent,
@@ -550,18 +560,35 @@ export class ActionCenterWorkspaceComponent implements OnInit {
   }
 
   deleteSchedule(schedule: MaintenanceScheduleDto): void {
-    this.maintenanceService.deleteSchedule(schedule.id).subscribe({
-      next: () => {
-        this.snackBar.open('Schedule deleted.', 'Close', { duration: 3000 });
-        this.loadMaintenanceSummary();
-        this.loadOverview();
-      },
-      error: (err) => {
-        this.snackBar.open(err?.error?.detail || 'Failed to delete schedule.', 'Close', {
-          duration: 4000,
+    this.dialog
+      .open<ConfirmDialogComponent, ConfirmDialogData, boolean>(ConfirmDialogComponent, {
+        width: '400px',
+        data: {
+          title: 'Delete Maintenance Schedule',
+          message: `Delete schedule "${schedule.title}"?`,
+          confirmText: 'Delete',
+          isDestructive: true,
+        },
+      })
+      .afterClosed()
+      .subscribe((confirmed) => {
+        if (!confirmed) {
+          return;
+        }
+
+        this.maintenanceService.deleteSchedule(schedule.id).subscribe({
+          next: () => {
+            this.snackBar.open('Schedule deleted.', 'Close', { duration: 3000 });
+            this.loadMaintenanceSummary();
+            this.loadOverview();
+          },
+          error: (err) => {
+            this.snackBar.open(err?.error?.detail || 'Failed to delete schedule.', 'Close', {
+              duration: 4000,
+            });
+          },
         });
-      },
-    });
+      });
   }
 
   getDueClass(status: MaintenanceDueStatus): string {

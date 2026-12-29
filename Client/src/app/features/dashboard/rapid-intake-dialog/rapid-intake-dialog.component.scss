@@ -268,25 +268,17 @@
   background: var(--mat-sys-surface-container-low);
   border: 1px solid var(--mat-sys-outline-variant);
 
-  input {
-    padding: 5px 8px;
-    border-radius: 6px;
-    border: 1px solid var(--mat-sys-outline);
-    background: var(--mat-sys-surface);
-    color: var(--mat-sys-on-surface);
-    font: inherit;
-    font-size: 0.84rem;
-  }
-
-  .review-name-input {
+  .review-name-field {
     flex: 2;
     min-width: 160px;
   }
+  .review-qty-field {
+    width: 76px;
+  }
   .review-qty-input {
-    width: 64px;
     text-align: right;
   }
-  .review-brand-input {
+  .review-brand-field {
     flex: 1;
     min-width: 110px;
   }

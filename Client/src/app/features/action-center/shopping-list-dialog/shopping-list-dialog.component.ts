@@ -9,7 +9,9 @@ import {
   MatDialogRef,
   MatDialogTitle,
 } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { LowStockItemAlertDto } from '../../../core/models/action-center.models';
 
@@ -39,6 +41,8 @@ interface RetailerGroup {
     MatDialogTitle,
     MatDialogContent,
     MatDialogActions,
+    MatFormFieldModule,
+    MatInputModule,
     MatButtonModule,
     MatIconModule,
     MatCheckboxModule,

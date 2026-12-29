@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
 interface BarcodeDetectorLike {
@@ -30,7 +31,7 @@ interface ZxingScannerControlsLike {
   selector: 'app-camera-barcode-scanner',
   templateUrl: './camera-barcode-scanner.component.html',
   styleUrl: './camera-barcode-scanner.component.scss',
-  imports: [MatButtonModule, MatIconModule, MatTooltipModule],
+  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatTooltipModule],
 })
 export class CameraBarcodeScannerComponent implements AfterViewInit, OnDestroy {
   readonly mode = input<'single' | 'continuous'>('single');

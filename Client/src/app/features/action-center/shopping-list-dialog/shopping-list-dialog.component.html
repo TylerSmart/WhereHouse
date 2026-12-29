@@ -53,16 +53,22 @@
                     }
                   </span>
                 </div>
-                <label class="qty-buy-field">
-                  <span>Buy</span>
+                <mat-form-field
+                  appearance="outline"
+                  subscriptSizing="dynamic"
+                  class="compact-mat-field qty-buy-field"
+                >
+                  <mat-label>Buy</mat-label>
                   <input
+                    matInput
                     type="number"
                     min="1"
                     step="1"
                     [ngModel]="row.buyQty"
                     (ngModelChange)="updateBuyQty(row.item.itemId, $event)"
+                    [attr.aria-label]="'Buy quantity for ' + row.item.name"
                   />
-                </label>
+                </mat-form-field>
               </div>
             }
           </div>

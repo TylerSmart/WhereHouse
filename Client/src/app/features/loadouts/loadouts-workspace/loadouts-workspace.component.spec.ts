@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { ItemDto, ItemTypes } from '../../../core/models/item.models';
@@ -54,6 +55,7 @@ describe('LoadoutsWorkspaceComponent', () => {
     await TestBed.configureTestingModule({
       imports: [LoadoutsWorkspaceComponent],
       providers: [
+        provideAnimationsAsync('noop'),
         provideRouter([]),
         { provide: CheckoutLoadoutService, useValue: mockCheckoutLoadoutService },
         { provide: ItemService, useValue: mockItemService },
@@ -65,7 +67,7 @@ describe('LoadoutsWorkspaceComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should render loadout templates and switch between workspace tabs', () => {
+  it('should render loadout templates and switch between workspace tabs', async () => {
     expect(component).toBeTruthy();
     expect(mockCheckoutLoadoutService.getLoadouts).toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('Weekend Camp Kit');
@@ -91,6 +93,8 @@ describe('LoadoutsWorkspaceComponent', () => {
         incompleteKitWarnings: [],
       } as unknown as ItemDto,
     ]);
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Camp Lantern');
   });

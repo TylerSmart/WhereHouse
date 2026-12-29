@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
 import {
   MAT_DIALOG_DATA,
   MatDialogActions,
@@ -13,9 +14,11 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatTabsModule } from '@angular/material/tabs';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import {
@@ -48,9 +51,12 @@ export interface CheckoutReturnDialogData {
     MatSelectModule,
     MatRadioModule,
     MatButtonModule,
+    MatCardModule,
     MatIconModule,
     MatDividerModule,
     MatDatepickerModule,
+    MatProgressSpinnerModule,
+    MatTabsModule,
   ],
   providers: [provideNativeDateAdapter()],
   selector: 'app-checkout-return-dialog',

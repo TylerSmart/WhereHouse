@@ -12,13 +12,16 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
+import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatListModule } from '@angular/material/list';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -113,10 +116,13 @@ type NavigableEntry =
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
+    MatBadgeModule,
     MatIconModule,
+    MatListModule,
     MatSelectModule,
     MatChipsModule,
     MatDividerModule,
+    MatExpansionModule,
     MatTooltipModule,
     MatProgressSpinnerModule,
     AuthImageComponent,

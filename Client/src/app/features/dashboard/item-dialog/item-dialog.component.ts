@@ -3,6 +3,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatChipsModule } from '@angular/material/chips';
 import {
   MAT_DIALOG_DATA,
   MatDialogActions,
@@ -74,6 +75,7 @@ export type ItemDialogResult =
     MatSelectModule,
     MatRadioModule,
     MatCheckboxModule,
+    MatChipsModule,
     MatSlideToggleModule,
     MatDividerModule,
     MatTooltipModule,

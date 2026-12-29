@@ -1,17 +1,12 @@
 import { DatePipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  OnInit,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatDialog } from '@angular/material/dialog';
+import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -31,6 +26,7 @@ import {
 import { ActionCenterService } from '../../../core/services/action-center/action-center.service';
 import { AuthService } from '../../../core/services/auth/auth.service';
 import { NotificationService } from '../../../core/services/notification/notification.service';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 
 @Component({
   selector: 'app-external-channels-panel',
@@ -38,7 +34,9 @@ import { NotificationService } from '../../../core/services/notification/notific
     DatePipe,
     FormsModule,
     MatButtonModule,
+    MatCardModule,
     MatCheckboxModule,
+    MatExpansionModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -48,12 +46,12 @@ import { NotificationService } from '../../../core/services/notification/notific
   ],
   templateUrl: './external-channels-panel.component.html',
   styleUrl: './external-channels-panel.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ExternalChannelsPanelComponent implements OnInit {
   private readonly actionCenterService = inject(ActionCenterService);
   private readonly notificationService = inject(NotificationService);
   private readonly authService = inject(AuthService);
+  private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -281,18 +279,41 @@ export class ExternalChannelsPanelComponent implements OnInit {
   }
 
   protected deleteChannel(channelId: string): void {
-    this.actionCenterService
-      .deleteChannel(channelId)
+    const channel = this.channels().find((c) => c.id === channelId);
+    const confirmRef = this.dialog.open(ConfirmDialogComponent, {
+      width: '420px',
+      maxWidth: '95vw',
+      data: {
+        title: 'Delete Notification Channel',
+        message: channel
+          ? `Are you sure you want to delete "${channel.name}"?`
+          : 'Are you sure you want to delete this notification channel?',
+        confirmText: 'Delete',
+        isDestructive: true,
+      },
+    });
+
+    confirmRef
+      .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.snackBar.open('Channel deleted.', 'Close', { duration: 3000 });
-          this.loadChannels();
-        },
-        error: (err) =>
-          this.snackBar.open(apiErrorMessage(err, 'Failed to delete channel.'), 'Close', {
-            duration: 4000,
-          }),
+      .subscribe((confirmed) => {
+        if (!confirmed) {
+          return;
+        }
+
+        this.actionCenterService
+          .deleteChannel(channelId)
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe({
+            next: () => {
+              this.snackBar.open('Channel deleted.', 'Close', { duration: 3000 });
+              this.loadChannels();
+            },
+            error: (err) =>
+              this.snackBar.open(apiErrorMessage(err, 'Failed to delete channel.'), 'Close', {
+                duration: 4000,
+              }),
+          });
       });
   }
 

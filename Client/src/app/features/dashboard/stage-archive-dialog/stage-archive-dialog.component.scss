@@ -8,22 +8,11 @@
 
 .mode-toggle-group {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  width: 100%;
 }
 
 .mode-btn {
-  flex: 1 1 120px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-
-  &.active {
-    background-color: var(--mat-sys-secondary-container);
-    color: var(--mat-sys-on-secondary-container);
-    border-color: var(--mat-sys-primary);
-  }
+  flex: 1 1 0;
 }
 
 .home-location-info-banner {

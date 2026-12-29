@@ -1,10 +1,13 @@
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
+import { MatRippleModule } from '@angular/material/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import {
   ActivatedRoute,
@@ -54,10 +57,13 @@ const THEME_LABELS: Record<ThemeMode, string> = {
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
+    MatBadgeModule,
     MatButtonModule,
     MatDividerModule,
     MatIconModule,
     MatMenuModule,
+    MatRippleModule,
+    MatToolbarModule,
     MatTooltipModule,
     NotificationBellComponent,
   ],

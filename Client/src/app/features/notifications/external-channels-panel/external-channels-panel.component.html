@@ -41,7 +41,7 @@
   </div>
 
   @if (channelFormOpen()) {
-    <div class="channel-form-card">
+    <mat-card appearance="outlined" class="channel-form-card">
       <h4>New Notification Channel</h4>
       <div class="form-grid">
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="col-span-2">
@@ -136,11 +136,11 @@
           Save Channel
         </button>
       </div>
-    </div>
+    </mat-card>
   }
 
   @if (haSnippetOpen()) {
-    <div class="ha-snippet-card" data-testid="ha-yaml-snippet">
+    <mat-card appearance="outlined" class="ha-snippet-card" data-testid="ha-yaml-snippet">
       <div class="ha-snippet-header">
         <div>
           <h4>Home Assistant REST Sensor</h4>
@@ -156,7 +156,7 @@
         </button>
       </div>
       <pre class="ha-yaml-pre"><code>{{ homeAssistantYamlSnippet }}</code></pre>
-    </div>
+    </mat-card>
   }
 
   @if (loading()) {
@@ -171,7 +171,7 @@
   } @else {
     <div class="channels-list">
       @for (c of channels(); track c.id) {
-        <article class="channel-row" data-testid="external-channel-item">
+        <mat-card appearance="outlined" class="channel-row" data-testid="external-channel-item">
           <div class="chan-info">
             <div class="chan-title-row">
               <span class="chan-name">{{ c.name }}</span>
@@ -214,32 +214,29 @@
               </button>
             }
           </div>
-        </article>
+        </mat-card>
       }
     </div>
   }
 
-  <div class="deliveries-toggle-row">
-    <button
-      mat-button
-      type="button"
-      data-testid="toggle-delivery-log-btn"
-      (click)="showDeliveryLog.set(!showDeliveryLog())"
-    >
-      <mat-icon>history</mat-icon>
-      <span
-        >{{ showDeliveryLog() ? 'Hide' : 'Show' }} Delivery Log ({{ deliveries().length }})</span
-      >
-    </button>
-  </div>
+  <mat-expansion-panel
+    class="delivery-log-panel"
+    [expanded]="showDeliveryLog()"
+    (expandedChange)="showDeliveryLog.set($event)"
+  >
+    <mat-expansion-panel-header data-testid="toggle-delivery-log-btn">
+      <mat-panel-title class="delivery-log-panel-title">
+        <mat-icon>history</mat-icon>
+        <span>Delivery Log ({{ deliveries().length }})</span>
+      </mat-panel-title>
+    </mat-expansion-panel-header>
 
-  @if (showDeliveryLog()) {
     @if (deliveries().length === 0) {
       <p class="empty-copy">No outbound channel deliveries recorded yet.</p>
     } @else {
       <div class="deliveries-list">
         @for (d of deliveries(); track d.id) {
-          <article class="delivery-row" [class.failed]="!d.success">
+          <mat-card appearance="outlined" class="delivery-row" [class.failed]="!d.success">
             <span class="delivery-badge" [class.success]="d.success" [class.failure]="!d.success">
               {{ d.success ? 'SENT' : 'FAILED' }}
             </span>
@@ -251,9 +248,9 @@
               </span>
               <span class="delivery-summary">{{ d.responseSummary || 'Delivered' }}</span>
             </div>
-          </article>
+          </mat-card>
         }
       </div>
     }
-  }
+  </mat-expansion-panel>
 </section>

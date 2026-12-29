@@ -11,14 +11,19 @@
   height: $size !important;
   min-width: $size !important;
   min-height: $size !important;
+  max-width: $size !important;
+  max-height: $size !important;
   padding: 0 !important;
   border-radius: 50% !important;
   aspect-ratio: 1 / 1;
-  flex-shrink: 0;
+  flex: 0 0 $size;
+  align-self: center;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0 !important;
+  --mat-icon-button-state-layer-size: #{$size};
+  --mdc-icon-button-state-layer-size: #{$size};
 
   > .mat-icon,
   > [matButtonIcon] {
@@ -177,6 +182,19 @@ select {
   border: 0;
 }
 
+.sr-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  pointer-events: none;
+}
+
 .compact-mat-field {
   --mat-form-field-container-height: 40px;
   --mat-form-field-container-vertical-padding: 8px;
@@ -185,6 +203,60 @@ select {
   --mat-form-field-outlined-label-text-size: 0.875rem;
   --mat-select-trigger-text-size: 0.875rem;
   --mat-select-trigger-text-line-height: 1.35rem;
+}
+
+.compact-mat-chips {
+  --mat-chip-container-height: 30px;
+  --mat-chip-label-text-size: 0.78rem;
+  --mat-chip-label-text-line-height: 1.1rem;
+  --mat-chip-container-shape-radius: 999px;
+}
+
+.compact-mat-tabs {
+  --mat-tab-container-height: 38px;
+  --mat-tab-label-text-size: 0.82rem;
+
+  .mdc-tab {
+    min-width: 0;
+    padding-inline: 10px;
+  }
+}
+
+.compact-button-toggles {
+  --mat-button-toggle-height: 36px;
+  --mat-button-toggle-label-text-size: 0.8125rem;
+  --mat-button-toggle-shape: 9999px;
+  max-width: 100%;
+}
+
+mat-toolbar:is(.top-bar, .auth-header, .legal-header, .consent-header) {
+  --mat-toolbar-container-background-color: transparent;
+  --mat-toolbar-container-text-color: var(--mat-sys-on-surface);
+  --mat-toolbar-standard-height: auto;
+  --mat-toolbar-mobile-height: auto;
+  height: auto;
+  min-height: 0;
+  white-space: normal;
+  font: inherit;
+}
+
+.mat-mdc-standard-chip .mdc-evolution-chip__text-label.mat-mdc-chip-action-label {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  overflow-x: clip;
+  overflow-y: visible;
+
+  &:not(:has(> :not(.mat-mdc-chip-primary-focus-indicator))) {
+    display: inline-block;
+    text-box-trim: trim-both;
+    text-box-edge: cap alphabetic;
+  }
+
+  span:not(:has(*)):not(.mat-mdc-chip-primary-focus-indicator):not(.chip-dot) {
+    text-box-trim: trim-both;
+    text-box-edge: cap alphabetic;
+  }
 }
 
 mat-form-field,
@@ -247,7 +319,7 @@ mat-icon,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
+  flex: 0 0 auto;
   padding: 0;
   border-radius: 50%;
   aspect-ratio: 1 / 1;
@@ -272,14 +344,19 @@ mat-icon,
   }
 }
 
+/* Prevent overflowing badge/ligature boxes inside buttons from stealing adjacent clicks during font load */
+.mat-mdc-button-base .mat-icon,
+.mat-mdc-button-base .mat-badge-content,
+.mobile-bottom-nav .mat-icon,
+.mobile-bottom-nav .mat-badge-content {
+  pointer-events: none;
+}
+
 .mat-mdc-icon-button.mat-mdc-button-base:not(.compact-icon-btn) {
   width: 44px;
   height: 44px;
   min-width: 44px;
   min-height: 44px;
-  padding: 0;
-  border-radius: 50%;
-  aspect-ratio: 1 / 1;
   --mat-icon-button-state-layer-size: 44px;
   --mdc-icon-button-state-layer-size: 44px;
 }
@@ -289,11 +366,25 @@ mat-icon,
   min-height: var(--compact-btn-size, 32px);
   width: var(--compact-btn-size, 32px);
   height: var(--compact-btn-size, 32px);
-  padding: 0;
-  border-radius: 50%;
-  aspect-ratio: 1 / 1;
   --mat-icon-button-state-layer-size: var(--compact-btn-size, 32px);
   --mdc-icon-button-state-layer-size: var(--compact-btn-size, 32px);
+  --mat-icon-button-touch-target-display: none;
+
+  .mat-mdc-button-touch-target {
+    width: 100%;
+    height: 100%;
+  }
+}
+
+.compact-mat-field
+  :is(.mat-datepicker-toggle, .mat-mdc-form-field-icon-suffix, .mat-mdc-form-field-icon-prefix)
+  .mat-mdc-icon-button.mat-mdc-button-base:not(.compact-icon-btn) {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  --mat-icon-button-state-layer-size: 32px;
+  --mdc-icon-button-state-layer-size: 32px;
   --mat-icon-button-touch-target-display: none;
 
   .mat-mdc-button-touch-target {
@@ -578,6 +669,7 @@ textarea,
   min-width: 0;
   min-height: 0;
   max-height: inherit;
+  flex: 1 1 auto;
 }
 
 .mat-mdc-dialog-container .mat-mdc-dialog-content {

@@ -41,9 +41,9 @@
   flex-direction: column;
   gap: 12px;
   padding: 12px 14px;
-  border-radius: 10px;
-  background: var(--mat-sys-surface-container-lowest);
-  border: 1px solid var(--mat-sys-outline-variant);
+  --mat-card-outlined-container-shape: 10px;
+  --mat-card-outlined-container-color: var(--mat-sys-surface-container-lowest);
+  --mat-card-outlined-outline-color: var(--mat-sys-outline-variant);
 
   h4 {
     margin: 0;
@@ -103,14 +103,15 @@
 
 .channel-row {
   display: flex;
+  flex-direction: row;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px;
   padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--mat-sys-surface-container-lowest);
-  border: 1px solid var(--mat-sys-outline-variant);
+  --mat-card-outlined-container-shape: 10px;
+  --mat-card-outlined-container-color: var(--mat-sys-surface-container-lowest);
+  --mat-card-outlined-outline-color: var(--mat-sys-outline-variant);
 }
 
 .chan-info {
@@ -155,19 +156,30 @@
   gap: 8px;
 }
 
-.deliveries-toggle-row {
-  display: flex;
-  justify-content: flex-start;
+.delivery-log-panel {
+  --mat-expansion-container-shape: 10px;
+  --mat-expansion-container-background-color: var(--mat-sys-surface-container-lowest);
+  border: 1px solid var(--mat-sys-outline-variant);
+  box-shadow: none !important;
+}
+
+.delivery-log-panel-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
 }
 
 .delivery-row {
   display: flex;
+  flex-direction: row;
   align-items: flex-start;
   gap: 10px;
   padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--mat-sys-surface-container-lowest);
-  border: 1px solid var(--mat-sys-outline-variant);
+  --mat-card-outlined-container-shape: 10px;
+  --mat-card-outlined-container-color: var(--mat-sys-surface-container-lowest);
+  --mat-card-outlined-outline-color: var(--mat-sys-outline-variant);
 }
 
 .delivery-badge {
@@ -205,9 +217,9 @@
   flex-direction: column;
   gap: 10px;
   padding: 12px 14px;
-  border-radius: 10px;
-  background: var(--mat-sys-surface-container-lowest);
-  border: 1px solid var(--mat-sys-outline-variant);
+  --mat-card-outlined-container-shape: 10px;
+  --mat-card-outlined-container-color: var(--mat-sys-surface-container-lowest);
+  --mat-card-outlined-outline-color: var(--mat-sys-outline-variant);
 }
 
 .ha-snippet-header {

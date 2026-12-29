@@ -167,7 +167,7 @@ public abstract class WhereHouseE2ETestBase : E2ETestBase
                 await Expect(page)
                     .ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/action-center"));
                 await page.Locator(
-                        ".workspace-page button.tab-pill",
+                        ".workspace-page [role='tab']",
                         new() { HasText = "Maintenance" }
                     )
                     .ClickAsync();
@@ -186,7 +186,7 @@ public abstract class WhereHouseE2ETestBase : E2ETestBase
                 await Expect(page)
                     .ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/vault"));
                 await page.Locator(
-                        ".workspace-page button.tab-pill",
+                        ".workspace-page [role='tab']",
                         new() { HasText = "Data Portability" }
                     )
                     .ClickAsync();

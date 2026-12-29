@@ -78,7 +78,7 @@ public class ActionCenterAndAlertsE2ETests : WhereHouseE2ETestBase
         await Page.WaitForSelectorAsync(".top-bar");
 
         // Verify Action Center button badge displays alerts
-        var badge = Page.Locator(".action-center-btn .alert-pill-badge");
+        var badge = Page.Locator(".action-center-btn .mat-badge-content");
         await Expect(badge).ToBeVisibleAsync();
         await Expect(badge).Not.ToHaveTextAsync("0");
     }

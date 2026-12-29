@@ -85,7 +85,7 @@ public class ItemAttachmentsE2ETests : WhereHouseE2ETestBase
                 .ClickAsync();
 
             // Card badge should now reflect 1 attachment
-            var badge = itemCard.Locator(".attachment-count-bubble");
+            var badge = itemCard.Locator(".attachment-trigger-btn .mat-badge-content");
             await Expect(badge).ToContainTextAsync("1");
         }
         finally
@@ -206,6 +206,11 @@ public class ItemAttachmentsE2ETests : WhereHouseE2ETestBase
             var deleteBtn = attCard.Locator("button[aria-label='Delete Attachment']");
             await deleteBtn.ClickAsync();
 
+            var confirmDialog = Page.Locator("app-confirm-dialog");
+            await Expect(confirmDialog).ToBeVisibleAsync();
+            await confirmDialog.Locator("button", new() { HasText = "Delete" }).ClickAsync();
+            await Expect(confirmDialog).ToBeHiddenAsync();
+
             // Verify attachment removed from modal
             await Expect(
                     dialog.Locator(".attachment-card", new() { HasText = $"receipt_{suffix}.txt" })
@@ -217,9 +222,9 @@ public class ItemAttachmentsE2ETests : WhereHouseE2ETestBase
                 .Locator("mat-dialog-actions button", new() { HasText = "Close" })
                 .ClickAsync();
 
-            // Badge count should no longer be present or be 0
-            var bubble = itemCard.Locator(".attachment-count-bubble");
-            await Expect(bubble).ToHaveCountAsync(0);
+            // Badge count should no longer be present or be hidden
+            var bubble = itemCard.Locator(".attachment-trigger-btn .mat-badge-content");
+            await Expect(bubble).ToBeHiddenAsync();
         }
         finally
         {

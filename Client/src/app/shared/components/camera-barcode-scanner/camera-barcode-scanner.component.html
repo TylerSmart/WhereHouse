@@ -55,7 +55,10 @@
         <div class="scan-laser"></div>
       </div>
       @if (starting()) {
-        <div class="starting-overlay">Starting camera...</div>
+        <div class="starting-overlay">
+          <mat-spinner diameter="18"></mat-spinner>
+          <span>Starting camera...</span>
+        </div>
       }
       @if (mode() === 'continuous' && lastScannedCode()) {
         <div class="continuous-pill">Last scan: {{ lastScannedCode() }}</div>

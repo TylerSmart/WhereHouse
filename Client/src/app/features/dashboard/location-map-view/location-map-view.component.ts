@@ -9,6 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -24,6 +25,7 @@ import { AuthImageComponent } from '../../../shared/components/auth-image/auth-i
   styleUrl: './location-map-view.component.scss',
   imports: [
     MatButtonModule,
+    MatChipsModule,
     MatIconModule,
     MatTooltipModule,
     MatProgressSpinnerModule,

@@ -48,32 +48,41 @@
 
           <!-- Scan Input Bar -->
           <div class="scan-bar">
-            <mat-icon class="scan-bar-icon">barcode_scanner</mat-icon>
-            <input
-              #scanInput
-              type="text"
-              class="scan-text-input"
-              placeholder="Scan QR / barcode or enter BIN-001, ITM-001, QR-0001..."
-              [ngModel]="scanCodeInput()"
-              (ngModelChange)="scanCodeInput.set($event)"
-              (keydown.enter)="executeScan()"
-            />
-            @if (!cameraActive()) {
-              <button
-                mat-icon-button
-                class="compact-icon-btn"
-                color="primary"
-                type="button"
-                (click)="cameraActive.set(true)"
-                matTooltip="Use Device Camera"
-                aria-label="Use Device Camera"
-              >
-                <mat-icon>videocam</mat-icon>
-              </button>
-            }
+            <mat-form-field
+              appearance="outline"
+              subscriptSizing="dynamic"
+              class="compact-mat-field scan-input-field"
+            >
+              <mat-icon matPrefix class="scan-bar-icon">barcode_scanner</mat-icon>
+              <input
+                #scanInput
+                matInput
+                type="text"
+                class="scan-text-input"
+                placeholder="Scan QR / barcode or enter BIN-001, ITM-001, QR-0001..."
+                [ngModel]="scanCodeInput()"
+                (ngModelChange)="scanCodeInput.set($event)"
+                (keydown.enter)="executeScan()"
+              />
+              @if (!cameraActive()) {
+                <button
+                  mat-icon-button
+                  matSuffix
+                  class="compact-icon-btn"
+                  color="primary"
+                  type="button"
+                  (click)="cameraActive.set(true)"
+                  matTooltip="Use Device Camera"
+                  aria-label="Use Device Camera"
+                >
+                  <mat-icon>videocam</mat-icon>
+                </button>
+              }
+            </mat-form-field>
             <button
               mat-flat-button
               color="primary"
+              type="button"
               [disabled]="!scanCodeInput().trim() || isLoading()"
               (click)="executeScan()"
             >
@@ -96,7 +105,7 @@
                 <!-- 1. Location / Movable Container ("X-Ray Vision") -->
                 @case (ResolutionTypes.LocationNode) {
                   @if (resolution()!.location; as loc) {
-                    <div class="resolution-card location-card">
+                    <mat-card appearance="outlined" class="resolution-card location-card">
                       <div class="card-header">
                         <div class="entity-badge">
                           <mat-icon [style.color]="loc.primaryColor || 'inherit'">
@@ -134,19 +143,24 @@
                             <mat-icon>snippet_folder</mat-icon>
                             Child Containers ({{ resolution()!.childLocations!.length }})
                           </h4>
-                          <div class="child-locations-grid">
+                          <mat-chip-set
+                            class="child-locations-grid compact-mat-chips"
+                            aria-label="Child containers"
+                          >
                             @for (child of resolution()!.childLocations!; track child.id) {
-                              <button
-                                type="button"
+                              <mat-chip
                                 class="child-chip"
+                                role="button"
+                                tabindex="0"
                                 (click)="openLocation(child.id)"
+                                (keydown.enter)="openLocation(child.id)"
                               >
-                                <mat-icon>{{ child.icon || 'inventory_2' }}</mat-icon>
+                                <mat-icon matChipAvatar>{{ child.icon || 'inventory_2' }}</mat-icon>
                                 <span class="child-code">{{ child.shortCode }}</span>
                                 <span class="child-name">{{ child.name }}</span>
-                              </button>
+                              </mat-chip>
                             }
-                          </div>
+                          </mat-chip-set>
                         </div>
                       }
 
@@ -227,14 +241,14 @@
                           </p>
                         }
                       </div>
-                    </div>
+                    </mat-card>
                   }
                 }
 
                 <!-- 2. Cataloged Item View -->
                 @case (ResolutionTypes.Item) {
                   @if (resolution()!.item; as itm) {
-                    <div class="resolution-card item-card">
+                    <mat-card appearance="outlined" class="resolution-card item-card">
                       <div class="card-header">
                         <div class="entity-badge">
                           @if (getItemThumbnailUrl(itm); as thumbUrl) {
@@ -327,13 +341,13 @@
                           <span class="value">{{ getConditionText(itm.condition) }}</span>
                         </div>
                       </div>
-                    </div>
+                    </mat-card>
                   }
                 }
 
                 <!-- 3. Unassigned QR Code ("Blank QR Sticker Scanned!") -->
                 @case (ResolutionTypes.UnassignedQr) {
-                  <div class="resolution-card unassigned-card">
+                  <mat-card appearance="outlined" class="resolution-card unassigned-card">
                     <div class="unassigned-header">
                       <mat-icon class="unassigned-icon">qr_code_2</mat-icon>
                       <div class="unassigned-text">
@@ -346,28 +360,30 @@
                     </div>
 
                     <div class="binding-form">
-                      <div class="bind-mode-toggle-row">
-                        <button
-                          type="button"
+                      <mat-button-toggle-group
+                        class="bind-mode-toggle-row compact-button-toggles"
+                        hideSingleSelectionIndicator
+                        [value]="bindMode()"
+                        (change)="bindMode.set($event.value)"
+                        aria-label="QR binding mode"
+                      >
+                        <mat-button-toggle
+                          value="existing"
                           [attr.data-testid]="'bind-existing-toggle'"
-                          [class.active-mode]="bindMode() === 'existing'"
-                          mat-stroked-button
                           (click)="bindMode.set('existing')"
                         >
                           <mat-icon>link</mat-icon>
                           <span>Bind Existing</span>
-                        </button>
-                        <button
-                          type="button"
+                        </mat-button-toggle>
+                        <mat-button-toggle
+                          value="create"
                           [attr.data-testid]="'create-and-bind-toggle'"
-                          [class.active-mode]="bindMode() === 'create'"
-                          mat-stroked-button
                           (click)="bindMode.set('create')"
                         >
                           <mat-icon>add_box</mat-icon>
                           <span>Create New &amp; Bind</span>
-                        </button>
-                      </div>
+                        </mat-button-toggle>
+                      </mat-button-toggle-group>
 
                       @if (bindMode() === 'existing') {
                         <mat-form-field appearance="outline">
@@ -462,29 +478,29 @@
                         </button>
                       }
                     </div>
-                  </div>
+                  </mat-card>
                 }
 
                 <!-- 4. Secret / Gift Mode (Private Restricted) -->
                 @case (ResolutionTypes.PrivateRestricted) {
-                  <div class="resolution-card restricted-card">
+                  <mat-card appearance="outlined" class="resolution-card restricted-card">
                     <mat-icon class="lock-icon">lock</mat-icon>
                     <div class="restricted-text">
                       <h3>Private Restricted Container</h3>
                       <p>{{ resolution()!.message }}</p>
                     </div>
-                  </div>
+                  </mat-card>
                 }
 
                 <!-- 5. Not Found -->
                 @case (ResolutionTypes.NotFound) {
-                  <div class="resolution-card notfound-card">
+                  <mat-card appearance="outlined" class="resolution-card notfound-card">
                     <mat-icon class="help-icon">help_outline</mat-icon>
                     <div class="notfound-text">
                       <h3>No Match Found</h3>
                       <p>{{ resolution()!.message }}</p>
                     </div>
-                  </div>
+                  </mat-card>
                 }
               }
             </div>
@@ -549,34 +565,43 @@
 
           <!-- Step 2: Rapid Scan Input Bar -->
           <div class="scan-bar">
-            <mat-icon class="scan-bar-icon">flash_on</mat-icon>
-            <input
-              #auditInput
-              type="text"
-              class="scan-text-input"
-              placeholder="Continuously scan container or item codes (BIN-001, ITM-002)..."
-              [ngModel]="auditCodeInput()"
-              (ngModelChange)="auditCodeInput.set($event)"
-              (keydown.enter)="executeAuditScan()"
-              [disabled]="!auditDestinationId()"
-            />
-            <button
-              mat-icon-button
-              type="button"
-              class="compact-icon-btn"
-              color="primary"
-              [disabled]="!auditDestinationId()"
-              (click)="
-                auditCameraMode.set(auditCameraMode() === 'continuous' ? 'none' : 'continuous')
-              "
-              matTooltip="Continuous Camera Audit Scan"
-              aria-label="Continuous Camera Audit Scan"
+            <mat-form-field
+              appearance="outline"
+              subscriptSizing="dynamic"
+              class="compact-mat-field scan-input-field"
             >
-              <mat-icon>videocam</mat-icon>
-            </button>
+              <mat-icon matPrefix class="scan-bar-icon">flash_on</mat-icon>
+              <input
+                #auditInput
+                matInput
+                type="text"
+                class="scan-text-input"
+                placeholder="Continuously scan container or item codes (BIN-001, ITM-002)..."
+                [ngModel]="auditCodeInput()"
+                (ngModelChange)="auditCodeInput.set($event)"
+                (keydown.enter)="executeAuditScan()"
+                [disabled]="!auditDestinationId()"
+              />
+              <button
+                mat-icon-button
+                matSuffix
+                type="button"
+                class="compact-icon-btn"
+                color="primary"
+                [disabled]="!auditDestinationId()"
+                (click)="
+                  auditCameraMode.set(auditCameraMode() === 'continuous' ? 'none' : 'continuous')
+                "
+                matTooltip="Continuous Camera Audit Scan"
+                aria-label="Continuous Camera Audit Scan"
+              >
+                <mat-icon>videocam</mat-icon>
+              </button>
+            </mat-form-field>
             <button
               mat-flat-button
               color="primary"
+              type="button"
               [disabled]="!auditDestinationId() || !auditCodeInput().trim() || isAuditing()"
               (click)="executeAuditScan()"
             >

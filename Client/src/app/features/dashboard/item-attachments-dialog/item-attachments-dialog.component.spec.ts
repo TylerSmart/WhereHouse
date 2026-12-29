@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import { AttachmentTypes, ItemAttachmentDto } from '../../../core/models/attachment.models';
 import { ItemConditions, ItemDto, ItemStatuses, ItemTypes } from '../../../core/models/item.models';
@@ -23,6 +23,9 @@ describe('ItemAttachmentsDialogComponent', () => {
   };
   let mockDialogRef: {
     close: ReturnType<typeof vi.fn>;
+  };
+  let mockDialog: {
+    open: ReturnType<typeof vi.fn>;
   };
 
   const mockItem: ItemDto = {
@@ -98,12 +101,16 @@ describe('ItemAttachmentsDialogComponent', () => {
     mockDialogRef = {
       close: vi.fn(),
     };
+    mockDialog = {
+      open: vi.fn().mockReturnValue({ afterClosed: () => of(true) }),
+    };
 
     await TestBed.configureTestingModule({
       imports: [ItemAttachmentsDialogComponent],
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: dialogData },
         { provide: MatDialogRef, useValue: mockDialogRef },
+        { provide: MatDialog, useValue: mockDialog },
         { provide: AttachmentService, useValue: mockAttachmentService },
         provideHttpClient(),
         provideHttpClientTesting(),

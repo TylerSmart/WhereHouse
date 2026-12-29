@@ -81,6 +81,9 @@
   left: 50%;
   bottom: 10px;
   transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   padding: 4px 12px;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.72);

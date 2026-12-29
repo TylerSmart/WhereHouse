@@ -81,10 +81,15 @@
 
 .drawer-title {
   margin: 0;
+  padding: 0;
   font-size: 1.2rem;
   font-weight: 700;
   line-height: 1.25;
   overflow-wrap: anywhere;
+
+  &::before {
+    display: none;
+  }
 }
 
 .drawer-subtitle {
@@ -360,20 +365,20 @@
 }
 
 .child-row-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.55rem 0.75rem;
+  --mat-list-list-item-one-line-container-height: auto;
+  height: auto !important;
   border-radius: 8px;
   border: 1px solid var(--mat-sys-outline-variant);
   background: var(--mat-sys-surface-container-low);
-  color: inherit;
-  cursor: pointer;
-  text-align: left;
+}
 
-  &:hover {
-    background: var(--mat-sys-surface-container-high);
-  }
+.child-row-inner {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.45rem 0.25rem;
+  text-align: left;
 
   .child-code {
     font-family: monospace;

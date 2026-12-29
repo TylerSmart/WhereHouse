@@ -195,7 +195,7 @@ public class CheckoutsAndLoadoutsE2ETests : WhereHouseE2ETestBase
             .WaitForAsync(new() { State = WaitForSelectorState.Detached });
 
         // Verify cart badge count is 2
-        var cartBadge = Page.Locator(".project-cart-btn .cart-pill-badge");
+        var cartBadge = Page.Locator(".project-cart-btn .mat-badge-content");
         await Expect(cartBadge).ToHaveTextAsync("2");
 
         // Open cart workspace

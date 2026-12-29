@@ -33,42 +33,43 @@
   </header>
 
   @if (editMode()) {
-    <div class="pin-palette" role="region" aria-label="Child locations to pin">
+    <mat-chip-set
+      class="pin-palette compact-mat-chips"
+      role="region"
+      aria-label="Child locations to pin"
+    >
       @for (child of childNodes(); track child.id) {
-        <div
-          class="palette-chip-wrap"
+        <mat-chip
+          class="palette-chip-btn"
+          [highlighted]="selectedChildToPlaceId() === child.id"
           [class.active-target]="selectedChildToPlaceId() === child.id"
           [class.is-pinned]="child.mapPinX !== null && child.mapPinX !== undefined"
+          [removable]="child.mapPinX !== null && child.mapPinX !== undefined"
+          (click)="selectTargetForPlacement(child.id)"
         >
-          <button
-            type="button"
-            class="palette-chip-btn"
-            (click)="selectTargetForPlacement(child.id)"
-          >
-            <mat-icon>{{
-              child.icon ||
-                (child.nodeType === LocationNodeTypes.MovableContainer
-                  ? 'inventory_2'
-                  : 'location_on')
-            }}</mat-icon>
-            <span class="chip-code">{{ child.shortCode }}</span>
-            <span class="chip-name">{{ child.name }}</span>
-          </button>
+          <mat-icon matChipAvatar>{{
+            child.icon ||
+              (child.nodeType === LocationNodeTypes.MovableContainer
+                ? 'inventory_2'
+                : 'location_on')
+          }}</mat-icon>
+          <span class="chip-code">{{ child.shortCode }}</span>
+          <span class="chip-name">{{ child.name }}</span>
           @if (child.mapPinX !== null && child.mapPinX !== undefined) {
             <button
+              matChipRemove
               type="button"
-              mat-icon-button
-              class="unpin-mini-btn compact-icon-btn"
-              (click)="unpinNode($event, child)"
+              class="unpin-mini-btn"
+              (click)="$event.stopPropagation(); unpinNode($event, child)"
               matTooltip="Remove pin"
               [attr.aria-label]="'Remove pin for ' + child.name"
             >
               <mat-icon>close</mat-icon>
             </button>
           }
-        </div>
+        </mat-chip>
       }
-    </div>
+    </mat-chip-set>
   }
 
   <div

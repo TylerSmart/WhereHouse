@@ -1,21 +1,40 @@
-import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { CurrencyPipe, DatePipe } from '@angular/common';
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatChipsModule } from '@angular/material/chips';
+import { MatRippleModule } from '@angular/material/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
+import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatSort, MatSortModule } from '@angular/material/sort';
+import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatTree, MatTreeModule } from '@angular/material/tree';
+import { map } from 'rxjs';
 import { CategoryDto } from '../../../core/models/category.models';
 import {
   ItemConditions,
@@ -94,11 +113,18 @@ import { ActionCenterService } from '../../../core/services/action-center/action
   imports: [
     DatePipe,
     CurrencyPipe,
-    NgTemplateOutlet,
     FormsModule,
     MatCardModule,
     MatButtonModule,
+    MatButtonToggleModule,
+    MatBadgeModule,
     MatCheckboxModule,
+    MatRippleModule,
+    MatSidenavModule,
+    MatTreeModule,
+    MatTableModule,
+    MatSortModule,
+    MatPaginatorModule,
     MatIconModule,
     MatMenuModule,
     MatTooltipModule,
@@ -134,6 +160,39 @@ export class DashboardComponent implements OnInit {
   private readonly offlineQueue = inject(OfflineQueueService);
   private readonly authService = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly breakpointObserver = inject(BreakpointObserver);
+
+  protected readonly isMobileViewport = toSignal(
+    this.breakpointObserver.observe('(max-width: 768px)').pipe(map((r) => r.matches)),
+    {
+      initialValue: typeof window !== 'undefined' ? window.innerWidth <= 768 : false,
+    },
+  );
+  private wasMobileViewport = this.isMobileViewport();
+
+  protected readonly itemsDisplayedColumns = [
+    'select',
+    'shortCode',
+    'name',
+    'itemType',
+    'homeLocationFullPath',
+    'categoryName',
+    'status',
+    'tags',
+    'actions',
+  ] as const;
+
+  protected readonly locationTree = viewChild<MatTree<LocationTreeNodeDto, string>>('locationTree');
+  protected readonly itemsSort = viewChild<MatSort>('itemsSort');
+  protected readonly itemsPaginator = viewChild<MatPaginator>('itemsPaginator');
+  protected readonly itemsDataSource = new MatTableDataSource<ItemDto>([]);
+
+  protected readonly treeChildrenAccessor = (node: LocationTreeNodeDto): LocationTreeNodeDto[] =>
+    node.children ?? [];
+  protected readonly treeExpansionKey = (node: LocationTreeNodeDto): string => node.id;
+  protected readonly trackTreeNode = (_index: number, node: LocationTreeNodeDto): string => node.id;
+  protected readonly hasTreeChildren = (_index: number, node: LocationTreeNodeDto): boolean =>
+    (node.children?.length ?? 0) > 0;
 
   readonly isAdmin = computed(() => Boolean(this.authService.currentUser()?.isAdmin));
   readonly currentUserId = computed(() => this.authService.currentUser()?.id ?? null);
@@ -321,6 +380,43 @@ export class DashboardComponent implements OnInit {
     return { fixedCount, containerCount, privateCount, itemCount, total: all.length };
   });
 
+  constructor() {
+    this.itemsDataSource.sortingDataAccessor = (item, property) => {
+      switch (property) {
+        case 'homeLocationFullPath':
+          return (item.homeLocationFullPath ?? '').toLowerCase();
+        case 'categoryName':
+          return (item.categoryName ?? '').toLowerCase();
+        default: {
+          const val = (item as unknown as Record<string, unknown>)[property];
+          return typeof val === 'string' ? val.toLowerCase() : ((val as number) ?? 0);
+        }
+      }
+    };
+
+    effect(() => {
+      this.itemsDataSource.data = this.displayedItems();
+      this.itemsDataSource.sort = this.itemsSort() ?? null;
+      this.itemsDataSource.paginator = this.itemsPaginator() ?? null;
+    });
+
+    effect(() => {
+      const mobile = this.isMobileViewport();
+      if (mobile !== this.wasMobileViewport) {
+        this.wasMobileViewport = mobile;
+        this.shellCoordinator.setSidebarOpen(!mobile);
+      }
+    });
+
+    effect(() => {
+      const filterText = this.treeFilterQuery().trim();
+      const tree = this.locationTree();
+      if (filterText && tree) {
+        tree.expandAll();
+      }
+    });
+  }
+
   ngOnInit(): void {
     this.registerShellSubscriptions();
     this.refreshAll();
@@ -479,19 +575,24 @@ export class DashboardComponent implements OnInit {
 
   selectNodeFromTree(id: string | null): void {
     this.selectNode(id);
-    if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+    if (this.isMobileViewport()) {
       this.shellCoordinator.setSidebarOpen(false);
     }
   }
 
-  toggleNodeExpanded(id: string, event: MouseEvent): void {
-    event.stopPropagation();
+  onSidenavClosedStart(): void {
+    if (this.isMobileViewport() && this.sidebarOpen()) {
+      this.shellCoordinator.setSidebarOpen(false);
+    }
+  }
+
+  onTreeNodeExpandedChange(id: string, expanded: boolean): void {
     this.expandedIds.update((set) => {
       const next = new Set(set);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
+      if (expanded) {
         next.add(id);
+      } else {
+        next.delete(id);
       }
       return next;
     });
@@ -512,10 +613,12 @@ export class DashboardComponent implements OnInit {
       }
     }
     this.expandedIds.set(parentIds);
+    this.locationTree()?.expandAll();
   }
 
   collapseAllTree(): void {
     this.expandedIds.set(new Set());
+    this.locationTree()?.collapseAll();
   }
 
   toggleIncludeSubLocations(): void {

@@ -53,57 +53,23 @@
 }
 
 .pin-palette {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.palette-chip-wrap {
-  display: inline-flex;
-  align-items: center;
-  border-radius: 999px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background: var(--mat-sys-surface);
-  overflow: hidden;
-
-  &.is-pinned {
-    background: var(--mat-sys-surface-container);
-  }
-
-  &.active-target {
-    border-color: var(--mat-sys-primary);
-    background: var(--mat-sys-primary-container);
-    color: var(--mat-sys-on-primary-container);
-  }
+  display: block;
 }
 
 .palette-chip-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
-  border: none;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 0.78rem;
   cursor: pointer;
 
-  mat-icon {
-    font-size: 16px;
-    width: 16px;
-    height: 16px;
+  &.active-target {
+    --mat-chip-elevated-container-color: var(--mat-sys-primary-container);
+    --mat-chip-label-text-color: var(--mat-sys-on-primary-container);
+    --mat-chip-outline-color: var(--mat-sys-primary);
   }
 
   .chip-code {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-weight: 700;
+    margin-inline-end: 4px;
   }
-}
-
-.unpin-mini-btn {
-  --compact-btn-size: 24px;
-  margin-right: 4px;
 }
 
 .pinboard-stage {

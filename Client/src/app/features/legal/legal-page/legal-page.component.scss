@@ -1,10 +1,12 @@
 :host {
   display: block;
-  min-height: 100dvh;
+  min-height: 100vh;
+  min-height: 100svh;
 }
 
 .legal-page {
-  min-height: 100dvh;
+  min-height: 100vh;
+  min-height: 100svh;
   display: flex;
   flex-direction: column;
   background:
@@ -137,22 +139,34 @@
 }
 
 .legal-nav {
-  display: inline-flex;
   align-self: flex-start;
-  flex-wrap: wrap;
-  gap: 0.4rem;
   padding: 0.3rem;
   border-radius: 9999px;
   background-color: var(--mat-sys-surface-container);
   border: 1px solid var(--mat-sys-outline-variant);
+  --mat-tab-container-height: 36px;
+  --mat-tab-active-indicator-height: 0px;
+  --mat-tab-divider-height: 0px;
+
+  ::ng-deep .mat-mdc-tab-link-container {
+    border-bottom: none;
+  }
+
+  ::ng-deep .mat-mdc-tab-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
 }
 
 .legal-tab {
-  padding: 0.45rem 0.95rem;
+  min-width: 0;
+  padding: 0 0.95rem;
   border-radius: 9999px;
   font-size: 0.875rem;
   font-weight: 500;
   color: var(--mat-sys-on-surface-variant);
+  opacity: 1;
   text-decoration: none;
   transition:
     background-color 0.15s ease,
@@ -162,7 +176,7 @@
     color: var(--mat-sys-on-surface);
   }
 
-  &.active-tab {
+  &.mdc-tab--active {
     background-color: var(--mat-sys-primary-container);
     color: var(--mat-sys-on-primary-container);
     font-weight: 600;
@@ -361,8 +375,9 @@
 
 @media (max-width: 600px) {
   .legal-header {
-    gap: 0.5rem;
     padding-block: 0.65rem;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
   }
 
   .brand {
@@ -371,13 +386,35 @@
   }
 
   .header-actions {
+    margin-left: auto;
     gap: 0.35rem;
   }
 
   .header-cta {
     --mat-button-filled-container-height: 36px;
-    --mat-button-filled-horizontal-padding: 0.75rem;
+    --mat-button-filled-horizontal-padding: 0.9rem;
+    min-height: 36px !important;
+    height: 36px !important;
+    padding-inline: 0.9rem !important;
+    padding-block: 0 !important;
     font-size: 0.82rem;
+    white-space: nowrap !important;
+    flex-shrink: 0;
+  }
+
+  .legal-nav {
+    width: 100%;
+    border-radius: 16px;
+    padding: 0.35rem;
+
+    ::ng-deep .mat-mdc-tab-links {
+      gap: 0.3rem;
+    }
+  }
+
+  .legal-tab {
+    padding: 0 0.75rem;
+    font-size: 0.8125rem;
   }
 
   .legal-card {

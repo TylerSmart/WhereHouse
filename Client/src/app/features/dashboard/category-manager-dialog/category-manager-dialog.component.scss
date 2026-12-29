@@ -33,30 +33,31 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  padding: 0;
 }
 
 .category-list-item {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.45rem 0.6rem;
-  border-radius: 0.65rem;
-  border: none;
-  background: none;
-  cursor: pointer;
-  width: 100%;
-  text-align: left;
-  font-family: inherit;
-  color: inherit;
-  transition: background-color 0.15s ease;
-
-  &:hover {
-    background-color: var(--mat-sys-surface-container-high);
-  }
+  height: auto !important;
+  border-radius: 0.65rem !important;
+  --mat-list-list-item-container-shape: 0.65rem;
+  --mat-list-active-indicator-shape: 0.65rem;
 
   &.selected-cat {
     background-color: var(--mat-sys-primary-container);
     color: var(--mat-sys-on-primary-container);
+  }
+
+  ::ng-deep .mdc-list-item__content {
+    padding: 0;
+  }
+
+  .cat-option-content {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0.4rem;
+    width: 100%;
+    min-width: 0;
   }
 }
 

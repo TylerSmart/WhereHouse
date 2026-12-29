@@ -226,8 +226,11 @@ public class LocationsAndContainersE2ETests : WhereHouseE2ETestBase
                 .ClickAsync();
             photoDialog = await WaitForActiveDialogAsync(Page);
 
-            Page.Dialog += async (_, d) => await d.AcceptAsync();
             await photoDialog.Locator("button", new() { HasText = "Delete Photo" }).ClickAsync();
+            var deleteConfirm = Page.Locator("app-confirm-dialog");
+            await Expect(deleteConfirm).ToBeVisibleAsync();
+            await deleteConfirm.Locator("button", new() { HasText = "Delete" }).ClickAsync();
+            await Expect(deleteConfirm).ToBeHiddenAsync();
             await photoDialog
                 .Locator("mat-dialog-actions button", new() { HasText = "Done" })
                 .ClickAsync();

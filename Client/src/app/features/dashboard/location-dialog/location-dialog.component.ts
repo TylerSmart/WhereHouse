@@ -3,6 +3,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
+import { MatRippleModule } from '@angular/material/core';
 import {
   MAT_DIALOG_DATA,
   MatDialogActions,
@@ -84,6 +85,7 @@ const COLOR_SWATCHES = [
     MatRadioModule,
     MatSlideToggleModule,
     MatChipsModule,
+    MatRippleModule,
     MatDividerModule,
     MatTooltipModule,
   ],

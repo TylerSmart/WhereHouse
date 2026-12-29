@@ -1,7 +1,7 @@
 <div class="app-shell">
   <a class="skip-link" href="#main-content">Skip to content</a>
 
-  <header class="top-bar">
+  <mat-toolbar class="top-bar">
     <div class="brand-section">
       @if (isInventoryRoute()) {
         <button
@@ -57,11 +57,16 @@
         routerLinkActive="active-nav-link active-link"
         matTooltip="Project Cart, Loadout Checklists & Loans"
       >
-        <mat-icon>backpack</mat-icon>
+        <mat-icon
+          aria-hidden="false"
+          class="nav-badge-icon"
+          [class.has-nav-badge]="cartCount() > 0"
+          [matBadge]="cartCount()"
+          [matBadgeHidden]="cartCount() === 0"
+        >
+          backpack
+        </mat-icon>
         <span>Loadouts</span>
-        @if (cartCount() > 0) {
-          <span class="cart-pill-badge">{{ cartCount() }}</span>
-        }
       </a>
 
       <a
@@ -71,11 +76,17 @@
         routerLinkActive="active-nav-link active-link"
         matTooltip="Upkeep, Overdue Loans, Maintenance & Low Stock"
       >
-        <mat-icon>build_circle</mat-icon>
+        <mat-icon
+          aria-hidden="false"
+          class="nav-badge-icon nav-alert-badge-icon"
+          [class.has-nav-badge]="actionCenterAlertCount() > 0"
+          [matBadge]="actionCenterAlertCount()"
+          [matBadgeHidden]="actionCenterAlertCount() === 0"
+          matBadgeColor="warn"
+        >
+          build_circle
+        </mat-icon>
         <span>Upkeep</span>
-        @if (actionCenterAlertCount() > 0) {
-          <span class="alert-pill-badge">{{ actionCenterAlertCount() }}</span>
-        }
       </a>
 
       <a
@@ -318,7 +329,7 @@
         </button>
       </mat-menu>
     </div>
-  </header>
+  </mat-toolbar>
 
   @if (authService.isBackendUnreachable()) {
     <div class="connection-banner" role="status" aria-live="polite" data-testid="connection-banner">
@@ -395,6 +406,7 @@
 
   <nav class="mobile-bottom-nav" aria-label="Mobile Primary Navigation">
     <a
+      matRipple
       class="bottom-nav-item"
       routerLink="/dashboard"
       routerLinkActive="active-mobile-link"
@@ -405,48 +417,58 @@
     </a>
 
     <a
+      matRipple
       class="bottom-nav-item"
       routerLink="/loadouts"
       routerLinkActive="active-mobile-link"
       aria-label="Loadouts"
     >
-      <div class="icon-with-badge">
-        <mat-icon>backpack</mat-icon>
-        @if (cartCount() > 0) {
-          <span class="nav-badge">{{ cartCount() }}</span>
-        }
-      </div>
+      <mat-icon
+        aria-hidden="false"
+        class="mobile-badge-icon"
+        [matBadge]="cartCount()"
+        [matBadgeHidden]="cartCount() === 0"
+      >
+        backpack
+      </mat-icon>
       <span>Loadouts</span>
     </a>
 
-    <button
-      type="button"
-      class="bottom-nav-item scan-fab-item"
-      (click)="triggerScanner()"
-      aria-label="Scan QR or Barcode"
-    >
-      <div class="scan-fab-circle">
+    <div class="bottom-nav-item scan-fab-item">
+      <button
+        mat-mini-fab
+        color="primary"
+        type="button"
+        class="scan-fab-circle"
+        (click)="triggerScanner()"
+        aria-label="Scan QR or Barcode"
+      >
         <mat-icon>qr_code_scanner</mat-icon>
-      </div>
+      </button>
       <span>Scan</span>
-    </button>
+    </div>
 
     <a
+      matRipple
       class="bottom-nav-item"
       routerLink="/action-center"
       routerLinkActive="active-mobile-link"
       aria-label="Upkeep"
     >
-      <div class="icon-with-badge">
-        <mat-icon>build_circle</mat-icon>
-        @if (actionCenterAlertCount() > 0) {
-          <span class="nav-badge alert-badge">{{ actionCenterAlertCount() }}</span>
-        }
-      </div>
+      <mat-icon
+        aria-hidden="false"
+        class="mobile-badge-icon mobile-alert-badge-icon"
+        [matBadge]="actionCenterAlertCount()"
+        [matBadgeHidden]="actionCenterAlertCount() === 0"
+        matBadgeColor="warn"
+      >
+        build_circle
+      </mat-icon>
       <span>Upkeep</span>
     </a>
 
     <button
+      matRipple
       type="button"
       class="bottom-nav-item"
       [matMenuTriggerFor]="mobileMoreMenu"

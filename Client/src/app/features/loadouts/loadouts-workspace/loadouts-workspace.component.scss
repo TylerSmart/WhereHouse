@@ -10,10 +10,19 @@
   gap: 24px;
 }
 
-.tab-pills-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+.workspace-tabs {
+  margin-bottom: 4px;
+
+  .tab-icon {
+    margin-right: 6px;
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.tab-body-content {
+  padding-top: 14px;
 }
 
 .workspace-section {
@@ -22,9 +31,8 @@
   gap: 20px;
 }
 
-.m3-surface-card {
+mat-card.m3-surface-card {
   background: var(--mat-sys-surface-container-low);
-  border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 16px;
   padding: 20px 24px;
 }
@@ -53,9 +61,13 @@
   padding-top: 4px;
 }
 
-.loading-copy {
+.loading-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 36px 16px;
   color: var(--mat-sys-on-surface-variant);
-  padding: 16px 0;
 }
 
 .loadout-list,
@@ -65,10 +77,9 @@
   gap: 16px;
 }
 
-.loadout-card,
-.loan-card {
+mat-card.loadout-card,
+mat-card.loan-card {
   background: var(--mat-sys-surface-container-low);
-  border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 16px;
   padding: 20px 24px;
   display: flex;
@@ -76,7 +87,7 @@
   gap: 16px;
 }
 
-.loan-card {
+mat-card.loan-card {
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
@@ -368,41 +379,19 @@
   border: 1px solid var(--mat-sys-outline-variant);
 }
 
-.pb-checkbox-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  font-weight: 500;
-}
-
 .pb-qty-box {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+}
 
-  input {
-    width: 68px;
-    height: 34px;
-    padding: 4px 8px;
-    border-radius: 6px;
-    border: 1px solid var(--mat-sys-outline-variant);
-    background: var(--mat-sys-surface-container-low);
-    color: var(--mat-sys-on-surface);
-  }
+.pb-qty-field {
+  width: 96px;
 }
 
 .chip-btn {
   min-height: 32px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background: var(--mat-sys-surface-container);
-  color: var(--mat-sys-on-surface);
-  border-radius: 999px;
-  padding: 4px 12px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  cursor: pointer;
 }
 
 .pb-actions {

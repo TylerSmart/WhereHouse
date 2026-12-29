@@ -22,28 +22,22 @@
 </div>
 
 <mat-dialog-content class="dialog-content stage-archive-content">
-  <div class="mode-toggle-group">
-    <button
-      mat-stroked-button
-      type="button"
-      class="mode-btn"
-      [class.active]="mode() === 'stage'"
-      (click)="mode.set('stage')"
-    >
+  <mat-button-toggle-group
+    class="mode-toggle-group compact-button-toggles"
+    hideSingleSelectionIndicator
+    [value]="mode()"
+    (change)="mode.set($event.value)"
+    aria-label="Disposition mode"
+  >
+    <mat-button-toggle class="mode-btn" value="stage" (click)="mode.set('stage')">
       <mat-icon>sell</mat-icon>
       <span>Stage</span>
-    </button>
-    <button
-      mat-stroked-button
-      type="button"
-      class="mode-btn"
-      [class.active]="mode() === 'archive'"
-      (click)="mode.set('archive')"
-    >
+    </mat-button-toggle>
+    <mat-button-toggle class="mode-btn" value="archive" (click)="mode.set('archive')">
       <mat-icon>inventory_2</mat-icon>
       <span>Archive</span>
-    </button>
-  </div>
+    </mat-button-toggle>
+  </mat-button-toggle-group>
 
   @if (item.homeLocationFullPath) {
     <div class="home-location-info-banner">

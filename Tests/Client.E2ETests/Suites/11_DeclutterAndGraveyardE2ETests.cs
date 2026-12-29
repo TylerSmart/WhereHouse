@@ -193,7 +193,7 @@ public class DeclutterAndGraveyardE2ETests : WhereHouseE2ETestBase
         await Expect(workspace).ToBeVisibleAsync();
 
         // Switch to Dust Collectors tab
-        var dustTabBtn = workspace.Locator("button.tab-btn", new() { HasText = "Dust Collectors" });
+        var dustTabBtn = workspace.Locator("[role='tab']", new() { HasText = "Dust Collectors" });
         await dustTabBtn.ClickAsync();
 
         // Select threshold > 6 Months (180d)
@@ -274,7 +274,7 @@ public class DeclutterAndGraveyardE2ETests : WhereHouseE2ETestBase
         await Expect(workspace).ToBeVisibleAsync();
 
         // Switch to Graveyard Archive tab
-        var gyTabBtn = workspace.Locator("button.tab-btn", new() { HasText = "Graveyard Archive" });
+        var gyTabBtn = workspace.Locator("[role='tab']", new() { HasText = "Graveyard Archive" });
         await gyTabBtn.ClickAsync();
 
         // Assert item appears in archived list

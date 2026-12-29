@@ -1,58 +1,72 @@
 <div class="search-dialog-container search-modal-container">
   <!-- Spotlight Input Header -->
-  <div class="search-input-wrapper">
-    <mat-icon class="search-icon" aria-hidden="true">search</mat-icon>
-    <input
-      #searchInput
-      type="text"
-      class="dialog-search-input command-input"
-      placeholder="Search items, locations, barcodes, quick actions..."
-      [ngModel]="query()"
-      (ngModelChange)="onQueryChanged($event)"
-      (keydown)="onSearchInputKeydown($event)"
-      aria-label="Smart search inventory"
-      data-testid="smart-search-input"
-    />
-    @if (loading()) {
-      <mat-spinner diameter="20" class="search-spinner"></mat-spinner>
-    } @else if (query().trim().length > 0) {
-      <button
-        mat-icon-button
-        type="button"
-        class="clear-query-btn compact-icon-btn"
-        (click)="clearQuery()"
-        (keydown.enter)="$event.stopPropagation()"
-        aria-label="Clear query"
-        data-testid="smart-search-clear-btn"
-      >
-        <mat-icon>backspace</mat-icon>
-      </button>
-    }
-    <button
-      mat-stroked-button
-      type="button"
-      class="filter-toggle-btn"
-      aria-label="Toggle search filters"
-      [class.active]="filtersOpen()"
-      (click)="toggleFilters()"
-      (keydown.enter)="$event.stopPropagation()"
+  <div class="search-header">
+    <mat-form-field
+      appearance="outline"
+      subscriptSizing="dynamic"
+      class="search-form-field compact-mat-field"
     >
-      <mat-icon>tune</mat-icon>
-      <span class="filter-btn-label">Filters</span>
-      @if (activeFilterCount() > 0) {
-        <span class="filter-count-badge">{{ activeFilterCount() }}</span>
-      }
-    </button>
-    <button
-      mat-icon-button
-      type="button"
-      class="close-btn compact-icon-btn"
-      (click)="dialogRef.close()"
-      (keydown.enter)="$event.stopPropagation()"
-      aria-label="Close smart search"
-    >
-      <mat-icon>close</mat-icon>
-    </button>
+      <mat-icon matPrefix class="search-icon" aria-hidden="true">search</mat-icon>
+      <input
+        #searchInput
+        matInput
+        type="text"
+        class="dialog-search-input command-input"
+        placeholder="Search items, locations, barcodes, quick actions..."
+        [ngModel]="query()"
+        (ngModelChange)="onQueryChanged($event)"
+        (keydown)="onSearchInputKeydown($event)"
+        aria-label="Smart search inventory"
+        data-testid="smart-search-input"
+      />
+      <div matSuffix class="search-suffix-actions">
+        @if (loading()) {
+          <mat-spinner diameter="20" class="search-spinner"></mat-spinner>
+        } @else if (query().trim().length > 0) {
+          <button
+            mat-icon-button
+            type="button"
+            class="clear-query-btn compact-icon-btn"
+            (click)="clearQuery()"
+            (keydown.enter)="$event.stopPropagation()"
+            aria-label="Clear query"
+            data-testid="smart-search-clear-btn"
+          >
+            <mat-icon>backspace</mat-icon>
+          </button>
+        }
+        <mat-divider [vertical]="true" class="search-action-divider"></mat-divider>
+        <button
+          mat-stroked-button
+          type="button"
+          class="filter-toggle-btn"
+          aria-label="Toggle search filters"
+          [class.active]="filtersOpen()"
+          (click)="toggleFilters()"
+          (keydown.enter)="$event.stopPropagation()"
+        >
+          <mat-icon
+            aria-hidden="false"
+            [matBadge]="activeFilterCount()"
+            [matBadgeHidden]="activeFilterCount() === 0"
+            matBadgeColor="primary"
+          >
+            tune
+          </mat-icon>
+          <span class="filter-btn-label">Filters</span>
+        </button>
+        <button
+          mat-icon-button
+          type="button"
+          class="close-btn compact-icon-btn"
+          (click)="dialogRef.close()"
+          (keydown.enter)="$event.stopPropagation()"
+          aria-label="Close smart search"
+        >
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+    </mat-form-field>
   </div>
 
   <!-- Collapsible Faceted Filter Panel -->
@@ -142,7 +156,7 @@
       </div>
 
       <div class="chips-row">
-        <mat-chip-set>
+        <mat-chip-listbox class="compact-mat-chips" aria-label="Search filter flags">
           <mat-chip-option [selected]="outOfPlaceOnly()" (click)="toggleOutOfPlace()">
             Out of Place
           </mat-chip-option>
@@ -158,7 +172,7 @@
           >
             Search PDF Manuals
           </mat-chip-option>
-        </mat-chip-set>
+        </mat-chip-listbox>
 
         @if (activeFilterCount() > 0) {
           <button mat-button color="warn" (click)="clearAllFilters()">Reset Filters</button>
@@ -168,30 +182,33 @@
   }
 
   <!-- Results Body -->
-  <div class="results-list" role="listbox" aria-label="Search results">
+  <div class="results-list" role="region" aria-label="Search results">
     @if (filteredQuickActions().length > 0) {
       <div class="results-section-label" aria-hidden="true">Quick Actions</div>
-      @for (action of filteredQuickActions(); track action.id) {
-        <button
-          type="button"
-          class="result-item"
-          [class.active]="isResultSelected('action', action.id)"
-          role="option"
-          [attr.aria-selected]="isResultSelected('action', action.id)"
-          (mouseenter)="setHoveredEntry('action', action.id)"
-          (click)="triggerQuickAction(action)"
-          data-testid="smart-search-quick-action"
-        >
-          <div class="item-icon-wrapper type-action">
-            <mat-icon aria-hidden="true">{{ action.icon }}</mat-icon>
-          </div>
-          <div class="item-content">
-            <span class="item-title">{{ action.title }}</span>
-            <span class="item-subtitle">{{ action.subtitle }}</span>
-          </div>
-          <span class="item-type-badge">Action</span>
-        </button>
-      }
+      <mat-action-list class="results-action-list">
+        @for (action of filteredQuickActions(); track action.id) {
+          <button
+            mat-list-item
+            type="button"
+            class="result-item"
+            [class.active]="isResultSelected('action', action.id)"
+            (mouseenter)="setHoveredEntry('action', action.id)"
+            (click)="triggerQuickAction(action)"
+            data-testid="smart-search-quick-action"
+          >
+            <span class="result-item-inner">
+              <div class="item-icon-wrapper type-action">
+                <mat-icon aria-hidden="true">{{ action.icon }}</mat-icon>
+              </div>
+              <div class="item-content">
+                <span class="item-title">{{ action.title }}</span>
+                <span class="item-subtitle">{{ action.subtitle }}</span>
+              </div>
+              <span class="item-type-badge">Action</span>
+            </span>
+          </button>
+        }
+      </mat-action-list>
     }
 
     @if (results(); as res) {
@@ -199,211 +216,207 @@
         <div class="results-section-label" aria-hidden="true">
           Locations &amp; Containers ({{ res.locations.length }})
         </div>
-        @for (loc of res.locations; track loc.id) {
-          <button
-            type="button"
-            class="result-item location-hit-card"
-            [class.active]="isResultSelected('loc', loc.id)"
-            role="option"
-            [attr.aria-selected]="isResultSelected('loc', loc.id)"
-            (mouseenter)="setHoveredEntry('loc', loc.id)"
-            (click)="chooseLocation(loc.id)"
-          >
-            <div class="item-icon-wrapper type-location">
-              <mat-icon aria-hidden="true">
-                {{ loc.nodeType === 1 ? 'inventory_2' : 'location_on' }}
-              </mat-icon>
-            </div>
-            <div class="item-content">
-              <span class="item-title">
-                <span class="item-code">{{ loc.shortCode }}</span>
-                {{ loc.name }}
+        <mat-action-list class="results-action-list">
+          @for (loc of res.locations; track loc.id) {
+            <button
+              mat-list-item
+              type="button"
+              class="result-item location-hit-card"
+              [class.active]="isResultSelected('loc', loc.id)"
+              (mouseenter)="setHoveredEntry('loc', loc.id)"
+              (click)="chooseLocation(loc.id)"
+            >
+              <span class="result-item-inner">
+                <div class="item-icon-wrapper type-location">
+                  <mat-icon aria-hidden="true">
+                    {{ loc.nodeType === 1 ? 'inventory_2' : 'location_on' }}
+                  </mat-icon>
+                </div>
+                <div class="item-content">
+                  <span class="item-title">
+                    <span class="item-code">{{ loc.shortCode }}</span>
+                    {{ loc.name }}
+                  </span>
+                  <span class="item-subtitle">{{ loc.fullPath }}</span>
+                </div>
+                <span class="item-type-badge">Location</span>
               </span>
-              <span class="item-subtitle">{{ loc.fullPath }}</span>
-            </div>
-            <span class="item-type-badge">Location</span>
-          </button>
-        }
+            </button>
+          }
+        </mat-action-list>
       }
 
       @if (res.activeItems.length > 0) {
         <div class="results-section-label" aria-hidden="true">
           Active Items ({{ res.activeItems.length }})
         </div>
-        @for (itm of res.activeItems; track itm.id) {
-          <div
-            class="result-item item-result-row"
-            [class.active]="isResultSelected('item', itm.id)"
-            (mouseenter)="setHoveredEntry('item', itm.id)"
-          >
-            <button
-              type="button"
-              class="item-row-main-btn"
-              role="option"
-              [attr.aria-selected]="isResultSelected('item', itm.id)"
-              (click)="viewItem(itm)"
+        <mat-list class="results-item-list">
+          @for (itm of res.activeItems; track itm.id) {
+            <mat-list-item
+              class="result-item item-result-row"
+              [class.active]="isResultSelected('item', itm.id)"
+              (mouseenter)="setHoveredEntry('item', itm.id)"
             >
-              <div class="item-icon-wrapper type-item">
-                @if (getItemThumbnailUrl(itm); as thumbUrl) {
-                  <app-auth-image
-                    [src]="thumbUrl"
-                    [alt]="itm.name"
-                    imgClass="search-thumb-img"
-                    fallbackIcon="inventory_2"
-                  />
-                } @else {
-                  <mat-icon aria-hidden="true">inventory_2</mat-icon>
-                }
-              </div>
-              <div class="item-content">
-                <span class="item-title">
-                  <span class="item-code">{{ itm.shortCode }}</span>
-                  {{ itm.name }}
-                  @if (itm.brand) {
-                    <span class="item-brand">• {{ itm.brand }}</span>
-                  }
-                  @if (itm.categoryName) {
-                    <span class="cat-chip">{{ itm.categoryName }}</span>
-                  }
-                  @if ((itm.attachmentCount ?? 0) > 0) {
-                    <span class="attachment-badge" matTooltip="Attachments count">
-                      <mat-icon>attach_file</mat-icon>
-                      {{ itm.attachmentCount }}
-                    </span>
-                  }
-                </span>
-                <span class="item-subtitle">
-                  @if (itm.homeLocationFullPath) {
-                    <span>{{ itm.homeLocationFullPath }}</span>
-                  }
-                  @if (itm.currentQuantity !== undefined) {
-                    <span>
-                      @if (itm.homeLocationFullPath) {
-                        •
+              <div class="result-item-inner item-row-container">
+                <button type="button" class="item-row-main-btn" (click)="viewItem(itm)">
+                  <div class="item-icon-wrapper type-item">
+                    @if (getItemThumbnailUrl(itm); as thumbUrl) {
+                      <app-auth-image
+                        [src]="thumbUrl"
+                        [alt]="itm.name"
+                        imgClass="search-thumb-img"
+                        fallbackIcon="inventory_2"
+                      />
+                    } @else {
+                      <mat-icon aria-hidden="true">inventory_2</mat-icon>
+                    }
+                  </div>
+                  <div class="item-content">
+                    <span class="item-title">
+                      <span class="item-code">{{ itm.shortCode }}</span>
+                      {{ itm.name }}
+                      @if (itm.brand) {
+                        <span class="item-brand">• {{ itm.brand }}</span>
                       }
-                      Qty: {{ itm.currentQuantity }} {{ itm.unit || '' }}
+                      @if (itm.categoryName) {
+                        <span class="cat-chip">{{ itm.categoryName }}</span>
+                      }
+                      @if ((itm.attachmentCount ?? 0) > 0) {
+                        <span class="attachment-badge" matTooltip="Attachments count">
+                          <mat-icon>attach_file</mat-icon>
+                          {{ itm.attachmentCount }}
+                        </span>
+                      }
                     </span>
-                  }
-                </span>
-              </div>
-            </button>
-            <div class="item-actions-col">
-              @if (itm.homeLocationId) {
-                <button
-                  mat-icon-button
-                  type="button"
-                  (click)="chooseLocation(itm.homeLocationId)"
-                  matTooltip="Jump to Location"
-                  aria-label="Jump to Location"
-                >
-                  <mat-icon>my_location</mat-icon>
+                    <span class="item-subtitle">
+                      @if (itm.homeLocationFullPath) {
+                        <span>{{ itm.homeLocationFullPath }}</span>
+                      }
+                      @if (itm.currentQuantity !== undefined) {
+                        <span>
+                          @if (itm.homeLocationFullPath) {
+                            •
+                          }
+                          Qty: {{ itm.currentQuantity }} {{ itm.unit || '' }}
+                        </span>
+                      }
+                    </span>
+                  </div>
                 </button>
-              }
-              <button
-                mat-icon-button
-                type="button"
-                (click)="openAttachments(itm)"
-                matTooltip="Attachments Vault"
-                aria-label="Attachments Vault"
-              >
-                <mat-icon>attach_file</mat-icon>
-              </button>
-              <button
-                mat-icon-button
-                type="button"
-                (click)="editItem(itm)"
-                matTooltip="Edit Item"
-                aria-label="Edit Item"
-              >
-                <mat-icon>edit</mat-icon>
-              </button>
-            </div>
-          </div>
-        }
+                <div class="item-actions-col">
+                  @if (itm.homeLocationId) {
+                    <button
+                      mat-icon-button
+                      type="button"
+                      (click)="chooseLocation(itm.homeLocationId)"
+                      matTooltip="Jump to Location"
+                      aria-label="Jump to Location"
+                    >
+                      <mat-icon>my_location</mat-icon>
+                    </button>
+                  }
+                  <button
+                    mat-icon-button
+                    type="button"
+                    (click)="openAttachments(itm)"
+                    matTooltip="Attachments Vault"
+                    aria-label="Attachments Vault"
+                  >
+                    <mat-icon>attach_file</mat-icon>
+                  </button>
+                  <button
+                    mat-icon-button
+                    type="button"
+                    (click)="editItem(itm)"
+                    matTooltip="Edit Item"
+                    aria-label="Edit Item"
+                  >
+                    <mat-icon>edit</mat-icon>
+                  </button>
+                </div>
+              </div>
+            </mat-list-item>
+          }
+        </mat-list>
       }
 
       @if (res.archivedItems.length > 0) {
-        <div class="graveyard-section">
-          <button
-            type="button"
-            class="graveyard-header-toggle"
-            (click)="graveyardExpanded.set(!graveyardExpanded())"
-          >
-            <div class="graveyard-header-left">
+        <mat-expansion-panel
+          class="graveyard-section"
+          [expanded]="graveyardExpanded()"
+          (expandedChange)="graveyardExpanded.set($event)"
+        >
+          <mat-expansion-panel-header class="graveyard-header-toggle">
+            <mat-panel-title class="graveyard-header-left">
               <mat-icon class="graveyard-icon">inventory_2</mat-icon>
               <span class="graveyard-title">
                 Found in Graveyard / Archived ({{ res.archivedItems.length }})
               </span>
-            </div>
-            <mat-icon>{{ graveyardExpanded() ? 'expand_less' : 'expand_more' }}</mat-icon>
-          </button>
+            </mat-panel-title>
+          </mat-expansion-panel-header>
 
-          @if (graveyardExpanded()) {
-            <div class="graveyard-list">
-              @for (arch of res.archivedItems; track arch.id) {
-                <div class="result-item archived-row">
-                  <div class="item-content">
-                    <div class="item-title-line">
-                      <span class="item-code">{{ arch.shortCode }}</span>
-                      <span class="item-name">{{ arch.name }}</span>
-                      <span class="archived-badge">
-                        {{
-                          arch.dispositionReason !== null && arch.dispositionReason !== undefined
-                            ? dispositionReasonLabels[arch.dispositionReason]
-                            : 'Archived'
-                        }}
-                      </span>
-                      @if (arch.archivedAt) {
-                        <span class="archived-date">{{
-                          arch.archivedAt | date: 'mediumDate'
-                        }}</span>
-                      }
-                      @if (arch.salePrice !== null && arch.salePrice !== undefined) {
-                        <span class="archived-price">{{ arch.salePrice | currency }}</span>
-                      }
-                    </div>
-                    <div class="item-subtitle">
-                      <span>Previously in {{ arch.homeLocationFullPath || 'Unassigned' }}</span>
-                      @if (arch.dispositionNote) {
-                        <span class="archived-note">&bull; {{ arch.dispositionNote }}</span>
-                      }
-                    </div>
+          <div class="graveyard-list">
+            @for (arch of res.archivedItems; track arch.id) {
+              <div class="result-item archived-row">
+                <div class="item-content">
+                  <div class="item-title-line">
+                    <span class="item-code">{{ arch.shortCode }}</span>
+                    <span class="item-name">{{ arch.name }}</span>
+                    <span class="archived-badge">
+                      {{
+                        arch.dispositionReason !== null && arch.dispositionReason !== undefined
+                          ? dispositionReasonLabels[arch.dispositionReason]
+                          : 'Archived'
+                      }}
+                    </span>
+                    @if (arch.archivedAt) {
+                      <span class="archived-date">{{ arch.archivedAt | date: 'mediumDate' }}</span>
+                    }
+                    @if (arch.salePrice !== null && arch.salePrice !== undefined) {
+                      <span class="archived-price">{{ arch.salePrice | currency }}</span>
+                    }
                   </div>
-                  <div class="item-actions-col">
-                    <button
-                      mat-icon-button
-                      type="button"
-                      color="primary"
-                      (click)="restoreItem(arch)"
-                      matTooltip="Restore to Home Bin"
-                      aria-label="Restore to Home Bin"
-                    >
-                      <mat-icon>restore_from_trash</mat-icon>
-                    </button>
-                    <button
-                      mat-icon-button
-                      type="button"
-                      (click)="openAttachments(arch)"
-                      matTooltip="Attachments Vault"
-                      aria-label="Attachments Vault"
-                    >
-                      <mat-icon>attach_file</mat-icon>
-                    </button>
-                    <button
-                      mat-icon-button
-                      type="button"
-                      (click)="editItem(arch)"
-                      matTooltip="View / Edit Item"
-                      aria-label="View / Edit Item"
-                    >
-                      <mat-icon>edit</mat-icon>
-                    </button>
+                  <div class="item-subtitle">
+                    <span>Previously in {{ arch.homeLocationFullPath || 'Unassigned' }}</span>
+                    @if (arch.dispositionNote) {
+                      <span class="archived-note">&bull; {{ arch.dispositionNote }}</span>
+                    }
                   </div>
                 </div>
-              }
-            </div>
-          }
-        </div>
+                <div class="item-actions-col">
+                  <button
+                    mat-icon-button
+                    type="button"
+                    color="primary"
+                    (click)="restoreItem(arch)"
+                    matTooltip="Restore to Home Bin"
+                    aria-label="Restore to Home Bin"
+                  >
+                    <mat-icon>restore_from_trash</mat-icon>
+                  </button>
+                  <button
+                    mat-icon-button
+                    type="button"
+                    (click)="openAttachments(arch)"
+                    matTooltip="Attachments Vault"
+                    aria-label="Attachments Vault"
+                  >
+                    <mat-icon>attach_file</mat-icon>
+                  </button>
+                  <button
+                    mat-icon-button
+                    type="button"
+                    (click)="editItem(arch)"
+                    matTooltip="View / Edit Item"
+                    aria-label="View / Edit Item"
+                  >
+                    <mat-icon>edit</mat-icon>
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        </mat-expansion-panel>
       }
 
       @if (

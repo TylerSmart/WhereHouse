@@ -168,17 +168,22 @@
           />
         </mat-form-field>
 
-        <div class="chip-suggestions">
+        <mat-chip-set
+          class="chip-suggestions compact-mat-chips"
+          aria-label="Container style presets"
+        >
           @for (style of stylePresets; track style) {
-            <button
-              type="button"
+            <mat-chip
               class="style-preset-chip"
+              role="button"
+              tabindex="0"
               (click)="form.controls['containerStyle'].setValue(style)"
+              (keydown.enter)="form.controls['containerStyle'].setValue(style)"
             >
               {{ style }}
-            </button>
+            </mat-chip>
           }
-        </div>
+        </mat-chip-set>
 
         <mat-form-field
           appearance="outline"
@@ -201,6 +206,7 @@
               @for (c of colorSwatches; track c.hex) {
                 <button
                   type="button"
+                  matRipple
                   class="color-swatch-btn"
                   [style.background-color]="c.hex"
                   [class.active-swatch]="form.controls['primaryColor'].value === c.hex"
@@ -218,16 +224,23 @@
                 </button>
               }
             </div>
-            <div class="custom-color-control">
+            <mat-form-field
+              appearance="outline"
+              subscriptSizing="dynamic"
+              class="compact-mat-field custom-color-field"
+            >
+              <span matPrefix class="color-prefix-wrap">
+                <input
+                  type="color"
+                  class="color-picker-native"
+                  [value]="form.controls['primaryColor'].value || '#1f2937'"
+                  (input)="form.controls['primaryColor'].setValue($any($event.target).value)"
+                  matTooltip="Pick custom body color"
+                  aria-label="Pick custom body color"
+                />
+              </span>
               <input
-                type="color"
-                class="color-picker-native"
-                [value]="form.controls['primaryColor'].value || '#1f2937'"
-                (input)="form.controls['primaryColor'].setValue($any($event.target).value)"
-                matTooltip="Pick custom body color"
-                aria-label="Pick custom body color"
-              />
-              <input
+                matInput
                 type="text"
                 formControlName="primaryColor"
                 class="color-hex-input"
@@ -236,8 +249,10 @@
               />
               @if (form.controls['primaryColor'].value) {
                 <button
+                  mat-icon-button
+                  matSuffix
                   type="button"
-                  class="clear-color-btn"
+                  class="clear-color-btn compact-icon-btn"
                   (click)="form.controls['primaryColor'].setValue('')"
                   matTooltip="Clear body color"
                   aria-label="Clear body color"
@@ -245,7 +260,7 @@
                   <mat-icon>close</mat-icon>
                 </button>
               }
-            </div>
+            </mat-form-field>
           </div>
 
           <div class="color-picker-item">
@@ -254,6 +269,7 @@
               @for (c of colorSwatches; track c.hex) {
                 <button
                   type="button"
+                  matRipple
                   class="color-swatch-btn"
                   [style.background-color]="c.hex"
                   [class.active-swatch]="form.controls['accentColor'].value === c.hex"
@@ -271,16 +287,23 @@
                 </button>
               }
             </div>
-            <div class="custom-color-control">
+            <mat-form-field
+              appearance="outline"
+              subscriptSizing="dynamic"
+              class="compact-mat-field custom-color-field"
+            >
+              <span matPrefix class="color-prefix-wrap">
+                <input
+                  type="color"
+                  class="color-picker-native"
+                  [value]="form.controls['accentColor'].value || '#eab308'"
+                  (input)="form.controls['accentColor'].setValue($any($event.target).value)"
+                  matTooltip="Pick custom accent color"
+                  aria-label="Pick custom accent color"
+                />
+              </span>
               <input
-                type="color"
-                class="color-picker-native"
-                [value]="form.controls['accentColor'].value || '#eab308'"
-                (input)="form.controls['accentColor'].setValue($any($event.target).value)"
-                matTooltip="Pick custom accent color"
-                aria-label="Pick custom accent color"
-              />
-              <input
+                matInput
                 type="text"
                 formControlName="accentColor"
                 class="color-hex-input"
@@ -289,8 +312,10 @@
               />
               @if (form.controls['accentColor'].value) {
                 <button
+                  mat-icon-button
+                  matSuffix
                   type="button"
-                  class="clear-color-btn"
+                  class="clear-color-btn compact-icon-btn"
                   (click)="form.controls['accentColor'].setValue('')"
                   matTooltip="Clear accent color"
                   aria-label="Clear accent color"
@@ -298,7 +323,7 @@
                   <mat-icon>close</mat-icon>
                 </button>
               }
-            </div>
+            </mat-form-field>
           </div>
         </div>
       </div>

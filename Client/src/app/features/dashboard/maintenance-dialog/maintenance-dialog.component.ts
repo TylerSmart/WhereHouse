@@ -2,22 +2,30 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
 import {
   MAT_DIALOG_DATA,
+  MatDialog,
   MatDialogActions,
   MatDialogContent,
   MatDialogRef,
   MatDialogTitle,
 } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
+import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import {
+  ConfirmDialogComponent,
+  ConfirmDialogData,
+} from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { ItemDto } from '../../../core/models/item.models';
 import {
   CompleteMaintenanceTaskRequest,
@@ -56,10 +64,13 @@ interface MaintenancePreset {
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
+    MatCardModule,
     MatIconModule,
     MatSelectModule,
     MatChipsModule,
     MatDividerModule,
+    MatExpansionModule,
+    MatTabsModule,
     MatTooltipModule,
     MatProgressSpinnerModule,
   ],
@@ -69,6 +80,7 @@ interface MaintenancePreset {
 export class MaintenanceDialogComponent implements OnInit {
   protected readonly data = inject<MaintenanceDialogData>(MAT_DIALOG_DATA);
   protected readonly dialogRef = inject(MatDialogRef<MaintenanceDialogComponent>);
+  private readonly dialog = inject(MatDialog);
   private readonly maintenanceService = inject(MaintenanceService);
   private readonly snackBar = inject(MatSnackBar);
 
@@ -233,21 +245,34 @@ export class MaintenanceDialogComponent implements OnInit {
   }
 
   deleteSchedule(schedule: MaintenanceScheduleDto): void {
-    if (!confirm(`Delete schedule "${schedule.title}"?`)) {
-      return;
-    }
+    this.dialog
+      .open<ConfirmDialogComponent, ConfirmDialogData, boolean>(ConfirmDialogComponent, {
+        width: '400px',
+        data: {
+          title: 'Delete Maintenance Schedule',
+          message: `Delete schedule "${schedule.title}"?`,
+          confirmText: 'Delete',
+          isDestructive: true,
+        },
+      })
+      .afterClosed()
+      .subscribe((confirmed) => {
+        if (!confirmed) {
+          return;
+        }
 
-    this.maintenanceService.deleteSchedule(schedule.id).subscribe({
-      next: () => {
-        this.snackBar.open('Schedule deleted.', 'Close', { duration: 3000 });
-        this.loadData();
-      },
-      error: (err) => {
-        this.snackBar.open(err?.error?.detail || 'Failed to delete schedule.', 'Close', {
-          duration: 4000,
+        this.maintenanceService.deleteSchedule(schedule.id).subscribe({
+          next: () => {
+            this.snackBar.open('Schedule deleted.', 'Close', { duration: 3000 });
+            this.loadData();
+          },
+          error: (err) => {
+            this.snackBar.open(err?.error?.detail || 'Failed to delete schedule.', 'Close', {
+              duration: 4000,
+            });
+          },
         });
-      },
-    });
+      });
   }
 
   close(): void {

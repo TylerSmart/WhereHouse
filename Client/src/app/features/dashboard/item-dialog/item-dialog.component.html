@@ -546,18 +546,44 @@
           </mat-form-field>
           <div class="preset-chips-inline">
             <span class="preset-label">Quick:</span>
-            <button type="button" class="preset-chip-btn" (click)="applyReturnPreset(14)">
-              +14d
-            </button>
-            <button type="button" class="preset-chip-btn" (click)="applyReturnPreset(30)">
-              +30d
-            </button>
-            <button type="button" class="preset-chip-btn" (click)="applyReturnPreset(60)">
-              +60d
-            </button>
-            <button type="button" class="preset-chip-btn" (click)="applyReturnPreset(90)">
-              +90d
-            </button>
+            <mat-chip-set class="compact-mat-chips" aria-label="Return window quick presets">
+              <mat-chip
+                class="preset-chip-btn"
+                role="button"
+                tabindex="0"
+                (click)="applyReturnPreset(14)"
+                (keydown.enter)="applyReturnPreset(14)"
+              >
+                +14d
+              </mat-chip>
+              <mat-chip
+                class="preset-chip-btn"
+                role="button"
+                tabindex="0"
+                (click)="applyReturnPreset(30)"
+                (keydown.enter)="applyReturnPreset(30)"
+              >
+                +30d
+              </mat-chip>
+              <mat-chip
+                class="preset-chip-btn"
+                role="button"
+                tabindex="0"
+                (click)="applyReturnPreset(60)"
+                (keydown.enter)="applyReturnPreset(60)"
+              >
+                +60d
+              </mat-chip>
+              <mat-chip
+                class="preset-chip-btn"
+                role="button"
+                tabindex="0"
+                (click)="applyReturnPreset(90)"
+                (keydown.enter)="applyReturnPreset(90)"
+              >
+                +90d
+              </mat-chip>
+            </mat-chip-set>
           </div>
         </div>
       </div>
@@ -581,18 +607,44 @@
           </mat-form-field>
           <div class="preset-chips-inline">
             <span class="preset-label">Quick:</span>
-            <button type="button" class="preset-chip-btn" (click)="applyWarrantyPreset(1)">
-              +1 yr
-            </button>
-            <button type="button" class="preset-chip-btn" (click)="applyWarrantyPreset(2)">
-              +2 yr
-            </button>
-            <button type="button" class="preset-chip-btn" (click)="applyWarrantyPreset(3)">
-              +3 yr
-            </button>
-            <button type="button" class="preset-chip-btn" (click)="applyWarrantyPreset(5)">
-              +5 yr
-            </button>
+            <mat-chip-set class="compact-mat-chips" aria-label="Warranty duration quick presets">
+              <mat-chip
+                class="preset-chip-btn"
+                role="button"
+                tabindex="0"
+                (click)="applyWarrantyPreset(1)"
+                (keydown.enter)="applyWarrantyPreset(1)"
+              >
+                +1 yr
+              </mat-chip>
+              <mat-chip
+                class="preset-chip-btn"
+                role="button"
+                tabindex="0"
+                (click)="applyWarrantyPreset(2)"
+                (keydown.enter)="applyWarrantyPreset(2)"
+              >
+                +2 yr
+              </mat-chip>
+              <mat-chip
+                class="preset-chip-btn"
+                role="button"
+                tabindex="0"
+                (click)="applyWarrantyPreset(3)"
+                (keydown.enter)="applyWarrantyPreset(3)"
+              >
+                +3 yr
+              </mat-chip>
+              <mat-chip
+                class="preset-chip-btn"
+                role="button"
+                tabindex="0"
+                (click)="applyWarrantyPreset(5)"
+                (keydown.enter)="applyWarrantyPreset(5)"
+              >
+                +5 yr
+              </mat-chip>
+            </mat-chip-set>
           </div>
         </div>
 

@@ -3,15 +3,24 @@ import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatDialog } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatTabsModule } from '@angular/material/tabs';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import {
+  ConfirmDialogComponent,
+  ConfirmDialogData,
+} from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import {
   CheckoutLoadoutRequest,
   CreateLoadoutRequest,
@@ -47,10 +56,14 @@ export type LoadoutsWorkspaceTab = 'loadouts' | 'cart' | 'loans';
     MatInputModule,
     MatSelectModule,
     MatButtonModule,
+    MatCardModule,
+    MatCheckboxModule,
     MatIconModule,
     MatDividerModule,
     MatExpansionModule,
+    MatProgressSpinnerModule,
     MatSlideToggleModule,
+    MatTabsModule,
     AuthImageComponent,
     SearchableSelectComponent,
   ],
@@ -60,6 +73,7 @@ export class LoadoutsWorkspaceComponent implements OnInit {
   private readonly attachmentService = inject(AttachmentService);
   private readonly itemService = inject(ItemService);
   private readonly shellCoordinator = inject(ShellCoordinatorService);
+  private readonly dialog = inject(MatDialog);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
@@ -223,17 +237,34 @@ export class LoadoutsWorkspaceComponent implements OnInit {
 
   deleteLoadout(id: string): void {
     if (this.submitting()) return;
-    this.submitting.set(true);
-    this.checkoutLoadoutService.deleteLoadout(id).subscribe({
-      next: () => {
-        this.submitting.set(false);
-        this.snackBar.open('Loadout deleted', 'OK', { duration: 3000 });
-        this.loadLoadouts();
-      },
-      error: () => {
-        this.submitting.set(false);
-      },
-    });
+    const name = this.loadouts().find((l) => l.id === id)?.name;
+    this.dialog
+      .open<ConfirmDialogComponent, ConfirmDialogData, boolean>(ConfirmDialogComponent, {
+        width: '400px',
+        data: {
+          title: 'Delete Loadout',
+          message: name
+            ? `Delete loadout "${name}"?`
+            : 'Are you sure you want to delete this loadout?',
+          confirmText: 'Delete',
+          isDestructive: true,
+        },
+      })
+      .afterClosed()
+      .subscribe((confirmed) => {
+        if (!confirmed || this.submitting()) return;
+        this.submitting.set(true);
+        this.checkoutLoadoutService.deleteLoadout(id).subscribe({
+          next: () => {
+            this.submitting.set(false);
+            this.snackBar.open('Loadout deleted', 'OK', { duration: 3000 });
+            this.loadLoadouts();
+          },
+          error: () => {
+            this.submitting.set(false);
+          },
+        });
+      });
   }
 
   checkoutLoadout(loadout: LoadoutDto): void {

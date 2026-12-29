@@ -179,6 +179,26 @@
       font-size: 19px;
       width: 19px;
       height: 19px;
+      overflow: visible;
+
+      &.has-nav-badge {
+        margin-right: 0.65rem;
+      }
+    }
+
+    .nav-badge-icon {
+      --mat-badge-background-color: var(--mat-sys-primary);
+      --mat-badge-text-color: var(--mat-sys-on-primary);
+      --mat-badge-container-size: 18px;
+      --mat-badge-text-size: 0.68rem;
+      --mat-badge-line-height: 18px;
+      --mat-badge-container-padding: 0 5px;
+      --mat-badge-container-overlap-offset: -8px;
+    }
+
+    .nav-alert-badge-icon {
+      --mat-badge-background-color: var(--mat-sys-error);
+      --mat-badge-text-color: var(--mat-sys-on-error);
     }
 
     &:hover:not(.active-nav-link) {
@@ -206,30 +226,6 @@
       var(--mat-sys-primary)
     );
   }
-}
-
-.cart-pill-badge,
-.alert-pill-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.cart-pill-badge {
-  background: var(--mat-sys-primary);
-  color: var(--mat-sys-on-primary);
-}
-
-.alert-pill-badge {
-  background: var(--mat-sys-error);
-  color: var(--mat-sys-on-error);
 }
 
 .top-actions {
@@ -528,62 +524,45 @@
       position: relative;
       height: 52px;
       justify-content: flex-end;
-      padding: 0 0.15rem 0.5rem;
+      padding: 0 0.15rem 0.4rem;
       overflow: visible;
+      cursor: default;
 
       .scan-fab-circle {
-        flex: 0 0 48px;
-        width: 48px;
-        height: 48px;
-        min-height: 48px;
+        flex: 0 0 44px;
+        width: 44px;
+        height: 44px;
+        min-height: 44px;
         aspect-ratio: 1 / 1;
         border-radius: 50%;
-        background: var(--mat-sys-primary);
-        color: var(--mat-sys-on-primary);
-        display: flex;
-        align-items: center;
-        justify-content: center;
+        --mat-fab-small-container-shape: 50%;
+        --mat-fab-small-container-color: var(--mat-sys-primary);
+        --mat-fab-small-foreground-color: var(--mat-sys-on-primary);
         box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
-        transition: transform 0.15s ease;
 
         mat-icon {
-          font-size: 24px;
-          width: 24px;
-          height: 24px;
+          font-size: 22px;
+          width: 22px;
+          height: 22px;
         }
-      }
-
-      &:active .scan-fab-circle {
-        transform: scale(0.95);
       }
     }
   }
 
-  .icon-with-badge {
-    position: relative;
-    display: inline-flex;
+  .mobile-badge-icon {
+    overflow: visible;
+    --mat-badge-background-color: var(--mat-sys-primary);
+    --mat-badge-text-color: var(--mat-sys-on-primary);
+    --mat-badge-container-size: 16px;
+    --mat-badge-text-size: 0.65rem;
+    --mat-badge-line-height: 16px;
+    --mat-badge-container-padding: 0 4px;
+    --mat-badge-container-overlap-offset: -8px;
+  }
 
-    .nav-badge {
-      position: absolute;
-      top: -4px;
-      right: -8px;
-      min-width: 16px;
-      height: 16px;
-      padding: 0 3px;
-      border-radius: 8px;
-      background: var(--mat-sys-primary);
-      color: var(--mat-sys-on-primary);
-      font-size: 0.65rem;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-
-      &.alert-badge {
-        background: var(--mat-sys-error);
-        color: var(--mat-sys-on-error);
-      }
-    }
+  .mobile-alert-badge-icon {
+    --mat-badge-background-color: var(--mat-sys-error);
+    --mat-badge-text-color: var(--mat-sys-on-error);
   }
 }
 

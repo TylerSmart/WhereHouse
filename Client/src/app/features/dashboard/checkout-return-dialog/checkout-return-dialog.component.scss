@@ -7,36 +7,18 @@
   width: 100%;
   max-width: 100%;
 }
-.tab-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
-  padding-bottom: 8px;
+.checkout-tabs {
+  margin-bottom: 4px;
+
+  .tab-icon {
+    margin-right: 6px;
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
 }
-.tab-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: none;
-  border: none;
-  padding: 8px 12px;
-  border-radius: 999px;
-  cursor: pointer;
-  font-family: inherit;
-  font-size: 0.9rem;
-  font-weight: 500;
-  color: var(--mat-sys-on-surface-variant);
-  transition: all 0.15s ease;
-}
-.tab-btn:hover {
-  background: var(--mat-sys-surface-container);
-}
-.tab-btn.active {
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
-  font-weight: 600;
+.tab-body-content {
+  padding-top: 14px;
 }
 .section-desc {
   margin: 0 0 16px;
@@ -132,9 +114,19 @@
 }
 .history-card {
   padding: 10px 12px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 10px;
-  background: var(--mat-sys-surface-container-low);
+  --mat-card-outlined-container-shape: 10px;
+  --mat-card-outlined-container-color: var(--mat-sys-surface-container-low);
+  --mat-card-outlined-outline-color: var(--mat-sys-outline-variant);
+}
+.loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.88rem;
 }
 .inline-arrow {
   font-size: 16px;

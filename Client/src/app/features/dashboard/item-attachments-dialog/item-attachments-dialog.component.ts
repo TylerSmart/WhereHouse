@@ -6,6 +6,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatChipsModule } from '@angular/material/chips';
 import {
   MAT_DIALOG_DATA,
+  MatDialog,
   MatDialogActions,
   MatDialogContent,
   MatDialogRef,
@@ -25,6 +26,7 @@ import {
 } from '../../../core/models/attachment.models';
 import { ItemDto } from '../../../core/models/item.models';
 import { AttachmentService } from '../../../core/services/attachment/attachment.service';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 
 export interface ItemAttachmentsDialogData {
   item: ItemDto;
@@ -62,6 +64,7 @@ interface AttachmentTypeOption {
 export class ItemAttachmentsDialogComponent implements OnInit {
   protected readonly data = inject<ItemAttachmentsDialogData>(MAT_DIALOG_DATA);
   protected readonly dialogRef = inject(MatDialogRef<ItemAttachmentsDialogComponent>);
+  private readonly dialog = inject(MatDialog);
   private readonly attachmentService = inject(AttachmentService);
 
   protected readonly AttachmentTypes = AttachmentTypes;
@@ -185,13 +188,30 @@ export class ItemAttachmentsDialogComponent implements OnInit {
   }
 
   deleteAttachment(attachment: ItemAttachmentDto): void {
-    this.attachmentService.deleteAttachment(this.data.item.id, attachment.id).subscribe({
-      next: () => {
-        this.loadAttachments();
+    const confirmRef = this.dialog.open(ConfirmDialogComponent, {
+      width: '420px',
+      maxWidth: '95vw',
+      data: {
+        title: 'Delete Attachment',
+        message: `Are you sure you want to delete "${attachment.fileName}"?`,
+        confirmText: 'Delete',
+        isDestructive: true,
       },
-      error: (err) => {
-        this.errorMessage.set(err?.error?.detail || 'Failed to delete attachment.');
-      },
+    });
+
+    confirmRef.afterClosed().subscribe((confirmed) => {
+      if (!confirmed) {
+        return;
+      }
+
+      this.attachmentService.deleteAttachment(this.data.item.id, attachment.id).subscribe({
+        next: () => {
+          this.loadAttachments();
+        },
+        error: (err) => {
+          this.errorMessage.set(err?.error?.detail || 'Failed to delete attachment.');
+        },
+      });
     });
   }
 

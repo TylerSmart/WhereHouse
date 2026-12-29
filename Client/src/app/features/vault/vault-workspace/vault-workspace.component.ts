@@ -1,8 +1,18 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog } from '@angular/material/dialog';
@@ -10,16 +20,20 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatSort, MatSortModule } from '@angular/material/sort';
+import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute } from '@angular/router';
 import { CategoryDto } from '../../../core/models/category.models';
 import {
   InsuranceClaimFilterParams,
+  InsuranceClaimItemDto,
   InsuranceClaimPreviewDto,
 } from '../../../core/models/insurance.models';
 import {
@@ -27,6 +41,7 @@ import {
   ImportResultDto,
   ImportRowAction,
   ImportRowActions,
+  ImportRowPreviewDto,
   JsonImportRequest,
   PortabilityEntityType,
   PortabilityEntityTypes,
@@ -93,12 +108,16 @@ const CATEGORY_TARGET_FIELDS: TargetFieldDef[] = [
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
+    MatCardModule,
     MatIconModule,
     MatSelectModule,
     MatCheckboxModule,
     MatChipsModule,
     MatDividerModule,
     MatTabsModule,
+    MatTableModule,
+    MatSortModule,
+    MatPaginatorModule,
     MatTooltipModule,
     MatProgressBarModule,
     MatProgressSpinnerModule,
@@ -153,6 +172,60 @@ export class VaultWorkspaceComponent implements OnInit {
 
   protected selectedLocationId: string | null = null;
   protected selectedCategoryId: string | null = null;
+
+  protected readonly vaultDisplayedColumns = [
+    'shortCode',
+    'name',
+    'locationFullPath',
+    'brand',
+    'serialNumber',
+    'quantity',
+    'effectiveClaimValue',
+    'attachments',
+  ] as const;
+
+  protected readonly previewDisplayedColumns = [
+    'rowNumber',
+    'action',
+    'identifier',
+    'name',
+    'message',
+  ] as const;
+
+  protected readonly vaultSort = viewChild<MatSort>('vaultSort');
+  protected readonly vaultPaginator = viewChild<MatPaginator>('vaultPaginator');
+  protected readonly previewSort = viewChild<MatSort>('previewSort');
+  protected readonly previewPaginator = viewChild<MatPaginator>('previewPaginator');
+
+  protected readonly vaultDataSource = new MatTableDataSource<InsuranceClaimItemDto>([]);
+  protected readonly previewDataSource = new MatTableDataSource<ImportRowPreviewDto>([]);
+
+  constructor() {
+    this.vaultDataSource.sortingDataAccessor = (item, property) => {
+      switch (property) {
+        case 'brand':
+          return `${item.brand ?? ''} ${item.modelNumber ?? ''}`.trim().toLowerCase();
+        case 'attachments':
+          return item.photoCount + item.receiptAndDocCount;
+        default: {
+          const val = (item as unknown as Record<string, unknown>)[property];
+          return typeof val === 'string' ? val.toLowerCase() : ((val as number) ?? 0);
+        }
+      }
+    };
+
+    effect(() => {
+      this.vaultDataSource.data = this.preview()?.items ?? [];
+      this.vaultDataSource.sort = this.vaultSort() ?? null;
+      this.vaultDataSource.paginator = this.vaultPaginator() ?? null;
+    });
+
+    effect(() => {
+      this.previewDataSource.data = this.previewResult()?.rows ?? [];
+      this.previewDataSource.sort = this.previewSort() ?? null;
+      this.previewDataSource.paginator = this.previewPaginator() ?? null;
+    });
+  }
   protected minValue: number | null = null;
   protected includeSubtree = true;
   protected includeArchived = false;

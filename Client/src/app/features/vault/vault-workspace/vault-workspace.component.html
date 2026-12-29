@@ -23,209 +23,235 @@
     }
   </header>
 
-  <nav class="section-tabs" aria-label="Vault sections">
-    <button
-      type="button"
-      class="tab-pill"
-      [class.active]="activeSection() === 'insurance'"
-      (click)="setSection('insurance')"
-    >
-      <mat-icon>shield</mat-icon>
-      <span>Insurance &amp; Disaster Vault</span>
-    </button>
-    <button
-      type="button"
-      class="tab-pill"
-      [class.active]="activeSection() === 'portability'"
-      (click)="setSection('portability')"
-    >
-      <mat-icon>import_export</mat-icon>
-      <span>Data Portability</span>
-    </button>
-  </nav>
+  <mat-tab-group
+    class="compact-mat-tabs section-tabs"
+    animationDuration="150ms"
+    [selectedIndex]="activeSection() === 'insurance' ? 0 : 1"
+    (selectedIndexChange)="setSection($event === 0 ? 'insurance' : 'portability')"
+  >
+    <mat-tab>
+      <ng-template mat-tab-label>
+        <mat-icon class="tab-icon">shield</mat-icon>
+        <span>Insurance &amp; Disaster Vault</span>
+      </ng-template>
+      <div class="tab-body-content">
+        <mat-card appearance="outlined" class="vault-card">
+          <div class="filters-bar">
+            <div class="filter-row">
+              <app-searchable-select
+                class="loc-field"
+                data-testid="vault-location-select"
+                label="Location Scope"
+                placeholder="All Household Locations"
+                [options]="locationOptions()"
+                [(ngModel)]="selectedLocationId"
+                (ngModelChange)="loadPreview()"
+              />
 
-  @if (activeSection() === 'insurance') {
-    <div class="vault-card">
-      <div class="filters-bar">
-        <div class="filter-row">
-          <app-searchable-select
-            class="loc-field"
-            data-testid="vault-location-select"
-            label="Location Scope"
-            placeholder="All Household Locations"
-            [options]="locationOptions()"
-            [(ngModel)]="selectedLocationId"
-            (ngModelChange)="loadPreview()"
-          />
+              <app-searchable-select
+                class="cat-field"
+                data-testid="vault-category-select"
+                label="Category"
+                placeholder="All Categories"
+                [options]="categoryOptions()"
+                [(ngModel)]="selectedCategoryId"
+                (ngModelChange)="loadPreview()"
+              />
 
-          <app-searchable-select
-            class="cat-field"
-            data-testid="vault-category-select"
-            label="Category"
-            placeholder="All Categories"
-            [options]="categoryOptions()"
-            [(ngModel)]="selectedCategoryId"
-            (ngModelChange)="loadPreview()"
-          />
-
-          <mat-form-field
-            appearance="outline"
-            subscriptSizing="dynamic"
-            class="min-field compact-mat-field"
-          >
-            <mat-label>Min Value ($)</mat-label>
-            <input
-              matInput
-              type="number"
-              min="0"
-              [(ngModel)]="minValue"
-              placeholder="0.00"
-              (ngModelChange)="loadPreview()"
-            />
-          </mat-form-field>
-        </div>
-
-        <div class="options-row">
-          <mat-checkbox
-            [(ngModel)]="includeSubtree"
-            (ngModelChange)="loadPreview()"
-            [disabled]="!selectedLocationId"
-          >
-            Include sub-locations &amp; containers
-          </mat-checkbox>
-
-          <mat-checkbox [(ngModel)]="includeArchived" (ngModelChange)="loadPreview()">
-            Include archived / graveyard items
-          </mat-checkbox>
-
-          <mat-checkbox [(ngModel)]="includeAttachments">
-            Include photos &amp; receipts in ZIP package
-          </mat-checkbox>
-
-          <button
-            type="button"
-            mat-flat-button
-            color="primary"
-            class="download-zip-btn"
-            (click)="downloadZip()"
-            [disabled]="exporting() || !preview() || preview()!.items.length === 0"
-          >
-            @if (exporting()) {
-              <mat-progress-spinner diameter="18" mode="indeterminate" />
-            } @else {
-              <mat-icon>folder_zip</mat-icon>
-            }
-            <span>{{
-              exporting() ? 'Building Claim ZIP Package...' : 'Download Claim Package (.ZIP)'
-            }}</span>
-          </button>
-        </div>
-      </div>
-
-      @if (preview(); as p) {
-        <div class="summary-banner">
-          <div class="metric-box total-val">
-            <span class="metric-title">Effective Claim Valuation</span>
-            <span class="metric-number highlight">{{ p.totalEffectiveClaimValue | currency }}</span>
-            <span class="metric-caption">Based on replacement cost or purchase price</span>
-          </div>
-
-          <div class="metric-box">
-            <span class="metric-title">Eligible Items</span>
-            <span class="metric-number">{{ p.totalItemsCount }}</span>
-            <span class="metric-caption">Total Qty: {{ p.totalQuantitySum }}</span>
-          </div>
-
-          <div class="metric-box">
-            <span class="metric-title">Original Purchase</span>
-            <span class="metric-number">{{ p.totalPurchaseValue | currency }}</span>
-            <span class="metric-caption">Historical cost</span>
-          </div>
-
-          <div class="metric-box">
-            <span class="metric-title">Replacement Cost</span>
-            <span class="metric-number">{{ p.totalReplacementValue | currency }}</span>
-            <span class="metric-caption">Estimated new</span>
-          </div>
-
-          <div class="metric-box">
-            <span class="metric-title">Documentation</span>
-            <span class="metric-number">
-              {{ p.totalPhotoCount + p.totalReceiptAndDocCount }}
-            </span>
-            <span class="metric-caption">
-              {{ p.totalPhotoCount }} photos, {{ p.totalReceiptAndDocCount }} receipts/docs
-            </span>
-          </div>
-        </div>
-      }
-
-      <div class="vault-table-wrap">
-        @if (loading()) {
-          <div class="loading-state">
-            <mat-progress-spinner diameter="32" mode="indeterminate" />
-            <span>Calculating insurance claim valuations...</span>
-          </div>
-        } @else if (!preview() || preview()!.items.length === 0) {
-          <div class="empty-state-card">
-            <div class="empty-icon-wrap" aria-hidden="true">
-              <mat-icon>inventory_2</mat-icon>
+              <mat-form-field
+                appearance="outline"
+                subscriptSizing="dynamic"
+                class="min-field compact-mat-field"
+              >
+                <mat-label>Min Value ($)</mat-label>
+                <input
+                  matInput
+                  type="number"
+                  min="0"
+                  [(ngModel)]="minValue"
+                  placeholder="0.00"
+                  (ngModelChange)="loadPreview()"
+                />
+              </mat-form-field>
             </div>
-            <h2>No items match the claim filter</h2>
-            <p>
-              Broaden your location or category selection, or lower the minimum claim value
-              threshold.
-            </p>
+
+            <div class="options-row">
+              <mat-checkbox
+                [(ngModel)]="includeSubtree"
+                (ngModelChange)="loadPreview()"
+                [disabled]="!selectedLocationId"
+              >
+                Include sub-locations &amp; containers
+              </mat-checkbox>
+
+              <mat-checkbox [(ngModel)]="includeArchived" (ngModelChange)="loadPreview()">
+                Include archived / graveyard items
+              </mat-checkbox>
+
+              <mat-checkbox [(ngModel)]="includeAttachments">
+                Include photos &amp; receipts in ZIP package
+              </mat-checkbox>
+
+              <button
+                type="button"
+                mat-flat-button
+                color="primary"
+                class="download-zip-btn"
+                (click)="downloadZip()"
+                [disabled]="exporting() || !preview() || preview()!.items.length === 0"
+              >
+                @if (exporting()) {
+                  <mat-progress-spinner diameter="18" mode="indeterminate" />
+                } @else {
+                  <mat-icon>folder_zip</mat-icon>
+                }
+                <span>{{
+                  exporting() ? 'Building Claim ZIP Package...' : 'Download Claim Package (.ZIP)'
+                }}</span>
+              </button>
+            </div>
           </div>
-        } @else {
-          <div class="table-container">
-            <table class="items-table">
-              <thead>
-                <tr>
-                  <th>Code</th>
-                  <th>Item Name</th>
-                  <th>Location</th>
-                  <th>Brand / Model</th>
-                  <th>Serial #</th>
-                  <th class="text-right">Qty</th>
-                  <th class="text-right">Claim Value</th>
-                  <th class="text-center">Attachments</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (item of preview()!.items; track item.id) {
-                  <tr>
-                    <td class="code-cell">
+
+          @if (preview(); as p) {
+            <div class="summary-banner">
+              <div class="metric-box total-val">
+                <span class="metric-title">Effective Claim Valuation</span>
+                <span class="metric-number highlight">{{
+                  p.totalEffectiveClaimValue | currency
+                }}</span>
+                <span class="metric-caption">Based on replacement cost or purchase price</span>
+              </div>
+
+              <div class="metric-box">
+                <span class="metric-title">Eligible Items</span>
+                <span class="metric-number">{{ p.totalItemsCount }}</span>
+                <span class="metric-caption">Total Qty: {{ p.totalQuantitySum }}</span>
+              </div>
+
+              <div class="metric-box">
+                <span class="metric-title">Original Purchase</span>
+                <span class="metric-number">{{ p.totalPurchaseValue | currency }}</span>
+                <span class="metric-caption">Historical cost</span>
+              </div>
+
+              <div class="metric-box">
+                <span class="metric-title">Replacement Cost</span>
+                <span class="metric-number">{{ p.totalReplacementValue | currency }}</span>
+                <span class="metric-caption">Estimated new</span>
+              </div>
+
+              <div class="metric-box">
+                <span class="metric-title">Documentation</span>
+                <span class="metric-number">
+                  {{ p.totalPhotoCount + p.totalReceiptAndDocCount }}
+                </span>
+                <span class="metric-caption">
+                  {{ p.totalPhotoCount }} photos, {{ p.totalReceiptAndDocCount }} receipts/docs
+                </span>
+              </div>
+            </div>
+          }
+
+          <div class="vault-table-wrap">
+            @if (loading()) {
+              <div class="loading-state">
+                <mat-progress-spinner diameter="32" mode="indeterminate" />
+                <span>Calculating insurance claim valuations...</span>
+              </div>
+            } @else if (!preview() || preview()!.items.length === 0) {
+              <div class="empty-state-card">
+                <div class="empty-icon-wrap" aria-hidden="true">
+                  <mat-icon>inventory_2</mat-icon>
+                </div>
+                <h2>No items match the claim filter</h2>
+                <p>
+                  Broaden your location or category selection, or lower the minimum claim value
+                  threshold.
+                </p>
+              </div>
+            } @else {
+              <div class="table-container">
+                <table
+                  mat-table
+                  [dataSource]="vaultDataSource"
+                  matSort
+                  #vaultSort="matSort"
+                  class="items-table"
+                >
+                  <ng-container matColumnDef="shortCode">
+                    <th mat-header-cell *matHeaderCellDef mat-sort-header>Code</th>
+                    <td mat-cell *matCellDef="let item" class="code-cell">
                       <strong>{{ item.shortCode }}</strong>
                     </td>
-                    <td class="name-cell">
+                  </ng-container>
+
+                  <ng-container matColumnDef="name">
+                    <th mat-header-cell *matHeaderCellDef mat-sort-header>Item Name</th>
+                    <td mat-cell *matCellDef="let item" class="name-cell">
                       <span class="item-name">{{ item.name }}</span>
                       @if (item.categoryName) {
                         <span class="cat-pill">{{ item.categoryName }}</span>
                       }
                     </td>
-                    <td class="loc-cell" [matTooltip]="item.locationFullPath">
+                  </ng-container>
+
+                  <ng-container matColumnDef="locationFullPath">
+                    <th mat-header-cell *matHeaderCellDef mat-sort-header>Location</th>
+                    <td
+                      mat-cell
+                      *matCellDef="let item"
+                      class="loc-cell"
+                      [matTooltip]="item.locationFullPath"
+                    >
                       {{ item.locationFullPath }}
                     </td>
-                    <td class="brand-cell">
+                  </ng-container>
+
+                  <ng-container matColumnDef="brand">
+                    <th mat-header-cell *matHeaderCellDef mat-sort-header>Brand / Model</th>
+                    <td mat-cell *matCellDef="let item" class="brand-cell">
                       @if (item.brand || item.modelNumber) {
                         <span>{{ item.brand }} {{ item.modelNumber }}</span>
                       } @else {
                         <span class="muted">—</span>
                       }
                     </td>
-                    <td class="serial-cell">
+                  </ng-container>
+
+                  <ng-container matColumnDef="serialNumber">
+                    <th mat-header-cell *matHeaderCellDef mat-sort-header>Serial #</th>
+                    <td mat-cell *matCellDef="let item" class="serial-cell">
                       @if (item.serialNumber) {
                         <code class="serial-code">{{ item.serialNumber }}</code>
                       } @else {
                         <span class="muted">—</span>
                       }
                     </td>
-                    <td class="text-right qty-cell">{{ item.quantity }} {{ item.unit ?? '' }}</td>
-                    <td class="text-right val-cell">
+                  </ng-container>
+
+                  <ng-container matColumnDef="quantity">
+                    <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-right">
+                      Qty
+                    </th>
+                    <td mat-cell *matCellDef="let item" class="text-right qty-cell">
+                      {{ item.quantity }} {{ item.unit ?? '' }}
+                    </td>
+                  </ng-container>
+
+                  <ng-container matColumnDef="effectiveClaimValue">
+                    <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-right">
+                      Claim Value
+                    </th>
+                    <td mat-cell *matCellDef="let item" class="text-right val-cell">
                       <strong>{{ item.effectiveClaimValue | currency }}</strong>
                     </td>
-                    <td class="text-center att-cell">
+                  </ng-container>
+
+                  <ng-container matColumnDef="attachments">
+                    <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">
+                      Attachments
+                    </th>
+                    <td mat-cell *matCellDef="let item" class="text-center att-cell">
                       <div class="badges-row">
                         @if (item.photoCount > 0) {
                           <span class="att-badge photo" matTooltip="{{ item.photoCount }} photo(s)">
@@ -247,355 +273,413 @@
                         }
                       </div>
                     </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
+                  </ng-container>
+
+                  <tr mat-header-row *matHeaderRowDef="vaultDisplayedColumns"></tr>
+                  <tr mat-row *matRowDef="let item; columns: vaultDisplayedColumns"></tr>
+                </table>
+              </div>
+              <mat-paginator
+                #vaultPaginator
+                [pageSize]="25"
+                [pageSizeOptions]="[10, 25, 50, 100]"
+                showFirstLastButtons
+                aria-label="Insurance claim items pagination"
+              />
+            }
           </div>
-        }
+        </mat-card>
       </div>
-    </div>
-  }
+    </mat-tab>
 
-  @if (activeSection() === 'portability') {
-    <div class="portability-card">
-      @if (isLoading()) {
-        <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar>
-      }
+    <mat-tab>
+      <ng-template mat-tab-label>
+        <mat-icon class="tab-icon">import_export</mat-icon>
+        <span>Data Portability</span>
+      </ng-template>
+      <div class="tab-body-content">
+        <mat-card appearance="outlined" class="portability-card">
+          @if (isLoading()) {
+            <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar>
+          }
 
-      <mat-tab-group animationDuration="150ms">
-        <mat-tab label="Export Inventory">
-          <div class="tab-pane">
-            <p class="tab-intro">
-              Export your inventory, locations, or categories for backup, offline spreadsheets, or
-              migration.
-            </p>
+          <mat-tab-group animationDuration="150ms">
+            <mat-tab label="Export Inventory">
+              <div class="tab-pane">
+                <p class="tab-intro">
+                  Export your inventory, locations, or categories for backup, offline spreadsheets,
+                  or migration.
+                </p>
 
-            <div class="export-cards-grid">
-              <div class="export-card primary-card">
-                <div class="card-header">
-                  <mat-icon>archive</mat-icon>
-                  <div>
-                    <h3 class="card-title">Full Disaster-Recovery Backup (.ZIP)</h3>
-                    <p class="card-desc">
-                      Complete snapshot including Categories, Locations, Items, Photos &amp; PDFs,
-                      Cover Photos, QR Bindings, Loadouts, and Maintenance Schedules.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  mat-flat-button
-                  color="primary"
-                  data-testid="export-full-zip-btn"
-                  [disabled]="isLoading()"
-                  (click)="onExportFullZip()"
-                >
-                  <mat-icon>folder_zip</mat-icon>
-                  <span>Download Full Backup (.zip)</span>
-                </button>
-              </div>
-
-              <div class="export-card">
-                <div class="card-header">
-                  <mat-icon>data_object</mat-icon>
-                  <div>
-                    <h3 class="card-title">WhereHouse JSON Snapshot</h3>
-                    <p class="card-desc">
-                      Metadata bundle (Categories, Locations, Items, QRs, Loadouts &amp;
-                      Maintenance).
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  mat-stroked-button
-                  [disabled]="isLoading()"
-                  (click)="onExportJson()"
-                >
-                  <mat-icon>download</mat-icon>
-                  <span>Download JSON Bundle (.json)</span>
-                </button>
-              </div>
-
-              <div class="export-card">
-                <div class="card-header">
-                  <mat-icon>inventory_2</mat-icon>
-                  <div>
-                    <h3 class="card-title">Items CSV</h3>
-                    <p class="card-desc">
-                      All accessible inventory items with codes, locations, quantities and prices.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  mat-stroked-button
-                  [disabled]="isLoading()"
-                  (click)="onExportCsv(PortabilityEntityTypes.Items)"
-                >
-                  <mat-icon>table_view</mat-icon>
-                  <span>Download Items CSV (.csv)</span>
-                </button>
-              </div>
-
-              <div class="export-card">
-                <div class="card-header">
-                  <mat-icon>account_tree</mat-icon>
-                  <div>
-                    <h3 class="card-title">Locations &amp; Containers CSV</h3>
-                    <p class="card-desc">
-                      Topologically ordered location hierarchy, bins, and color codes.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  mat-stroked-button
-                  [disabled]="isLoading()"
-                  (click)="onExportCsv(PortabilityEntityTypes.Locations)"
-                >
-                  <mat-icon>table_view</mat-icon>
-                  <span>Download Locations CSV (.csv)</span>
-                </button>
-              </div>
-
-              <div class="export-card">
-                <div class="card-header">
-                  <mat-icon>category</mat-icon>
-                  <div>
-                    <h3 class="card-title">Categories &amp; Templates CSV</h3>
-                    <p class="card-desc">Category taxonomy and custom attribute field schemas.</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  mat-stroked-button
-                  [disabled]="isLoading()"
-                  (click)="onExportCsv(PortabilityEntityTypes.Categories)"
-                >
-                  <mat-icon>table_view</mat-icon>
-                  <span>Download Categories CSV (.csv)</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </mat-tab>
-
-        <mat-tab label="Bulk Import">
-          <div class="tab-pane">
-            <div class="import-config-row">
-              <mat-form-field
-                appearance="outline"
-                subscriptSizing="dynamic"
-                class="config-field compact-mat-field"
-              >
-                <mat-label>Import Format</mat-label>
-                <mat-select
-                  [value]="importFormat()"
-                  (selectionChange)="onFormatChange($event.value)"
-                >
-                  <mat-option value="csv">CSV Spreadsheet</mat-option>
-                  <mat-option value="json">JSON Snapshot (.json)</mat-option>
-                  <mat-option value="zip">Full Backup Archive (.zip)</mat-option>
-                </mat-select>
-              </mat-form-field>
-
-              @if (importFormat() === 'csv') {
-                <mat-form-field
-                  appearance="outline"
-                  subscriptSizing="dynamic"
-                  class="config-field compact-mat-field"
-                >
-                  <mat-label>Target Entity Type</mat-label>
-                  <mat-select
-                    [value]="selectedEntityType()"
-                    (selectionChange)="onEntityTypeChange($event.value)"
-                  >
-                    <mat-option [value]="PortabilityEntityTypes.Items">Items</mat-option>
-                    <mat-option [value]="PortabilityEntityTypes.Locations"
-                      >Locations &amp; Bins</mat-option
-                    >
-                    <mat-option [value]="PortabilityEntityTypes.Categories">Categories</mat-option>
-                  </mat-select>
-                </mat-form-field>
-              }
-
-              <div class="checkbox-container">
-                <mat-checkbox
-                  [checked]="updateExisting()"
-                  (change)="updateExisting.set($event.checked)"
-                >
-                  Update existing records if found
-                </mat-checkbox>
-              </div>
-            </div>
-
-            <div class="upload-zone">
-              <div class="file-pick-bar">
-                <input
-                  #fileInput
-                  type="file"
-                  class="hidden-file-input"
-                  [accept]="
-                    importFormat() === 'csv'
-                      ? '.csv,text/csv'
-                      : importFormat() === 'zip'
-                        ? '.zip,application/zip'
-                        : '.json,application/json'
-                  "
-                  (change)="onFileSelected($event)"
-                />
-                <button mat-stroked-button type="button" (click)="fileInput.click()">
-                  <mat-icon>upload_file</mat-icon>
-                  <span>
-                    Select
-                    {{
-                      importFormat() === 'csv'
-                        ? 'CSV'
-                        : importFormat() === 'zip'
-                          ? 'Backup ZIP'
-                          : 'JSON'
-                    }}
-                    File
-                  </span>
-                </button>
-                @if (selectedFileName()) {
-                  <span class="file-name-pill">{{ selectedFileName() }}</span>
-                }
-              </div>
-
-              @if (importFormat() !== 'zip') {
-                <mat-form-field
-                  appearance="outline"
-                  subscriptSizing="dynamic"
-                  class="full-width compact-mat-field"
-                >
-                  <mat-label>Or Paste Raw Content Here</mat-label>
-                  <textarea
-                    matInput
-                    [rows]="importFormat() === 'csv' ? 5 : 4"
-                    [value]="rawContent()"
-                    (input)="onRawContentChange($event)"
-                    placeholder="Paste CSV rows or JSON content here..."
-                  ></textarea>
-                </mat-form-field>
-              }
-            </div>
-
-            @if (importFormat() === 'csv' && detectedHeaders().length > 0) {
-              <div class="mapper-section">
-                <div class="mapper-header">
-                  <mat-icon>tune</mat-icon>
-                  <span>Map CSV Columns to WhereHouse Fields</span>
-                </div>
-
-                <div class="mapper-grid">
-                  @for (field of activeTargetFields(); track field.key) {
-                    <div class="mapper-row">
-                      <span class="field-label" [class.required]="field.required">
-                        {{ field.label }} {{ field.required ? '*' : '' }}
-                      </span>
-                      <mat-form-field
-                        appearance="outline"
-                        subscriptSizing="dynamic"
-                        class="mapper-select compact-mat-field"
-                      >
-                        <mat-select
-                          [value]="columnMapping()[field.key] ?? ''"
-                          (selectionChange)="onMapColumn(field.key, $event.value)"
-                        >
-                          <mat-option value=""><em>(None / Skip)</em></mat-option>
-                          @for (h of detectedHeaders(); track h) {
-                            <mat-option [value]="h">{{ h }}</mat-option>
-                          }
-                        </mat-select>
-                      </mat-form-field>
+                <div class="export-cards-grid">
+                  <mat-card appearance="outlined" class="export-card primary-card">
+                    <div class="card-header">
+                      <mat-icon>archive</mat-icon>
+                      <div>
+                        <h3 class="card-title">Full Disaster-Recovery Backup (.ZIP)</h3>
+                        <p class="card-desc">
+                          Complete snapshot including Categories, Locations, Items, Photos &amp;
+                          PDFs, Cover Photos, QR Bindings, Loadouts, and Maintenance Schedules.
+                        </p>
+                      </div>
                     </div>
+                    <button
+                      type="button"
+                      mat-flat-button
+                      color="primary"
+                      data-testid="export-full-zip-btn"
+                      [disabled]="isLoading()"
+                      (click)="onExportFullZip()"
+                    >
+                      <mat-icon>folder_zip</mat-icon>
+                      <span>Download Full Backup (.zip)</span>
+                    </button>
+                  </mat-card>
+
+                  <mat-card appearance="outlined" class="export-card">
+                    <div class="card-header">
+                      <mat-icon>data_object</mat-icon>
+                      <div>
+                        <h3 class="card-title">WhereHouse JSON Snapshot</h3>
+                        <p class="card-desc">
+                          Metadata bundle (Categories, Locations, Items, QRs, Loadouts &amp;
+                          Maintenance).
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      mat-stroked-button
+                      [disabled]="isLoading()"
+                      (click)="onExportJson()"
+                    >
+                      <mat-icon>download</mat-icon>
+                      <span>Download JSON Bundle (.json)</span>
+                    </button>
+                  </mat-card>
+
+                  <mat-card appearance="outlined" class="export-card">
+                    <div class="card-header">
+                      <mat-icon>inventory_2</mat-icon>
+                      <div>
+                        <h3 class="card-title">Items CSV</h3>
+                        <p class="card-desc">
+                          All accessible inventory items with codes, locations, quantities and
+                          prices.
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      mat-stroked-button
+                      [disabled]="isLoading()"
+                      (click)="onExportCsv(PortabilityEntityTypes.Items)"
+                    >
+                      <mat-icon>table_view</mat-icon>
+                      <span>Download Items CSV (.csv)</span>
+                    </button>
+                  </mat-card>
+
+                  <mat-card appearance="outlined" class="export-card">
+                    <div class="card-header">
+                      <mat-icon>account_tree</mat-icon>
+                      <div>
+                        <h3 class="card-title">Locations &amp; Containers CSV</h3>
+                        <p class="card-desc">
+                          Topologically ordered location hierarchy, bins, and color codes.
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      mat-stroked-button
+                      [disabled]="isLoading()"
+                      (click)="onExportCsv(PortabilityEntityTypes.Locations)"
+                    >
+                      <mat-icon>table_view</mat-icon>
+                      <span>Download Locations CSV (.csv)</span>
+                    </button>
+                  </mat-card>
+
+                  <mat-card appearance="outlined" class="export-card">
+                    <div class="card-header">
+                      <mat-icon>category</mat-icon>
+                      <div>
+                        <h3 class="card-title">Categories &amp; Templates CSV</h3>
+                        <p class="card-desc">
+                          Category taxonomy and custom attribute field schemas.
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      mat-stroked-button
+                      [disabled]="isLoading()"
+                      (click)="onExportCsv(PortabilityEntityTypes.Categories)"
+                    >
+                      <mat-icon>table_view</mat-icon>
+                      <span>Download Categories CSV (.csv)</span>
+                    </button>
+                  </mat-card>
+                </div>
+              </div>
+            </mat-tab>
+
+            <mat-tab label="Bulk Import">
+              <div class="tab-pane">
+                <div class="import-config-row">
+                  <mat-form-field
+                    appearance="outline"
+                    subscriptSizing="dynamic"
+                    class="config-field compact-mat-field"
+                  >
+                    <mat-label>Import Format</mat-label>
+                    <mat-select
+                      [value]="importFormat()"
+                      (selectionChange)="onFormatChange($event.value)"
+                    >
+                      <mat-option value="csv">CSV Spreadsheet</mat-option>
+                      <mat-option value="json">JSON Snapshot (.json)</mat-option>
+                      <mat-option value="zip">Full Backup Archive (.zip)</mat-option>
+                    </mat-select>
+                  </mat-form-field>
+
+                  @if (importFormat() === 'csv') {
+                    <mat-form-field
+                      appearance="outline"
+                      subscriptSizing="dynamic"
+                      class="config-field compact-mat-field"
+                    >
+                      <mat-label>Target Entity Type</mat-label>
+                      <mat-select
+                        [value]="selectedEntityType()"
+                        (selectionChange)="onEntityTypeChange($event.value)"
+                      >
+                        <mat-option [value]="PortabilityEntityTypes.Items">Items</mat-option>
+                        <mat-option [value]="PortabilityEntityTypes.Locations"
+                          >Locations &amp; Bins</mat-option
+                        >
+                        <mat-option [value]="PortabilityEntityTypes.Categories"
+                          >Categories</mat-option
+                        >
+                      </mat-select>
+                    </mat-form-field>
+                  }
+
+                  <div class="checkbox-container">
+                    <mat-checkbox
+                      [checked]="updateExisting()"
+                      (change)="updateExisting.set($event.checked)"
+                    >
+                      Update existing records if found
+                    </mat-checkbox>
+                  </div>
+                </div>
+
+                <div class="upload-zone">
+                  <div class="file-pick-bar">
+                    <input
+                      #fileInput
+                      type="file"
+                      class="hidden-file-input"
+                      [accept]="
+                        importFormat() === 'csv'
+                          ? '.csv,text/csv'
+                          : importFormat() === 'zip'
+                            ? '.zip,application/zip'
+                            : '.json,application/json'
+                      "
+                      (change)="onFileSelected($event)"
+                    />
+                    <button mat-stroked-button type="button" (click)="fileInput.click()">
+                      <mat-icon>upload_file</mat-icon>
+                      <span>
+                        Select
+                        {{
+                          importFormat() === 'csv'
+                            ? 'CSV'
+                            : importFormat() === 'zip'
+                              ? 'Backup ZIP'
+                              : 'JSON'
+                        }}
+                        File
+                      </span>
+                    </button>
+                    @if (selectedFileName()) {
+                      <span class="file-name-pill">{{ selectedFileName() }}</span>
+                    }
+                  </div>
+
+                  @if (importFormat() !== 'zip') {
+                    <mat-form-field
+                      appearance="outline"
+                      subscriptSizing="dynamic"
+                      class="full-width compact-mat-field"
+                    >
+                      <mat-label>Or Paste Raw Content Here</mat-label>
+                      <textarea
+                        matInput
+                        [rows]="importFormat() === 'csv' ? 5 : 4"
+                        [value]="rawContent()"
+                        (input)="onRawContentChange($event)"
+                        placeholder="Paste CSV rows or JSON content here..."
+                      ></textarea>
+                    </mat-form-field>
                   }
                 </div>
-              </div>
-            }
 
-            <div class="import-actions-row">
-              <button
-                type="button"
-                mat-stroked-button
-                color="primary"
-                [disabled]="!hasContent() || isLoading()"
-                (click)="onRunDryRun()"
-              >
-                <mat-icon>fact_check</mat-icon>
-                <span>Run Dry-Run Preview</span>
-              </button>
+                @if (importFormat() === 'csv' && detectedHeaders().length > 0) {
+                  <div class="mapper-section">
+                    <div class="mapper-header">
+                      <mat-icon>tune</mat-icon>
+                      <span>Map CSV Columns to WhereHouse Fields</span>
+                    </div>
 
-              <button
-                type="button"
-                mat-flat-button
-                color="primary"
-                [disabled]="!hasContent() || isLoading() || !canCommit()"
-                (click)="onCommitImport()"
-              >
-                <mat-icon>cloud_upload</mat-icon>
-                <span>Commit Import</span>
-              </button>
-            </div>
-
-            @if (previewResult(); as result) {
-              <div class="preview-results-box" [class.has-errors]="result.errorCount > 0">
-                <div class="results-header">
-                  <div class="badges-row">
-                    <span class="badge badge-info">{{ result.totalRowsProcessed }} Processed</span>
-                    <span class="badge badge-success">{{ result.createdCount }} To Create</span>
-                    <span class="badge badge-primary">{{ result.updatedCount }} To Update</span>
-                    <span class="badge badge-warn">{{ result.skippedCount }} Skipped</span>
-                    <span class="badge badge-danger">{{ result.errorCount }} Errors</span>
+                    <div class="mapper-grid">
+                      @for (field of activeTargetFields(); track field.key) {
+                        <div class="mapper-row">
+                          <span class="field-label" [class.required]="field.required">
+                            {{ field.label }} {{ field.required ? '*' : '' }}
+                          </span>
+                          <mat-form-field
+                            appearance="outline"
+                            subscriptSizing="dynamic"
+                            class="mapper-select compact-mat-field"
+                          >
+                            <mat-select
+                              [value]="columnMapping()[field.key] ?? ''"
+                              (selectionChange)="onMapColumn(field.key, $event.value)"
+                            >
+                              <mat-option value=""><em>(None / Skip)</em></mat-option>
+                              @for (h of detectedHeaders(); track h) {
+                                <mat-option [value]="h">{{ h }}</mat-option>
+                              }
+                            </mat-select>
+                          </mat-form-field>
+                        </div>
+                      }
+                    </div>
                   </div>
+                }
 
-                  <span class="dry-run-status">
-                    {{
-                      result.dryRun
-                        ? 'DRY-RUN VALIDATION (No DB Changes Persisted)'
-                        : 'IMPORT COMMITTED'
-                    }}
-                  </span>
+                <div class="import-actions-row">
+                  <button
+                    type="button"
+                    mat-stroked-button
+                    color="primary"
+                    [disabled]="!hasContent() || isLoading()"
+                    (click)="onRunDryRun()"
+                  >
+                    <mat-icon>fact_check</mat-icon>
+                    <span>Run Dry-Run Preview</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    mat-flat-button
+                    color="primary"
+                    [disabled]="!hasContent() || isLoading() || !canCommit()"
+                    (click)="onCommitImport()"
+                  >
+                    <mat-icon>cloud_upload</mat-icon>
+                    <span>Commit Import</span>
+                  </button>
                 </div>
 
-                @if (result.rows.length > 0) {
-                  <div class="preview-table-container">
-                    <table class="preview-table">
-                      <thead>
-                        <tr>
-                          <th>Row #</th>
-                          <th>Action</th>
-                          <th>Code / Identifier</th>
-                          <th>Name</th>
-                          <th>Message</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        @for (row of result.rows; track row.rowNumber) {
-                          <tr [class.error-row]="row.action === ImportRowActions.Error">
-                            <td>{{ row.rowNumber }}</td>
-                            <td>
+                @if (previewResult(); as result) {
+                  <div class="preview-results-box" [class.has-errors]="result.errorCount > 0">
+                    <div class="results-header">
+                      <div class="badges-row">
+                        <span class="badge badge-info"
+                          >{{ result.totalRowsProcessed }} Processed</span
+                        >
+                        <span class="badge badge-success">{{ result.createdCount }} To Create</span>
+                        <span class="badge badge-primary">{{ result.updatedCount }} To Update</span>
+                        <span class="badge badge-warn">{{ result.skippedCount }} Skipped</span>
+                        <span class="badge badge-danger">{{ result.errorCount }} Errors</span>
+                      </div>
+
+                      <span class="dry-run-status">
+                        {{
+                          result.dryRun
+                            ? 'DRY-RUN VALIDATION (No DB Changes Persisted)'
+                            : 'IMPORT COMMITTED'
+                        }}
+                      </span>
+                    </div>
+
+                    @if (result.rows.length > 0) {
+                      <div class="preview-table-container">
+                        <table
+                          mat-table
+                          [dataSource]="previewDataSource"
+                          matSort
+                          #previewSort="matSort"
+                          class="preview-table"
+                        >
+                          <ng-container matColumnDef="rowNumber">
+                            <th mat-header-cell *matHeaderCellDef mat-sort-header>Row #</th>
+                            <td mat-cell *matCellDef="let row">{{ row.rowNumber }}</td>
+                          </ng-container>
+
+                          <ng-container matColumnDef="action">
+                            <th mat-header-cell *matHeaderCellDef mat-sort-header>Action</th>
+                            <td mat-cell *matCellDef="let row">
                               <span class="action-tag" [class]="getActionClass(row.action)">
                                 {{ getActionLabel(row.action) }}
                               </span>
                             </td>
-                            <td class="font-mono">{{ row.identifier || '—' }}</td>
-                            <td class="font-semibold">{{ row.name || '—' }}</td>
-                            <td class="msg-col">{{ row.message }}</td>
-                          </tr>
-                        }
-                      </tbody>
-                    </table>
+                          </ng-container>
+
+                          <ng-container matColumnDef="identifier">
+                            <th mat-header-cell *matHeaderCellDef mat-sort-header>
+                              Code / Identifier
+                            </th>
+                            <td mat-cell *matCellDef="let row" class="font-mono">
+                              {{ row.identifier || '—' }}
+                            </td>
+                          </ng-container>
+
+                          <ng-container matColumnDef="name">
+                            <th mat-header-cell *matHeaderCellDef mat-sort-header>Name</th>
+                            <td mat-cell *matCellDef="let row" class="font-semibold">
+                              {{ row.name || '—' }}
+                            </td>
+                          </ng-container>
+
+                          <ng-container matColumnDef="message">
+                            <th mat-header-cell *matHeaderCellDef mat-sort-header>Message</th>
+                            <td mat-cell *matCellDef="let row" class="msg-col">
+                              {{ row.message }}
+                            </td>
+                          </ng-container>
+
+                          <tr
+                            mat-header-row
+                            *matHeaderRowDef="previewDisplayedColumns; sticky: true"
+                          ></tr>
+                          <tr
+                            mat-row
+                            *matRowDef="let row; columns: previewDisplayedColumns"
+                            [class.error-row]="row.action === ImportRowActions.Error"
+                          ></tr>
+                        </table>
+                      </div>
+                      <mat-paginator
+                        #previewPaginator
+                        [pageSize]="25"
+                        [pageSizeOptions]="[10, 25, 50, 100]"
+                        showFirstLastButtons
+                        aria-label="Import preview rows pagination"
+                      />
+                    }
                   </div>
                 }
               </div>
-            }
-          </div>
-        </mat-tab>
-      </mat-tab-group>
-    </div>
-  }
+            </mat-tab>
+          </mat-tab-group>
+        </mat-card>
+      </div>
+    </mat-tab>
+  </mat-tab-group>
 </section>

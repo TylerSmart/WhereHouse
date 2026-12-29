@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import {
   MAT_DIALOG_DATA,
   MatDialogActions,
@@ -40,6 +41,7 @@ export interface StageArchiveDialogData {
     MatSelectModule,
     MatRadioModule,
     MatButtonModule,
+    MatButtonToggleModule,
     MatIconModule,
     MatDividerModule,
   ],

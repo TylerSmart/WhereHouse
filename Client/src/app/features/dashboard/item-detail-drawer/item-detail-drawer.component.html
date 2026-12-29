@@ -14,7 +14,7 @@
           </span>
         }
       </div>
-      <h2 class="drawer-title">{{ item().name }}</h2>
+      <h2 mat-dialog-title class="drawer-title">{{ item().name }}</h2>
       @if (item().brand || item().modelNumber) {
         <p class="drawer-subtitle">{{ item().brand }} {{ item().modelNumber }}</p>
       }
@@ -332,16 +332,23 @@
     @if (item().childItems.length > 0) {
       <section class="detail-section">
         <h3 class="section-heading">Member Components ({{ item().childItems.length }})</h3>
-        <div class="children-list">
+        <mat-action-list class="children-list">
           @for (child of item().childItems; track child.id) {
-            <button type="button" class="child-row-btn" (click)="openChildItem(child.id)">
-              <span class="child-code">{{ child.shortCode }}</span>
-              <span class="child-name">{{ child.name }}</span>
-              <span class="child-status">{{ getStatusLabel(child.status) }}</span>
-              <mat-icon>chevron_right</mat-icon>
+            <button
+              mat-list-item
+              type="button"
+              class="child-row-btn"
+              (click)="openChildItem(child.id)"
+            >
+              <span class="child-row-inner">
+                <span class="child-code">{{ child.shortCode }}</span>
+                <span class="child-name">{{ child.name }}</span>
+                <span class="child-status">{{ getStatusLabel(child.status) }}</span>
+                <mat-icon>chevron_right</mat-icon>
+              </span>
             </button>
           }
-        </div>
+        </mat-action-list>
       </section>
     }
 

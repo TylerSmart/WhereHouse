@@ -111,707 +111,777 @@
     </button>
   </div>
 
-  <nav class="tab-pills-bar" aria-label="Upkeep sections">
-    <button
-      type="button"
-      class="tab-pill"
-      [class.active]="activeTab() === 'alerts'"
-      (click)="setActiveTab('alerts')"
-    >
-      <mat-icon>warning_amber</mat-icon>
-      <span>Needs Attention ({{ overview()?.totalAlertsCount ?? 0 }})</span>
-    </button>
+  <mat-tab-group
+    class="compact-mat-tabs workspace-tabs"
+    animationDuration="150ms"
+    [selectedIndex]="activeTab() === 'alerts' ? 0 : 1"
+    (selectedIndexChange)="setActiveTab($event === 0 ? 'alerts' : 'maintenance')"
+  >
+    <mat-tab>
+      <ng-template mat-tab-label>
+        <mat-icon class="tab-icon">warning_amber</mat-icon>
+        <span>Needs Attention ({{ overview()?.totalAlertsCount ?? 0 }})</span>
+      </ng-template>
+      <div class="tab-body-content">
+        <mat-card appearance="outlined" class="alerts-controls m3-surface-card">
+          <span class="active-filter-hint">
+            Showing:
+            <strong>{{
+              activeFilter() === 'all'
+                ? 'All Alerts'
+                : activeFilter() === 'out-of-place'
+                  ? 'Out of Place'
+                  : activeFilter() === 'loans'
+                    ? 'External Loans'
+                    : activeFilter() === 'maintenance'
+                      ? 'Due Maintenance'
+                      : activeFilter() === 'warranties'
+                        ? 'Warranties & Returns'
+                        : 'Low Stock'
+            }}</strong>
+            (click any KPI card above to filter)
+          </span>
 
-    <button
-      type="button"
-      class="tab-pill"
-      [class.active]="activeTab() === 'maintenance'"
-      (click)="setActiveTab('maintenance')"
-    >
-      <mat-icon>build_circle</mat-icon>
-      <span>Maintenance Schedules</span>
-    </button>
-  </nav>
-
-  @if (activeTab() === 'alerts') {
-    <div class="alerts-controls m3-surface-card">
-      <span class="active-filter-hint">
-        Showing:
-        <strong>{{
-          activeFilter() === 'all'
-            ? 'All Alerts'
-            : activeFilter() === 'out-of-place'
-              ? 'Out of Place'
-              : activeFilter() === 'loans'
-                ? 'External Loans'
-                : activeFilter() === 'maintenance'
-                  ? 'Due Maintenance'
-                  : activeFilter() === 'warranties'
-                    ? 'Warranties & Returns'
-                    : 'Low Stock'
-        }}</strong>
-        (click any KPI card above to filter)
-      </span>
-
-      <div class="coverage-window-select">
-        <span class="window-lbl">Lookahead:</span>
-        @for (days of [7, 14, 30, 60, 90]; track days) {
-          <button
-            type="button"
-            class="window-chip"
-            [class.active]="coverageWindowDays() === days"
-            (click)="setCoverageWindow(days)"
-          >
-            {{ days }}d
-          </button>
-        }
-      </div>
-    </div>
-
-    @if (isLoading()) {
-      <div class="loading-state">
-        <mat-spinner diameter="36"></mat-spinner>
-        <span>Loading Action Center alerts...</span>
-      </div>
-    } @else if ((overview()?.totalAlertsCount ?? 0) === 0) {
-      <div class="empty-state-card">
-        <div class="empty-icon-wrap" aria-hidden="true">
-          <mat-icon>task_alt</mat-icon>
-        </div>
-        <h3>All clear — everything is in place</h3>
-        <p>No items are out of place, no loans are overdue, and all maintenance is up to date.</p>
-      </div>
-    } @else {
-      <div class="alerts-feed">
-        @if (
-          (activeFilter() === 'all' || activeFilter() === 'out-of-place') &&
-          (overview()?.outOfPlaceItems?.length ?? 0) > 0
-        ) {
-          <section class="alert-section">
-            <h2 class="section-heading">
-              <mat-icon>assignment_return</mat-icon>
-              <span>Out of Place Items ({{ overview()?.outOfPlaceCount }})</span>
-            </h2>
-            <div class="card-grid">
-              @for (item of overview()?.outOfPlaceItems; track item.itemId) {
-                <article class="alert-card">
-                  <div class="card-top">
-                    <span class="short-code">{{ item.shortCode }}</span>
-                    <span class="days-pill">{{ item.daysOut }}d out</span>
-                  </div>
-                  <h3 class="item-title">
-                    <button
-                      type="button"
-                      class="item-title-btn"
-                      (click)="inspectItemById(item.itemId)"
-                    >
-                      {{ item.name }}
-                    </button>
-                  </h3>
-                  <div class="meta-row">
-                    <mat-icon>home</mat-icon>
-                    <span>{{ item.homeLocationFullPath || 'Home Location' }}</span>
-                  </div>
-                  @if (item.checkedOutByUsername || item.checkoutNote) {
-                    <div class="meta-row note">
-                      <mat-icon>person</mat-icon>
-                      <span>
-                        {{ item.checkedOutByUsername }}
-                        @if (item.checkoutNote) {
-                          &mdash; "{{ item.checkoutNote }}"
-                        }
-                      </span>
-                    </div>
-                  }
-                  <div class="card-action">
-                    <button
-                      mat-stroked-button
-                      color="primary"
-                      type="button"
-                      (click)="quickReturnItem(item.itemId)"
-                    >
-                      <mat-icon>assignment_return</mat-icon>
-                      <span>Quick Return to Home</span>
-                    </button>
-                  </div>
-                </article>
-              }
-            </div>
-          </section>
-        }
-
-        @if (
-          (activeFilter() === 'all' || activeFilter() === 'loans') &&
-          (overview()?.externalLoans?.length ?? 0) > 0
-        ) {
-          <section class="alert-section">
-            <h2 class="section-heading">
-              <mat-icon>person_search</mat-icon>
-              <span>External Loans ({{ overview()?.activeLoansCount }})</span>
-            </h2>
-            <div class="card-grid">
-              @for (loan of overview()?.externalLoans; track loan.itemId) {
-                <article class="alert-card loan-card" [class.overdue-border]="loan.isOverdue">
-                  <div class="card-top">
-                    <span class="short-code">{{ loan.shortCode }}</span>
-                    @if (loan.isOverdue) {
-                      <span class="status-badge overdue">OVERDUE</span>
-                    } @else if (loan.daysUntilDue !== null && loan.daysUntilDue !== undefined) {
-                      <span class="status-badge due-soon">Due in {{ loan.daysUntilDue }}d</span>
-                    }
-                  </div>
-                  <h3 class="item-title">
-                    <button
-                      type="button"
-                      class="item-title-btn"
-                      (click)="inspectItemById(loan.itemId)"
-                    >
-                      {{ loan.name }}
-                    </button>
-                  </h3>
-                  <div class="meta-row">
-                    <mat-icon>contacts</mat-icon>
-                    <span>
-                      Lent to: <strong>{{ loan.borrowerName || 'Unknown Borrower' }}</strong>
-                      @if (loan.borrowerContact) {
-                        ({{ loan.borrowerContact }})
-                      }
-                    </span>
-                  </div>
-                  <div class="meta-row">
-                    <mat-icon>event</mat-icon>
-                    <span>
-                      Due: {{ loan.dueAt ? (loan.dueAt | date: 'mediumDate') : 'No due date set' }}
-                    </span>
-                  </div>
-                  <div class="card-action">
-                    <button
-                      mat-stroked-button
-                      color="primary"
-                      type="button"
-                      (click)="quickReturnItem(loan.itemId)"
-                    >
-                      <mat-icon>assignment_return</mat-icon>
-                      <span>Mark Returned</span>
-                    </button>
-                  </div>
-                </article>
-              }
-            </div>
-          </section>
-        }
-
-        @if (
-          (activeFilter() === 'all' || activeFilter() === 'maintenance') &&
-          (overview()?.dueMaintenanceSchedules?.length ?? 0) > 0
-        ) {
-          <section class="alert-section">
-            <h2 class="section-heading">
-              <mat-icon>build_circle</mat-icon>
-              <span>Maintenance Due ({{ overview()?.maintenanceDueCount }})</span>
-            </h2>
-            <div class="card-grid">
-              @for (task of overview()?.dueMaintenanceSchedules; track task.id) {
-                <article class="alert-card" [class.overdue-border]="task.dueStatus === 2">
-                  <div class="card-top">
-                    <span class="short-code">{{ task.itemShortCode }}</span>
-                    @if (task.dueStatus === 2) {
-                      <span class="status-badge overdue">OVERDUE</span>
-                    } @else {
-                      <span class="status-badge due-soon">DUE SOON</span>
-                    }
-                  </div>
-                  <h3 class="item-title">{{ task.title }}</h3>
-                  <div class="meta-row">
-                    <mat-icon>inventory_2</mat-icon>
-                    <span>{{ task.itemName }} ({{ task.itemLocationFullPath || 'Home' }})</span>
-                  </div>
-                  <div class="meta-row">
-                    <mat-icon>calendar_today</mat-icon>
-                    <span>Next Due: {{ task.nextDueAt | date: 'mediumDate' }}</span>
-                  </div>
-                  <div class="card-action">
-                    <button
-                      mat-stroked-button
-                      color="primary"
-                      type="button"
-                      (click)="quickCompleteTask(task.id)"
-                    >
-                      <mat-icon>task_alt</mat-icon>
-                      <span>Complete Task</span>
-                    </button>
-                  </div>
-                </article>
-              }
-            </div>
-          </section>
-        }
-
-        @if (
-          (activeFilter() === 'all' || activeFilter() === 'warranties') &&
-          (overview()?.expiringCoverages?.length ?? 0) > 0
-        ) {
-          <section class="alert-section">
-            <h2 class="section-heading">
-              <mat-icon>verified</mat-icon>
-              <span>
-                Expiring Warranties &amp; Return Deadlines ({{ overview()?.expiringCoverageCount }})
-              </span>
-            </h2>
-            <div class="card-grid">
-              @for (cov of overview()?.expiringCoverages; track cov.itemId + '-' + cov.alertType) {
-                <article class="alert-card">
-                  <div class="card-top">
-                    <span class="short-code">{{ cov.shortCode }}</span>
-                    <span class="status-badge warranty">
-                      {{ cov.alertType === 0 ? 'RETURN WINDOW' : 'WARRANTY' }}
-                    </span>
-                  </div>
-                  <h3 class="item-title">
-                    <button
-                      type="button"
-                      class="item-title-btn"
-                      (click)="inspectItemById(cov.itemId)"
-                    >
-                      {{ cov.name }}
-                    </button>
-                  </h3>
-                  <div class="meta-row">
-                    <mat-icon>event</mat-icon>
-                    <span>
-                      Expires: <strong>{{ cov.expirationDate | date: 'mediumDate' }}</strong> ({{
-                        cov.daysRemaining >= 0
-                          ? cov.daysRemaining + ' days left'
-                          : 'Expired ' + -cov.daysRemaining + ' days ago'
-                      }})
-                    </span>
-                  </div>
-                  @if (cov.purchasePrice) {
-                    <div class="meta-row">
-                      <mat-icon>payments</mat-icon>
-                      <span>
-                        {{ cov.purchasePrice | currency }}
-                        @if (cov.retailer) {
-                          from {{ cov.retailer }}
-                        }
-                      </span>
-                    </div>
-                  }
-                  <div class="card-action coverage-actions">
-                    <button mat-stroked-button type="button" (click)="inspectItemById(cov.itemId)">
-                      <mat-icon>visibility</mat-icon>
-                      <span>View Item</span>
-                    </button>
-                    <button
-                      mat-button
-                      type="button"
-                      data-testid="dismiss-coverage-btn"
-                      (click)="dismissCoverageAlert(cov.itemId, cov.alertType)"
-                    >
-                      <mat-icon>notifications_off</mat-icon>
-                      <span>Dismiss</span>
-                    </button>
-                  </div>
-                </article>
-              }
-            </div>
-          </section>
-        }
-
-        @if (
-          (activeFilter() === 'all' || activeFilter() === 'low-stock') &&
-          (overview()?.lowStockItems?.length ?? 0) > 0
-        ) {
-          <section class="alert-section">
-            <div class="section-heading-row">
-              <h2 class="section-heading">
-                <mat-icon>production_quantity_limits</mat-icon>
-                <span>Low Stock Consumables ({{ overview()?.lowStockCount }})</span>
-              </h2>
-              <button
-                mat-stroked-button
-                color="primary"
-                type="button"
-                data-testid="open-shopping-list-btn"
-                (click)="openShoppingListDialog()"
-              >
-                <mat-icon>shopping_cart_checkout</mat-icon>
-                <span>Shopping List</span>
-              </button>
-            </div>
-            <div class="card-grid">
-              @for (item of overview()?.lowStockItems; track item.itemId) {
-                <article class="alert-card">
-                  <div class="card-top">
-                    <span class="short-code">{{ item.shortCode }}</span>
-                    <span class="status-badge overdue">LOW STOCK</span>
-                  </div>
-                  <h3 class="item-title">
-                    <button
-                      type="button"
-                      class="item-title-btn"
-                      (click)="inspectItemById(item.itemId)"
-                    >
-                      {{ item.name }}
-                    </button>
-                  </h3>
-                  <div class="meta-row">
-                    <mat-icon>inventory</mat-icon>
-                    <span>
-                      Current: <strong>{{ item.currentQuantity }}</strong> / Threshold:
-                      {{ item.minQuantity }} {{ item.unit || 'units' }}
-                    </span>
-                  </div>
-                  <div class="meta-row">
-                    <mat-icon>location_on</mat-icon>
-                    <span>{{ item.homeLocationFullPath || 'Home Location' }}</span>
-                  </div>
-                  <div class="card-action low-stock-actions">
-                    <button
-                      mat-stroked-button
-                      color="primary"
-                      type="button"
-                      (click)="quickRestock(item.itemId, 1)"
-                    >
-                      +1
-                    </button>
-                    <button mat-stroked-button type="button" (click)="quickRestock(item.itemId, 5)">
-                      +5
-                    </button>
-                    <button
-                      mat-stroked-button
-                      type="button"
-                      (click)="quickRestock(item.itemId, 10)"
-                    >
-                      +10
-                    </button>
-                    <button
-                      mat-button
-                      type="button"
-                      (click)="openSetRestock(item.itemId, item.currentQuantity)"
-                    >
-                      Set Qty
-                    </button>
-                  </div>
-                  @if (customRestockItemId() === item.itemId) {
-                    <div class="inline-set-qty-row">
-                      <input
-                        type="number"
-                        min="0"
-                        class="inline-qty-input"
-                        [(ngModel)]="customRestockQty"
-                        (keydown.enter)="submitSetRestock(item.itemId)"
-                        aria-label="New stock quantity"
-                      />
-                      <button
-                        mat-flat-button
-                        color="primary"
-                        type="button"
-                        (click)="submitSetRestock(item.itemId)"
-                      >
-                        Apply
-                      </button>
-                    </div>
-                  }
-                </article>
-              }
-            </div>
-          </section>
-        }
-      </div>
-    }
-  }
-
-  @if (activeTab() === 'maintenance') {
-    <div class="maintenance-workspace">
-      <div class="sub-tabs-nav">
-        <button
-          type="button"
-          class="tab-btn"
-          [class.active]="maintenanceSubTab() === 'schedules'"
-          (click)="maintenanceSubTab.set('schedules')"
-        >
-          <mat-icon>checklist</mat-icon>
-          <span>Schedules ({{ maintenanceSummary()?.schedules?.length ?? 0 }})</span>
-        </button>
-        <button
-          type="button"
-          class="tab-btn"
-          [class.active]="maintenanceSubTab() === 'history'"
-          (click)="maintenanceSubTab.set('history')"
-        >
-          <mat-icon>history</mat-icon>
-          <span>Completion History ({{ maintenanceSummary()?.recentLogs?.length ?? 0 }})</span>
-        </button>
-      </div>
-
-      @if (loadingMaintenance()) {
-        <div class="loading-state">
-          <mat-spinner diameter="32"></mat-spinner>
-          <span>Loading maintenance tasks...</span>
-        </div>
-      } @else if (maintenanceSubTab() === 'schedules') {
-        <div class="add-schedule-card">
-          <button type="button" class="add-header-btn" (click)="toggleAddScheduleForm()">
-            <div class="add-header-left">
-              <mat-icon>{{ showAddScheduleForm() ? 'expand_less' : 'add_circle' }}</mat-icon>
-              <strong>Add New Maintenance Schedule</strong>
-            </div>
-            <span class="hint-text">
-              {{ showAddScheduleForm() ? 'Hide form' : 'Click to schedule a recurring task' }}
-            </span>
-          </button>
-
-          @if (showAddScheduleForm()) {
-            <div class="add-body">
-              <div class="preset-row">
-                <span class="preset-label">Quick Presets:</span>
-                <div class="chips-wrap">
-                  @for (p of maintenancePresets; track p.label) {
-                    <button type="button" class="preset-chip" (click)="applyMaintenancePreset(p)">
-                      {{ p.label }}
-                    </button>
-                  }
-                </div>
-              </div>
-
-              <div class="form-grid">
-                <app-searchable-select
-                  data-testid="maint-item-select"
-                  label="Target Inventory Item"
-                  placeholder="Search item..."
-                  [options]="availableItemOptions()"
-                  [(ngModel)]="newScheduleItemId"
-                  [clearable]="false"
-                />
-
-                <mat-form-field
-                  appearance="outline"
-                  subscriptSizing="dynamic"
-                  class="compact-mat-field"
+          <div class="coverage-window-select">
+            <span class="window-lbl">Lookahead:</span>
+            <mat-chip-listbox
+              class="compact-mat-chips"
+              [hideSingleSelectionIndicator]="true"
+              aria-label="Coverage lookahead window"
+            >
+              @for (days of [7, 14, 30, 60, 90]; track days) {
+                <mat-chip-option
+                  class="window-chip"
+                  [selected]="coverageWindowDays() === days"
+                  (click)="setCoverageWindow(days)"
                 >
-                  <mat-label>Task Title</mat-label>
-                  <input
-                    matInput
-                    [(ngModel)]="newScheduleTitle"
-                    placeholder="e.g. Inspect Air Filter, Charge 18V Battery to 80%"
-                    maxlength="200"
-                  />
-                </mat-form-field>
+                  {{ days }}d
+                </mat-chip-option>
+              }
+            </mat-chip-listbox>
+          </div>
+        </mat-card>
 
-                <div class="interval-fields">
-                  <mat-form-field
-                    appearance="outline"
-                    subscriptSizing="dynamic"
-                    class="num-field compact-mat-field"
-                  >
-                    <mat-label>Interval</mat-label>
-                    <input
-                      matInput
-                      type="number"
-                      min="1"
-                      max="3650"
-                      [(ngModel)]="newScheduleIntervalValue"
-                    />
-                  </mat-form-field>
-
-                  <mat-form-field
-                    appearance="outline"
-                    subscriptSizing="dynamic"
-                    class="unit-field compact-mat-field"
-                  >
-                    <mat-label>Unit</mat-label>
-                    <mat-select [(ngModel)]="newScheduleIntervalUnit">
-                      <mat-option [value]="0">Days</mat-option>
-                      <mat-option [value]="1">Weeks</mat-option>
-                      <mat-option [value]="2">Months</mat-option>
-                      <mat-option [value]="3">Years</mat-option>
-                    </mat-select>
-                  </mat-form-field>
-                </div>
-
-                <mat-form-field
-                  appearance="outline"
-                  subscriptSizing="dynamic"
-                  class="compact-mat-field"
-                >
-                  <mat-label>Procedure Notes / Description (optional)</mat-label>
-                  <input
-                    matInput
-                    [(ngModel)]="newScheduleDescription"
-                    placeholder="Instructions, torque specs, OEM part numbers..."
-                    maxlength="1000"
-                  />
-                </mat-form-field>
-              </div>
-
-              <div class="add-actions">
-                <button
-                  mat-flat-button
-                  color="primary"
-                  type="button"
-                  (click)="saveNewSchedule()"
-                  [disabled]="!newScheduleTitle.trim() || creatingSchedule()"
-                >
-                  <mat-icon>add</mat-icon>
-                  <span>Save Schedule</span>
-                </button>
-              </div>
-            </div>
-          }
-        </div>
-
-        <div class="filter-toolbar">
-          <mat-chip-set>
-            <mat-chip-option [selected]="dueOnlyFilter()" (click)="toggleDueOnlyFilter()">
-              <mat-icon matChipAvatar>filter_alt</mat-icon>
-              Due &amp; Overdue Only
-            </mat-chip-option>
-          </mat-chip-set>
-        </div>
-
-        @if (!maintenanceSummary()?.schedules || maintenanceSummary()!.schedules.length === 0) {
+        @if (isLoading()) {
+          <div class="loading-state">
+            <mat-spinner diameter="36"></mat-spinner>
+            <span>Loading Action Center alerts...</span>
+          </div>
+        } @else if ((overview()?.totalAlertsCount ?? 0) === 0) {
           <div class="empty-state-card">
             <div class="empty-icon-wrap" aria-hidden="true">
-              <mat-icon>event_available</mat-icon>
+              <mat-icon>task_alt</mat-icon>
             </div>
-            <h3>No maintenance schedules found</h3>
-            <p>Create a recurring maintenance task above for battery charging, filters, or gear.</p>
+            <h3>All clear — everything is in place</h3>
+            <p>
+              No items are out of place, no loans are overdue, and all maintenance is up to date.
+            </p>
           </div>
         } @else {
-          <div class="schedules-list">
-            @for (s of maintenanceSummary()!.schedules; track s.id) {
-              <article class="schedule-card" [class]="getDueClass(s.dueStatus)">
-                <div class="card-header-row">
-                  <div class="task-title-group">
-                    <span class="task-title">{{ s.title }}</span>
-                    <span class="due-pill" [class]="getDueClass(s.dueStatus)">
-                      {{ getDueStatusLabel(s.dueStatus) }}
-                    </span>
-                  </div>
-
-                  <div class="card-actions">
-                    <button
-                      mat-stroked-button
-                      color="primary"
-                      type="button"
-                      (click)="toggleCompleteBox(s.id)"
-                    >
-                      <mat-icon>task_alt</mat-icon>
-                      <span>Complete</span>
-                    </button>
-
-                    <button
-                      mat-icon-button
-                      color="warn"
-                      type="button"
-                      (click)="deleteSchedule(s)"
-                      aria-label="Delete schedule {{ s.title }}"
-                    >
-                      <mat-icon>delete</mat-icon>
-                    </button>
-                  </div>
+          <div class="alerts-feed">
+            @if (
+              (activeFilter() === 'all' || activeFilter() === 'out-of-place') &&
+              (overview()?.outOfPlaceItems?.length ?? 0) > 0
+            ) {
+              <section class="alert-section">
+                <h2 class="section-heading">
+                  <mat-icon>assignment_return</mat-icon>
+                  <span>Out of Place Items ({{ overview()?.outOfPlaceCount }})</span>
+                </h2>
+                <div class="card-grid">
+                  @for (item of overview()?.outOfPlaceItems; track item.itemId) {
+                    <mat-card appearance="outlined" class="alert-card">
+                      <div class="card-top">
+                        <span class="short-code">{{ item.shortCode }}</span>
+                        <span class="days-pill">{{ item.daysOut }}d out</span>
+                      </div>
+                      <h3 class="item-title">
+                        <button
+                          type="button"
+                          class="item-title-btn"
+                          (click)="inspectItemById(item.itemId)"
+                        >
+                          {{ item.name }}
+                        </button>
+                      </h3>
+                      <div class="meta-row">
+                        <mat-icon>home</mat-icon>
+                        <span>{{ item.homeLocationFullPath || 'Home Location' }}</span>
+                      </div>
+                      @if (item.checkedOutByUsername || item.checkoutNote) {
+                        <div class="meta-row note">
+                          <mat-icon>person</mat-icon>
+                          <span>
+                            {{ item.checkedOutByUsername }}
+                            @if (item.checkoutNote) {
+                              &mdash; "{{ item.checkoutNote }}"
+                            }
+                          </span>
+                        </div>
+                      }
+                      <div class="card-action">
+                        <button
+                          mat-stroked-button
+                          color="primary"
+                          type="button"
+                          (click)="quickReturnItem(item.itemId)"
+                        >
+                          <mat-icon>assignment_return</mat-icon>
+                          <span>Quick Return to Home</span>
+                        </button>
+                      </div>
+                    </mat-card>
+                  }
                 </div>
+              </section>
+            }
 
-                <div class="item-meta-row">
+            @if (
+              (activeFilter() === 'all' || activeFilter() === 'loans') &&
+              (overview()?.externalLoans?.length ?? 0) > 0
+            ) {
+              <section class="alert-section">
+                <h2 class="section-heading">
+                  <mat-icon>person_search</mat-icon>
+                  <span>External Loans ({{ overview()?.activeLoansCount }})</span>
+                </h2>
+                <div class="card-grid">
+                  @for (loan of overview()?.externalLoans; track loan.itemId) {
+                    <mat-card
+                      appearance="outlined"
+                      class="alert-card loan-card"
+                      [class.overdue-border]="loan.isOverdue"
+                    >
+                      <div class="card-top">
+                        <span class="short-code">{{ loan.shortCode }}</span>
+                        @if (loan.isOverdue) {
+                          <span class="status-badge overdue">OVERDUE</span>
+                        } @else if (loan.daysUntilDue !== null && loan.daysUntilDue !== undefined) {
+                          <span class="status-badge due-soon">Due in {{ loan.daysUntilDue }}d</span>
+                        }
+                      </div>
+                      <h3 class="item-title">
+                        <button
+                          type="button"
+                          class="item-title-btn"
+                          (click)="inspectItemById(loan.itemId)"
+                        >
+                          {{ loan.name }}
+                        </button>
+                      </h3>
+                      <div class="meta-row">
+                        <mat-icon>contacts</mat-icon>
+                        <span>
+                          Lent to: <strong>{{ loan.borrowerName || 'Unknown Borrower' }}</strong>
+                          @if (loan.borrowerContact) {
+                            ({{ loan.borrowerContact }})
+                          }
+                        </span>
+                      </div>
+                      <div class="meta-row">
+                        <mat-icon>event</mat-icon>
+                        <span>
+                          Due:
+                          {{ loan.dueAt ? (loan.dueAt | date: 'mediumDate') : 'No due date set' }}
+                        </span>
+                      </div>
+                      <div class="card-action">
+                        <button
+                          mat-stroked-button
+                          color="primary"
+                          type="button"
+                          (click)="quickReturnItem(loan.itemId)"
+                        >
+                          <mat-icon>assignment_return</mat-icon>
+                          <span>Mark Returned</span>
+                        </button>
+                      </div>
+                    </mat-card>
+                  }
+                </div>
+              </section>
+            }
+
+            @if (
+              (activeFilter() === 'all' || activeFilter() === 'maintenance') &&
+              (overview()?.dueMaintenanceSchedules?.length ?? 0) > 0
+            ) {
+              <section class="alert-section">
+                <h2 class="section-heading">
+                  <mat-icon>build_circle</mat-icon>
+                  <span>Maintenance Due ({{ overview()?.maintenanceDueCount }})</span>
+                </h2>
+                <div class="card-grid">
+                  @for (task of overview()?.dueMaintenanceSchedules; track task.id) {
+                    <mat-card
+                      appearance="outlined"
+                      class="alert-card"
+                      [class.overdue-border]="task.dueStatus === 2"
+                    >
+                      <div class="card-top">
+                        <span class="short-code">{{ task.itemShortCode }}</span>
+                        @if (task.dueStatus === 2) {
+                          <span class="status-badge overdue">OVERDUE</span>
+                        } @else {
+                          <span class="status-badge due-soon">DUE SOON</span>
+                        }
+                      </div>
+                      <h3 class="item-title">{{ task.title }}</h3>
+                      <div class="meta-row">
+                        <mat-icon>inventory_2</mat-icon>
+                        <span>{{ task.itemName }} ({{ task.itemLocationFullPath || 'Home' }})</span>
+                      </div>
+                      <div class="meta-row">
+                        <mat-icon>calendar_today</mat-icon>
+                        <span>Next Due: {{ task.nextDueAt | date: 'mediumDate' }}</span>
+                      </div>
+                      <div class="card-action">
+                        <button
+                          mat-stroked-button
+                          color="primary"
+                          type="button"
+                          (click)="quickCompleteTask(task.id)"
+                        >
+                          <mat-icon>task_alt</mat-icon>
+                          <span>Complete Task</span>
+                        </button>
+                      </div>
+                    </mat-card>
+                  }
+                </div>
+              </section>
+            }
+
+            @if (
+              (activeFilter() === 'all' || activeFilter() === 'warranties') &&
+              (overview()?.expiringCoverages?.length ?? 0) > 0
+            ) {
+              <section class="alert-section">
+                <h2 class="section-heading">
+                  <mat-icon>verified</mat-icon>
                   <span>
-                    <mat-icon inline>inventory_2</mat-icon>
-                    <strong>{{ s.itemShortCode }}</strong> — {{ s.itemName }}
-                  </span>
-                  <span>
-                    <mat-icon inline>repeat</mat-icon>
-                    Every {{ s.intervalValue }} {{ getIntervalUnitLabel(s.intervalUnit) }}
-                  </span>
-                  <span>
-                    <mat-icon inline>event</mat-icon>
-                    Next: <strong>{{ s.nextDueAt | date: 'mediumDate' }}</strong> ({{
-                      formatDaysRemaining(s.daysUntilDue)
+                    Expiring Warranties &amp; Return Deadlines ({{
+                      overview()?.expiringCoverageCount
                     }})
                   </span>
-                </div>
-
-                @if (completingScheduleId() === s.id) {
-                  <div class="complete-box">
-                    <mat-form-field
-                      appearance="outline"
-                      subscriptSizing="dynamic"
-                      class="complete-notes compact-mat-field"
-                    >
-                      <mat-label>Notes (optional)</mat-label>
-                      <input
-                        matInput
-                        [(ngModel)]="completeNotes"
-                        placeholder="What was done, parts used, condition..."
-                        maxlength="1000"
-                      />
-                    </mat-form-field>
-
-                    <mat-form-field
-                      appearance="outline"
-                      subscriptSizing="dynamic"
-                      class="complete-cost compact-mat-field"
-                    >
-                      <mat-label>Cost ($)</mat-label>
-                      <input
-                        matInput
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        [(ngModel)]="completeCost"
-                        placeholder="0.00"
-                      />
-                    </mat-form-field>
-
-                    <button
-                      mat-flat-button
-                      color="primary"
-                      type="button"
-                      (click)="submitCompleteTask(s.id)"
-                      [disabled]="completingInProgress()"
-                    >
-                      <mat-icon>check</mat-icon>
-                      <span>Confirm Done</span>
-                    </button>
-                    <button mat-button type="button" (click)="completingScheduleId.set(null)">
-                      Cancel
-                    </button>
-                  </div>
-                }
-              </article>
-            }
-          </div>
-        }
-      } @else {
-        @if (!maintenanceSummary()?.recentLogs || maintenanceSummary()!.recentLogs.length === 0) {
-          <div class="empty-state-card">
-            <div class="empty-icon-wrap" aria-hidden="true">
-              <mat-icon>history</mat-icon>
-            </div>
-            <h3>No completion logs recorded yet</h3>
-            <p>Completed maintenance tasks appear here with technician names and costs.</p>
-          </div>
-        } @else {
-          <div class="logs-list">
-            @for (log of maintenanceSummary()!.recentLogs; track log.id) {
-              <article class="log-card">
-                <div class="log-header">
-                  <strong>{{ log.scheduleTitle }}</strong>
-                  <span>{{ log.completedAt | date: 'medium' }}</span>
-                </div>
-                <p class="log-item">
-                  {{ log.itemShortCode }} — {{ log.itemName }}
-                  @if (log.cost !== null && log.cost !== undefined && log.cost > 0) {
-                    &bull; {{ log.cost | currency }}
+                </h2>
+                <div class="card-grid">
+                  @for (
+                    cov of overview()?.expiringCoverages;
+                    track cov.itemId + '-' + cov.alertType
+                  ) {
+                    <mat-card appearance="outlined" class="alert-card">
+                      <div class="card-top">
+                        <span class="short-code">{{ cov.shortCode }}</span>
+                        <span class="status-badge warranty">
+                          {{ cov.alertType === 0 ? 'RETURN WINDOW' : 'WARRANTY' }}
+                        </span>
+                      </div>
+                      <h3 class="item-title">
+                        <button
+                          type="button"
+                          class="item-title-btn"
+                          (click)="inspectItemById(cov.itemId)"
+                        >
+                          {{ cov.name }}
+                        </button>
+                      </h3>
+                      <div class="meta-row">
+                        <mat-icon>event</mat-icon>
+                        <span>
+                          Expires:
+                          <strong>{{ cov.expirationDate | date: 'mediumDate' }}</strong> ({{
+                            cov.daysRemaining >= 0
+                              ? cov.daysRemaining + ' days left'
+                              : 'Expired ' + -cov.daysRemaining + ' days ago'
+                          }})
+                        </span>
+                      </div>
+                      @if (cov.purchasePrice) {
+                        <div class="meta-row">
+                          <mat-icon>payments</mat-icon>
+                          <span>
+                            {{ cov.purchasePrice | currency }}
+                            @if (cov.retailer) {
+                              from {{ cov.retailer }}
+                            }
+                          </span>
+                        </div>
+                      }
+                      <div class="card-action coverage-actions">
+                        <button
+                          mat-stroked-button
+                          type="button"
+                          (click)="inspectItemById(cov.itemId)"
+                        >
+                          <mat-icon>visibility</mat-icon>
+                          <span>View Item</span>
+                        </button>
+                        <button
+                          mat-button
+                          type="button"
+                          data-testid="dismiss-coverage-btn"
+                          (click)="dismissCoverageAlert(cov.itemId, cov.alertType)"
+                        >
+                          <mat-icon>notifications_off</mat-icon>
+                          <span>Dismiss</span>
+                        </button>
+                      </div>
+                    </mat-card>
                   }
-                </p>
-                @if (log.notes) {
-                  <p class="log-notes">{{ log.notes }}</p>
-                }
-              </article>
+                </div>
+              </section>
+            }
+
+            @if (
+              (activeFilter() === 'all' || activeFilter() === 'low-stock') &&
+              (overview()?.lowStockItems?.length ?? 0) > 0
+            ) {
+              <section class="alert-section">
+                <div class="section-heading-row">
+                  <h2 class="section-heading">
+                    <mat-icon>production_quantity_limits</mat-icon>
+                    <span>Low Stock Consumables ({{ overview()?.lowStockCount }})</span>
+                  </h2>
+                  <button
+                    mat-stroked-button
+                    color="primary"
+                    type="button"
+                    data-testid="open-shopping-list-btn"
+                    (click)="openShoppingListDialog()"
+                  >
+                    <mat-icon>shopping_cart_checkout</mat-icon>
+                    <span>Shopping List</span>
+                  </button>
+                </div>
+                <div class="card-grid">
+                  @for (item of overview()?.lowStockItems; track item.itemId) {
+                    <mat-card appearance="outlined" class="alert-card">
+                      <div class="card-top">
+                        <span class="short-code">{{ item.shortCode }}</span>
+                        <span class="status-badge overdue">LOW STOCK</span>
+                      </div>
+                      <h3 class="item-title">
+                        <button
+                          type="button"
+                          class="item-title-btn"
+                          (click)="inspectItemById(item.itemId)"
+                        >
+                          {{ item.name }}
+                        </button>
+                      </h3>
+                      <div class="meta-row">
+                        <mat-icon>inventory</mat-icon>
+                        <span>
+                          Current: <strong>{{ item.currentQuantity }}</strong> / Threshold:
+                          {{ item.minQuantity }} {{ item.unit || 'units' }}
+                        </span>
+                      </div>
+                      <div class="meta-row">
+                        <mat-icon>location_on</mat-icon>
+                        <span>{{ item.homeLocationFullPath || 'Home Location' }}</span>
+                      </div>
+                      <div class="card-action low-stock-actions">
+                        <button
+                          mat-stroked-button
+                          color="primary"
+                          type="button"
+                          (click)="quickRestock(item.itemId, 1)"
+                        >
+                          +1
+                        </button>
+                        <button
+                          mat-stroked-button
+                          type="button"
+                          (click)="quickRestock(item.itemId, 5)"
+                        >
+                          +5
+                        </button>
+                        <button
+                          mat-stroked-button
+                          type="button"
+                          (click)="quickRestock(item.itemId, 10)"
+                        >
+                          +10
+                        </button>
+                        <button
+                          mat-button
+                          type="button"
+                          (click)="openSetRestock(item.itemId, item.currentQuantity)"
+                        >
+                          Set Qty
+                        </button>
+                      </div>
+                      @if (customRestockItemId() === item.itemId) {
+                        <div class="inline-set-qty-row">
+                          <mat-form-field
+                            appearance="outline"
+                            subscriptSizing="dynamic"
+                            class="compact-mat-field inline-qty-field"
+                          >
+                            <mat-label>Qty</mat-label>
+                            <input
+                              matInput
+                              type="number"
+                              min="0"
+                              class="inline-qty-input"
+                              [(ngModel)]="customRestockQty"
+                              (keydown.enter)="submitSetRestock(item.itemId)"
+                              aria-label="New stock quantity"
+                            />
+                          </mat-form-field>
+                          <button
+                            mat-flat-button
+                            color="primary"
+                            type="button"
+                            (click)="submitSetRestock(item.itemId)"
+                          >
+                            Apply
+                          </button>
+                        </div>
+                      }
+                    </mat-card>
+                  }
+                </div>
+              </section>
             }
           </div>
         }
-      }
-    </div>
-  }
+      </div>
+    </mat-tab>
+
+    <mat-tab>
+      <ng-template mat-tab-label>
+        <mat-icon class="tab-icon">build_circle</mat-icon>
+        <span>Maintenance Schedules</span>
+      </ng-template>
+      <div class="tab-body-content">
+        <div class="maintenance-workspace">
+          @if (loadingMaintenance()) {
+            <div class="loading-state">
+              <mat-spinner diameter="32"></mat-spinner>
+              <span>Loading maintenance tasks...</span>
+            </div>
+          } @else {
+            <mat-tab-group
+              class="compact-mat-tabs sub-tabs-nav"
+              animationDuration="150ms"
+              [selectedIndex]="maintenanceSubTab() === 'schedules' ? 0 : 1"
+              (selectedIndexChange)="maintenanceSubTab.set($event === 0 ? 'schedules' : 'history')"
+            >
+              <mat-tab>
+                <ng-template mat-tab-label>
+                  <mat-icon class="tab-icon">checklist</mat-icon>
+                  <span>Schedules ({{ maintenanceSummary()?.schedules?.length ?? 0 }})</span>
+                </ng-template>
+                <div class="tab-body-content">
+                  <mat-expansion-panel
+                    class="add-schedule-card"
+                    [expanded]="showAddScheduleForm()"
+                    (expandedChange)="showAddScheduleForm.set($event)"
+                  >
+                    <mat-expansion-panel-header class="add-header-btn">
+                      <mat-panel-title class="add-header-left">
+                        <mat-icon>add_circle</mat-icon>
+                        <strong>Add New Maintenance Schedule</strong>
+                      </mat-panel-title>
+                      <mat-panel-description class="hint-text">
+                        {{
+                          showAddScheduleForm() ? 'Hide form' : 'Click to schedule a recurring task'
+                        }}
+                      </mat-panel-description>
+                    </mat-expansion-panel-header>
+
+                    <div class="add-body">
+                      <div class="preset-row">
+                        <span class="preset-label">Quick Presets:</span>
+                        <mat-chip-set
+                          class="chips-wrap compact-mat-chips"
+                          aria-label="Quick maintenance presets"
+                        >
+                          @for (p of maintenancePresets; track p.label) {
+                            <mat-chip
+                              class="preset-chip"
+                              role="button"
+                              tabindex="0"
+                              (click)="applyMaintenancePreset(p)"
+                              (keydown.enter)="applyMaintenancePreset(p)"
+                            >
+                              {{ p.label }}
+                            </mat-chip>
+                          }
+                        </mat-chip-set>
+                      </div>
+
+                      <div class="form-grid">
+                        <app-searchable-select
+                          data-testid="maint-item-select"
+                          label="Target Inventory Item"
+                          placeholder="Search item..."
+                          [options]="availableItemOptions()"
+                          [(ngModel)]="newScheduleItemId"
+                          [clearable]="false"
+                        />
+
+                        <mat-form-field
+                          appearance="outline"
+                          subscriptSizing="dynamic"
+                          class="compact-mat-field"
+                        >
+                          <mat-label>Task Title</mat-label>
+                          <input
+                            matInput
+                            [(ngModel)]="newScheduleTitle"
+                            placeholder="e.g. Inspect Air Filter, Charge 18V Battery to 80%"
+                            maxlength="200"
+                          />
+                        </mat-form-field>
+
+                        <div class="interval-fields">
+                          <mat-form-field
+                            appearance="outline"
+                            subscriptSizing="dynamic"
+                            class="num-field compact-mat-field"
+                          >
+                            <mat-label>Interval</mat-label>
+                            <input
+                              matInput
+                              type="number"
+                              min="1"
+                              max="3650"
+                              [(ngModel)]="newScheduleIntervalValue"
+                            />
+                          </mat-form-field>
+
+                          <mat-form-field
+                            appearance="outline"
+                            subscriptSizing="dynamic"
+                            class="unit-field compact-mat-field"
+                          >
+                            <mat-label>Unit</mat-label>
+                            <mat-select [(ngModel)]="newScheduleIntervalUnit">
+                              <mat-option [value]="0">Days</mat-option>
+                              <mat-option [value]="1">Weeks</mat-option>
+                              <mat-option [value]="2">Months</mat-option>
+                              <mat-option [value]="3">Years</mat-option>
+                            </mat-select>
+                          </mat-form-field>
+                        </div>
+
+                        <mat-form-field
+                          appearance="outline"
+                          subscriptSizing="dynamic"
+                          class="compact-mat-field"
+                        >
+                          <mat-label>Procedure Notes / Description (optional)</mat-label>
+                          <input
+                            matInput
+                            [(ngModel)]="newScheduleDescription"
+                            placeholder="Instructions, torque specs, OEM part numbers..."
+                            maxlength="1000"
+                          />
+                        </mat-form-field>
+                      </div>
+
+                      <div class="add-actions">
+                        <button
+                          mat-flat-button
+                          color="primary"
+                          type="button"
+                          (click)="saveNewSchedule()"
+                          [disabled]="!newScheduleTitle.trim() || creatingSchedule()"
+                        >
+                          <mat-icon>add</mat-icon>
+                          <span>Save Schedule</span>
+                        </button>
+                      </div>
+                    </div>
+                  </mat-expansion-panel>
+
+                  <div class="filter-toolbar">
+                    <mat-chip-listbox class="compact-mat-chips" aria-label="Schedule filters">
+                      <mat-chip-option [selected]="dueOnlyFilter()" (click)="toggleDueOnlyFilter()">
+                        <mat-icon matChipAvatar>filter_alt</mat-icon>
+                        Due &amp; Overdue Only
+                      </mat-chip-option>
+                    </mat-chip-listbox>
+                  </div>
+
+                  @if (
+                    !maintenanceSummary()?.schedules || maintenanceSummary()!.schedules.length === 0
+                  ) {
+                    <div class="empty-state-card">
+                      <div class="empty-icon-wrap" aria-hidden="true">
+                        <mat-icon>event_available</mat-icon>
+                      </div>
+                      <h3>No maintenance schedules found</h3>
+                      <p>
+                        Create a recurring maintenance task above for battery charging, filters, or
+                        gear.
+                      </p>
+                    </div>
+                  } @else {
+                    <div class="schedules-list">
+                      @for (s of maintenanceSummary()!.schedules; track s.id) {
+                        <mat-card
+                          appearance="outlined"
+                          class="schedule-card"
+                          [class]="getDueClass(s.dueStatus)"
+                        >
+                          <div class="card-header-row">
+                            <div class="task-title-group">
+                              <span class="task-title">{{ s.title }}</span>
+                              <span class="due-pill" [class]="getDueClass(s.dueStatus)">
+                                {{ getDueStatusLabel(s.dueStatus) }}
+                              </span>
+                            </div>
+
+                            <div class="card-actions">
+                              <button
+                                mat-stroked-button
+                                color="primary"
+                                type="button"
+                                (click)="toggleCompleteBox(s.id)"
+                              >
+                                <mat-icon>task_alt</mat-icon>
+                                <span>Complete</span>
+                              </button>
+
+                              <button
+                                mat-icon-button
+                                color="warn"
+                                type="button"
+                                (click)="deleteSchedule(s)"
+                                aria-label="Delete schedule {{ s.title }}"
+                              >
+                                <mat-icon>delete</mat-icon>
+                              </button>
+                            </div>
+                          </div>
+
+                          <div class="item-meta-row">
+                            <span>
+                              <mat-icon inline>inventory_2</mat-icon>
+                              <strong>{{ s.itemShortCode }}</strong> — {{ s.itemName }}
+                            </span>
+                            <span>
+                              <mat-icon inline>repeat</mat-icon>
+                              Every {{ s.intervalValue }} {{ getIntervalUnitLabel(s.intervalUnit) }}
+                            </span>
+                            <span>
+                              <mat-icon inline>event</mat-icon>
+                              Next: <strong>{{ s.nextDueAt | date: 'mediumDate' }}</strong> ({{
+                                formatDaysRemaining(s.daysUntilDue)
+                              }})
+                            </span>
+                          </div>
+
+                          @if (completingScheduleId() === s.id) {
+                            <div class="complete-box">
+                              <mat-form-field
+                                appearance="outline"
+                                subscriptSizing="dynamic"
+                                class="complete-notes compact-mat-field"
+                              >
+                                <mat-label>Notes (optional)</mat-label>
+                                <input
+                                  matInput
+                                  [(ngModel)]="completeNotes"
+                                  placeholder="What was done, parts used, condition..."
+                                  maxlength="1000"
+                                />
+                              </mat-form-field>
+
+                              <mat-form-field
+                                appearance="outline"
+                                subscriptSizing="dynamic"
+                                class="complete-cost compact-mat-field"
+                              >
+                                <mat-label>Cost ($)</mat-label>
+                                <input
+                                  matInput
+                                  type="number"
+                                  step="0.01"
+                                  min="0"
+                                  [(ngModel)]="completeCost"
+                                  placeholder="0.00"
+                                />
+                              </mat-form-field>
+
+                              <button
+                                mat-flat-button
+                                color="primary"
+                                type="button"
+                                (click)="submitCompleteTask(s.id)"
+                                [disabled]="completingInProgress()"
+                              >
+                                <mat-icon>check</mat-icon>
+                                <span>Confirm Done</span>
+                              </button>
+                              <button
+                                mat-button
+                                type="button"
+                                (click)="completingScheduleId.set(null)"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          }
+                        </mat-card>
+                      }
+                    </div>
+                  }
+                </div>
+              </mat-tab>
+
+              <mat-tab>
+                <ng-template mat-tab-label>
+                  <mat-icon class="tab-icon">history</mat-icon>
+                  <span
+                    >Completion History ({{ maintenanceSummary()?.recentLogs?.length ?? 0 }})</span
+                  >
+                </ng-template>
+                <div class="tab-body-content">
+                  @if (
+                    !maintenanceSummary()?.recentLogs ||
+                    maintenanceSummary()!.recentLogs.length === 0
+                  ) {
+                    <div class="empty-state-card">
+                      <div class="empty-icon-wrap" aria-hidden="true">
+                        <mat-icon>history</mat-icon>
+                      </div>
+                      <h3>No completion logs recorded yet</h3>
+                      <p>
+                        Completed maintenance tasks appear here with technician names and costs.
+                      </p>
+                    </div>
+                  } @else {
+                    <div class="logs-list">
+                      @for (log of maintenanceSummary()!.recentLogs; track log.id) {
+                        <mat-card appearance="outlined" class="log-card">
+                          <div class="log-header">
+                            <strong>{{ log.scheduleTitle }}</strong>
+                            <span>{{ log.completedAt | date: 'medium' }}</span>
+                          </div>
+                          <p class="log-item">
+                            {{ log.itemShortCode }} — {{ log.itemName }}
+                            @if (log.cost !== null && log.cost !== undefined && log.cost > 0) {
+                              &bull; {{ log.cost | currency }}
+                            }
+                          </p>
+                          @if (log.notes) {
+                            <p class="log-notes">{{ log.notes }}</p>
+                          }
+                        </mat-card>
+                      }
+                    </div>
+                  }
+                </div>
+              </mat-tab>
+            </mat-tab-group>
+          }
+        </div>
+      </div>
+    </mat-tab>
+  </mat-tab-group>
 </section>
